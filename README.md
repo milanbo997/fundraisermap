@@ -19,7 +19,7 @@ Danach aktualisiert sich die App selbst: Sie sucht beim Start und alle 4 Stunden
 
 Unter *Einstellungen* einmalig den Claude-API-Schlüssel eintragen (console.anthropic.com → API Keys). Er wird mit Windows-Verschlüsselung nur lokal gespeichert.
 
-**Neue Version veröffentlichen:** Versionsnummer in `package.json` erhöhen, committen, Tag `vX.Y.Z` pushen – GitHub Actions baut, testet und veröffentlicht das Release.
+**Neue Version veröffentlichen:** Versionsnummer in `package.json` erhöhen und pushen – GitHub Actions baut, testet und veröffentlicht automatisch ein Release `vX.Y.Z`, sobald es die Version noch nicht gibt.
 
 ## Daten und Dienste
 

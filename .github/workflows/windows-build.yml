@@ -1,12 +1,11 @@
 name: Windows-Build
 
 # Every push: test, self-test and build the installer (downloadable under Actions → Artifacts).
-# A version tag (v0.3.0, …): additionally publish it as a GitHub Release – the installed apps
-# find it there and update themselves.
+# If the version in package.json has no GitHub Release yet, it is published as one (tag vX.Y.Z) –
+# the installed apps find it there and update themselves. So: raise the version -> new release.
 on:
   push:
     branches: ['main', 'claude/**']
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -33,13 +32,17 @@ jobs:
       - name: Selbsttest (App starten)
         run: npx electron . --smoke-test
 
-      - name: Installationsprogramm bauen
+      - name: Installationsprogramm bauen (und neue Version veröffentlichen)
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME" || { echo "Tag passt nicht zur Version in package.json"; exit 1; }
+          VERSION=$(node -p "require('./package.json').version")
+          STATUS=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION")
+          if [ "$STATUS" = "404" ]; then
+            echo "Version $VERSION ist neu - wird als Release veröffentlicht."
             npx electron-builder --win nsis --publish always
           else
+            echo "Release v$VERSION gibt es schon - nur bauen."
             npx electron-builder --win nsis --publish never
           fi
         env:
