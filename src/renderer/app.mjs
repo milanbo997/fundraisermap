@@ -427,7 +427,7 @@ function statusOf(row) {
 function rowNote(row) {
   const notes = [];
   if (row.note) notes.push(row.note);
-  if (row.geo?.ok && !row.geo.exact) notes.push(`Hausnummer nicht im Adressregister – nächste gefunden: ${row.geo.label}`);
+  if (row.geo?.ok && !row.geo.exact) notes.push(`Hausnummer nicht im Adressregister – Punkt bei ${row.geo.label} gesetzt`);
   else if (row.geo?.ok && row.geo.corrected) notes.push(`korrigiert zu ${row.geo.label}`);
   if (row.geo && !row.geo.ok) notes.push(row.geo.reason);
   return notes.join(' · ');
@@ -532,7 +532,10 @@ $('#manualAddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('
 $('#btnCommit').addEventListener('click', async () => {
   const date = $('#msgDate').value || today();
   const visits = ui.rows.filter((r) => r.use && r.geo?.ok).map((r) => ({
-    date, time: r.time, person: r.person, label: r.geo.label, street: r.geo.street, number: r.geo.number,
+    // If the register lacks the house number, keep the reported number; the position is the nearest house.
+    date, time: r.time, person: r.person,
+    label: r.geo.exact ? r.geo.label : `${r.geo.street} ${r.number}`,
+    street: r.geo.street, number: r.geo.exact ? r.geo.number : r.number,
     lon: r.geo.lon, lat: r.geo.lat, status: statusOf(r).cls === 'warn' ? 'unsicher' : 'ok', note: rowNote(r), text: r.text,
   }));
   const res = await fm.addVisits(visits);
