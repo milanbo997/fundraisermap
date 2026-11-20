@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const EMPTY = () => ({ version: 1, settings: { myName: 'Ich' }, maps: [], visits: [], geocache: {} });
+const EMPTY = () => ({ version: 1, settings: { myName: 'Ich', displayMode: 'lines' }, maps: [], visits: [], geocache: {}, streetcache: {} });
 
 class Store {
   constructor(dir, safeStorage) {

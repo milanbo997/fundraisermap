@@ -1,0 +1,416 @@
+[
+ [
+  {
+   "time": "13:19",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Josefstädterstraße 101",
+   "quote": null
+  },
+  {
+   "time": "13:27",
+   "sender": "Teamleiter",
+   "is_me": false,
+   "text": "Josefstädterstraße 91",
+   "quote": null
+  },
+  {
+   "time": "13:28",
+   "sender": "Du",
+   "is_me": true,
+   "text": "Feldgasse 3",
+   "quote": null
+  },
+  {
+   "time": "13:36",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Josefstädterstraße 74",
+   "quote": null
+  },
+  {
+   "time": "13:39",
+   "sender": "Lukas",
+   "is_me": false,
+   "text": "Florianigasse 44",
+   "quote": null
+  },
+  {
+   "time": "13:49",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "46",
+   "quote": null
+  },
+  {
+   "time": "13:58",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "51",
+   "quote": null
+  },
+  {
+   "time": "14:01",
+   "sender": "Daniel",
+   "is_me": false,
+   "text": "70",
+   "quote": {
+    "sender": "Paul",
+    "is_me": false,
+    "text": "Josefstädterstraße 74"
+   }
+  },
+  {
+   "time": "14:01",
+   "sender": "Teamleiter",
+   "is_me": false,
+   "text": "Josefstädterstraße 87",
+   "quote": null
+  },
+  {
+   "time": "14:05",
+   "sender": "Lukas",
+   "is_me": false,
+   "text": "Florianigasse 47-49",
+   "quote": null
+  }
+ ],
+ [
+  {
+   "time": "14:07",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "42",
+   "quote": {
+    "sender": "Lukas",
+    "is_me": false,
+    "text": "Florianigasse 47-49"
+   }
+  },
+  {
+   "time": "14:17",
+   "sender": "Teamleiter",
+   "is_me": false,
+   "text": "Josefstädterstraße 79",
+   "quote": null
+  },
+  {
+   "time": "14:19",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "43",
+   "quote": {
+    "sender": "Lukas",
+    "is_me": false,
+    "text": "Florianigasse 47-49"
+   }
+  },
+  {
+   "time": "14:27",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "41",
+   "quote": null
+  },
+  {
+   "time": "14:28",
+   "sender": "Lukas",
+   "is_me": false,
+   "text": "Wir waren offenbar schon in diesem Haus",
+   "quote": null
+  },
+  {
+   "time": "14:29",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Josefstädterstraße 68",
+   "quote": null
+  },
+  {
+   "time": "14:32",
+   "sender": "Lukas",
+   "is_me": false,
+   "text": "Florianigasse 38",
+   "quote": null
+  },
+  {
+   "time": "14:38",
+   "sender": "Teamleiter",
+   "is_me": false,
+   "text": "Josefstädterstraße 75-77",
+   "quote": null
+  },
+  {
+   "time": "14:48",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "Fuhrmanngasse 18",
+   "quote": null
+  },
+  {
+   "time": "14:49",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "17",
+   "quote": null
+  },
+  {
+   "time": "14:57",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "15",
+   "quote": null
+  },
+  {
+   "time": "14:58",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "14",
+   "quote": null
+  },
+  {
+   "time": "14:58",
+   "sender": "Anna",
+   "is_me": false,
+   "text": "hamerlingplatz 2",
+   "quote": null
+  },
+  {
+   "time": "15:00",
+   "sender": "Lukas",
+   "is_me": false,
+   "text": "Florianigasse 36",
+   "quote": null
+  },
+  {
+   "time": "15:02",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Josefstädterstraße 66",
+   "quote": null
+  },
+  {
+   "time": "15:06",
+   "sender": "Teamleiter",
+   "is_me": false,
+   "text": "Skodagasse 1",
+   "quote": null
+  }
+ ],
+ [
+  {
+   "time": "15:08",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "Fuhrmanngasse 12",
+   "quote": null
+  },
+  {
+   "time": "15:12",
+   "sender": "Bruno",
+   "is_me": false,
+   "text": "Lederergasse 17a",
+   "quote": null
+  },
+  {
+   "time": "15:15",
+   "sender": "Du",
+   "is_me": true,
+   "text": "13",
+   "quote": {
+    "sender": "Berta",
+    "is_me": false,
+    "text": "Fuhrmanngasse 12"
+   }
+  },
+  {
+   "time": "15:18",
+   "sender": "Du",
+   "is_me": true,
+   "text": "7",
+   "quote": {
+    "sender": "Du",
+    "is_me": true,
+    "text": "13"
+   }
+  },
+  {
+   "time": "15:23",
+   "sender": "Lukas",
+   "is_me": false,
+   "text": "Ledergasse 14",
+   "quote": null
+  },
+  {
+   "time": "15:24",
+   "sender": "Bruno",
+   "is_me": false,
+   "text": "Lederergasse 14a",
+   "quote": null
+  },
+  {
+   "time": "15:25",
+   "sender": "Du",
+   "is_me": true,
+   "text": "6",
+   "quote": {
+    "sender": "Du",
+    "is_me": true,
+    "text": "7"
+   }
+  },
+  {
+   "time": "15:28",
+   "sender": "Lukas",
+   "is_me": false,
+   "text": "Ledergasse 17",
+   "quote": null
+  },
+  {
+   "time": "15:30",
+   "sender": "Teamleiter",
+   "is_me": false,
+   "text": "Skodagasse 3",
+   "quote": null
+  },
+  {
+   "time": "15:33",
+   "sender": "Du",
+   "is_me": true,
+   "text": "4",
+   "quote": {
+    "sender": "Du",
+    "is_me": true,
+    "text": "6"
+   }
+  },
+  {
+   "time": "15:34",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Hammerlingplatz 2",
+   "quote": null
+  },
+  {
+   "time": "15:44",
+   "sender": "Bruno",
+   "is_me": false,
+   "text": "Lederergasse 15",
+   "quote": null
+  },
+  {
+   "time": "15:44",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Albertgasse 30",
+   "quote": null
+  },
+  {
+   "time": "15:44",
+   "sender": "Teamleiter",
+   "is_me": false,
+   "text": "Skodagasse 10",
+   "quote": null
+  }
+ ],
+ [
+  {
+   "time": "17:39",
+   "sender": "Teamleiter",
+   "is_me": false,
+   "text": "Florianigasse 57",
+   "quote": null
+  },
+  {
+   "time": "17:56",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Piaristengasse 62",
+   "quote": null
+  },
+  {
+   "time": "18:00",
+   "sender": "Bruno",
+   "is_me": false,
+   "text": "Lederergasse 6",
+   "quote": null
+  },
+  {
+   "time": "18:00",
+   "sender": "Bruno",
+   "is_me": false,
+   "text": "Lederergasse 3",
+   "quote": null
+  },
+  {
+   "time": "18:02",
+   "sender": "Daniel",
+   "is_me": false,
+   "text": "florianigasse 23",
+   "quote": null
+  },
+  {
+   "time": "18:04",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "21",
+   "quote": null
+  },
+  {
+   "time": "18:14",
+   "sender": "Berta",
+   "is_me": false,
+   "text": "Lange Gasse 52",
+   "quote": null
+  },
+  {
+   "time": "18:16",
+   "sender": "Bruno",
+   "is_me": false,
+   "text": "Lederergasse 4",
+   "quote": null
+  },
+  {
+   "time": "18:31",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Langegasse 46",
+   "quote": null
+  },
+  {
+   "time": "18:42",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Langegasse 44",
+   "quote": null
+  },
+  {
+   "time": "18:47",
+   "sender": "Bruno",
+   "is_me": false,
+   "text": "Lederergasse 2",
+   "quote": null
+  },
+  {
+   "time": "19:00",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Langegasse 42",
+   "quote": null
+  },
+  {
+   "time": "19:03",
+   "sender": "Daniel",
+   "is_me": false,
+   "text": "schmidgasse 13",
+   "quote": null
+  },
+  {
+   "time": "19:05",
+   "sender": "Paul",
+   "is_me": false,
+   "text": "Schmidgasse 16",
+   "quote": null
+  }
+ ]
+]

@@ -73,3 +73,21 @@ test('resolves quotes, chains and number-only messages for 19.11.2026', () => {
     '18:49 Anna: tigergasse 4 [ok]',
   ]);
 });
+
+test('second shift: bare numbers without own street, typos, chatter', () => {
+  const day2 = JSON.parse(readFileSync(new URL('./fixtures/einsatz-2-messages.json', import.meta.url), 'utf8'));
+  const visits = resolveVisits(mergeMessages(day2), { myName: 'Ich' });
+  const byTime = (t) => visits.filter((v) => v.time === t).map((v) => `${v.person}: ${v.street} ${v.number} [${v.status}]`);
+  assert.deepEqual(byTime('13:49'), ['Berta: Florianigasse 46 [unsicher]']); // no quote, no own street yet -> latest in chat
+  assert.match(visits.find((v) => v.time === '13:49').note, /zuletzt im Chat genannte Gasse.*Lukas/);
+  assert.deepEqual(byTime('13:58'), ['Berta: Florianigasse 51 [unsicher]']);
+  assert.deepEqual(byTime('14:01'), ['Daniel: Josefstädterstraße 70 [ok]', 'Teamleiter: Josefstädterstraße 87 [ok]']);
+  assert.deepEqual(byTime('14:07'), ['Berta: Florianigasse 42 [ok]']);
+  assert.deepEqual(byTime('14:27'), ['Berta: Florianigasse 41 [unsicher]']);
+  assert.deepEqual(byTime('14:28'), []); // chatter
+  assert.deepEqual(byTime('14:49'), ['Berta: Fuhrmanngasse 17 [unsicher]']);
+  assert.deepEqual(byTime('15:15'), ['Ich: Fuhrmanngasse 13 [ok]']);
+  assert.deepEqual(byTime('15:33'), ['Ich: Fuhrmanngasse 4 [ok]']); // chain 13 -> 7 -> 6 -> 4
+  assert.deepEqual(byTime('18:04'), ['Berta: Fuhrmanngasse 21 [unsicher]']);
+  assert.equal(visits.length, 53); // 54 messages, one is chatter
+});

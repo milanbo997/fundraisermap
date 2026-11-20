@@ -2,6 +2,7 @@ import { mergeMessages, resolveVisits } from '../core/addresses.mjs';
 import { toMerc, toLonLat, georeference } from '../core/geo.mjs';
 import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, dayColorMap, fmtDate } from './render.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
+import { streetSegments, streetKey } from '../core/streets.mjs';
 
 const fm = window.fm;
 const $ = (s) => document.querySelector(s);
@@ -26,6 +27,9 @@ const ui = {
   hoverId: null,
   shots: [], // { dataUrl, error }
   rows: null, // extracted visits for review
+  mode: 'lines', // 'lines' = red lines along the street, 'points'
+  geometry: new Map(), // streetKey -> centre lines (lon/lat)
+  seg: { segments: [], unmatched: [] },
 };
 
 // ---------------------------------------------------------------- toast
@@ -123,13 +127,17 @@ const tiles = new TileCache('', 'ortho', () => redraw());
 let view = { cx: 0, cy: 0, res: 1.2, w: 800, h: 600 };
 let raf = 0;
 
+let viewReady = false;
 function redraw() {
-  if (raf || !state) return;
+  if (raf || !state || !viewReady) return;
   raf = requestAnimationFrame(() => {
     raf = 0;
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawScene(ctx, view, { tiles, maps: shownMaps(), visits: visibleVisits(), labels: ui.labels, highlightId: ui.hoverId });
+    drawScene(ctx, view, {
+      tiles, maps: shownMaps(), visits: visibleVisits(), labels: ui.labels, highlightId: ui.hoverId,
+      mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
+    });
   });
 }
 
@@ -317,13 +325,22 @@ async function runAutoGeoref() {
   btn.disabled = true;
   st.className = 'status';
   try {
+    // Earlier placed screenshots look like the new one (same Google Maps style) -> try them first.
+    const earlier = state.maps
+      .filter((x) => x.id !== m.id && x.affine)
+      .sort((a, b) => ((b.createdAt || b.date) > (a.createdAt || a.date) ? 1 : -1));
+    const refs = [];
+    for (const x of earlier.slice(0, 3)) {
+      const refImg = await loadMapImage(x).catch(() => null);
+      if (refImg) refs.push({ img: refImg, crop: x.crop, affine: x.affine });
+    }
     const res = await autoGeoref({
-      img, crop: m.crop, center: searchCenter(), assetBase: state.assetBase,
+      img, crop: m.crop, center: searchCenter(), assetBase: state.assetBase, refs,
       onProgress: (msg) => { st.textContent = msg; },
     });
     await patchMap({ affine: res.affine, rmsMeters: null, georefMethod: 'auto' });
     fitAll();
-    toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte).`);
+    toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte, über ${res.via}).`);
   } catch (err) {
     st.className = 'status bad';
     st.textContent = err.message;
@@ -342,8 +359,33 @@ function renderFilter() {
   sel.innerHTML = '';
   for (const [v, t] of opts) sel.append(el('option', { value: v, selected: v === ui.dayFilter }, t));
   renderLegend();
+  refreshSegments();
 }
-$('#dayFilter').addEventListener('change', (e) => { ui.dayFilter = e.target.value; renderLegend(); redraw(); });
+$('#dayFilter').addEventListener('change', (e) => { ui.dayFilter = e.target.value; renderLegend(); refreshSegments(); });
+
+/** Loads street centre lines for the shown visits and turns them into marked street sections. */
+let segJob = 0;
+async function refreshSegments() {
+  const job = ++segJob;
+  const visits = visibleVisits();
+  if (ui.mode === 'lines') {
+    const missing = [...new Set(visits.map((v) => v.street).filter((s) => s && !ui.geometry.has(streetKey(s))))];
+    if (missing.length) {
+      const got = await fm.streets(missing).catch(() => ({}));
+      for (const s of missing) ui.geometry.set(streetKey(s), got[streetKey(s)] || []);
+    }
+  }
+  if (job !== segJob) return;
+  ui.seg = streetSegments(visits, ui.geometry);
+  redraw();
+}
+
+$('#displayMode').addEventListener('change', async (e) => {
+  ui.mode = e.target.value;
+  renderLegend();
+  await refreshSegments();
+  state = await fm.setSettings({ displayMode: ui.mode });
+});
 $('#showLabels').addEventListener('change', (e) => { ui.labels = e.target.checked; redraw(); });
 
 function renderLegend() {
@@ -353,7 +395,7 @@ function renderLegend() {
   box.innerHTML = '';
   for (const [date, color] of colors) {
     const n = visits.filter((v) => v.date === date).length;
-    const dot = el('span', { class: 'dot' });
+    const dot = el('span', { class: ui.mode === 'lines' ? 'dash' : 'dot' });
     dot.style.background = color;
     box.append(el('div', {}, dot, `${fmtDate(date)} · ${n} Häuser`));
   }
@@ -366,7 +408,10 @@ async function exportCanvas() {
   if (!maps.length && !visits.length) throw new Error('Nichts zum Exportieren.');
   const newest = visits.map((v) => v.date).sort().at(-1) || selectedMap()?.date || today();
   const exportTiles = new TileCache(state.assetBase, 'ortho');
-  const canvas = await renderExport({ tiles: exportTiles, maps, visits, labels: ui.labels, title: `Besuchte Häuser · Stand ${fmtDate(newest)}` });
+  const canvas = await renderExport({
+    tiles: exportTiles, maps, visits, labels: ui.labels, title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
+    mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
+  });
   // JPEG keeps the aerial photo at 1–2 MB instead of ~9 MB as PNG.
   return { dataUrl: canvas.toDataURL('image/jpeg', 0.88), name: `Karte-${newest}.jpg` };
 }
@@ -420,7 +465,7 @@ document.addEventListener('paste', async (e) => {
 
 function statusOf(row) {
   if (!row.geo?.ok) return { cls: 'bad', text: row.street ? '✗ nicht gefunden' : '✗ Gasse unbekannt' };
-  if (row.status === 'unsicher' || !row.geo.exact) return { cls: 'warn', text: '⚠ prüfen' };
+  if (row.status === 'unsicher' || !row.geo.exact || row.geo.far) return { cls: 'warn', text: '⚠ prüfen' };
   return { cls: 'ok', text: '✓' };
 }
 
@@ -429,8 +474,24 @@ function rowNote(row) {
   if (row.note) notes.push(row.note);
   if (row.geo?.ok && !row.geo.exact) notes.push(`Hausnummer nicht im Adressregister – Punkt bei ${row.geo.label} gesetzt`);
   else if (row.geo?.ok && row.geo.corrected) notes.push(`korrigiert zu ${row.geo.label}`);
+  if (row.geo?.far) notes.push('liegt weit außerhalb des Einsatzgebiets – bitte prüfen');
   if (row.geo && !row.geo.ok) notes.push(row.geo.reason);
+  if (row.before?.length) notes.push(`schon besucht: ${row.before.map((b) => `${fmtDate(b.date)}${b.person ? ` (${b.person})` : ''}`).join(', ')}`);
   return notes.join(' · ');
+}
+
+/** Earlier visits of the same house (other days). */
+function earlierVisits(row) {
+  if (!row.geo?.ok) return [];
+  const date = $('#msgDate').value;
+  const label = row.geo.label.toLowerCase();
+  return state.visits.filter((v) => v.date !== date && String(v.label).toLowerCase() === label);
+}
+
+/** Centre of the working area: the current map, else the map view. */
+function areaCenter() {
+  const m = selectedMap();
+  return m?.affine ? mapCenter(m) : toLonLat([view.cx, view.cy]);
 }
 
 function renderResults() {
@@ -447,7 +508,8 @@ function renderResults() {
       if (!m) { toast('Bitte „Gasse Nummer“ eingeben.', true); return; }
       row.street = m[1];
       row.number = m[2].replace(/\s+/g, '');
-      [row.geo] = await fm.geocode([{ street: row.street, number: row.number }]);
+      [row.geo] = await fm.geocode([{ street: row.street, number: row.number }], areaCenter());
+      row.before = earlierVisits(row);
       row.status = 'ok';
       row.note = 'von Hand korrigiert';
       row.use = !!row.geo?.ok;
@@ -477,11 +539,12 @@ async function buildRows(batches) {
   const quoteOf = new Map(merged.map((m) => [`${m.time}|${m.text}`, m.quote ? `${m.quote.is_me ? 'Du' : m.quote.sender}: ${m.quote.text}` : null]));
   const rows = visits.map((v) => ({ ...v, quote: quoteOf.get(`${v.time}|${v.text}`) || null }));
   const lookups = rows.map((r) => (r.street ? { street: r.street, number: r.number } : null));
-  const geo = await fm.geocode(lookups.filter(Boolean));
+  const geo = await fm.geocode(lookups.filter(Boolean), areaCenter());
   let k = 0;
   rows.forEach((r, i) => {
     r.geo = lookups[i] ? geo[k++] : { ok: false, reason: 'Gasse unbekannt' };
     r.use = !!r.geo.ok;
+    r.before = earlierVisits(r);
   });
   return rows;
 }
@@ -763,6 +826,8 @@ $('#btnManualApply').addEventListener('click', async () => {
 async function init() {
   state = await fm.state();
   tiles.assetBase = state.assetBase;
+  ui.mode = state.settings.displayMode === 'points' ? 'points' : 'lines';
+  $('#displayMode').value = ui.mode;
   $('#msgDate').value = today();
   const georeffed = state.maps.filter((m) => m.affine).sort((a, b) => (a.date < b.date ? -1 : 1));
   ui.selectedMapId = (georeffed.at(-1) || state.maps.at(-1))?.id || null;
@@ -780,6 +845,7 @@ async function init() {
     const [cx, cy] = toMerc(m?.affine ? mapCenter(m) : [16.3495, 48.2095]); // Josefstadt
     view = { ...view, cx, cy, res: 1.5 };
   }
+  viewReady = true;
   redraw();
   window.__fmReady = true;
 }

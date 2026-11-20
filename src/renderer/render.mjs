@@ -115,11 +115,34 @@ export function drawScene(ctx, v, layers) {
     ctx.restore();
   }
 
-  // 3) visited houses
-  const colors = dayColorMap((layers.visits || []).map((p) => p.date));
+  // 3) visited houses: red lines along the street (like the team leader draws them) or points
+  const visits = layers.visits || [];
+  const colors = dayColorMap(visits.map((p) => p.date));
+  const byDate = (p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : 0);
   const radius = layers.pointRadius || Math.max(4, Math.min(9, 7 * Math.sqrt(0.8 / v.res)));
-  const sorted = [...(layers.visits || [])].sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : 0));
-  for (const p of sorted) {
+  const lines = layers.mode === 'lines' && layers.segments;
+
+  if (lines) {
+    const width = layers.lineWidth || Math.max(4, Math.min(10, 7 * Math.sqrt(0.8 / v.res)));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const seg of [...layers.segments].sort(byDate)) {
+      ctx.beginPath();
+      seg.coords.forEach((c, i) => {
+        const [sx, sy] = toScreen(v, c);
+        if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
+      });
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = width + 3;
+      ctx.stroke();
+      ctx.strokeStyle = colors.get(seg.date);
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  }
+
+  const dots = lines ? (layers.unmatched || []) : visits;
+  for (const p of [...dots].sort(byDate)) {
     const [sx, sy] = toScreen(v, toMerc([p.lon, p.lat]));
     if (sx < -20 || sy < -20 || sx > v.w + 20 || sy > v.h + 20) continue;
     ctx.beginPath();
@@ -129,13 +152,30 @@ export function drawScene(ctx, v, layers) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
-    if (layers.labels) {
-      ctx.font = `600 ${Math.round(radius * 1.6)}px "Segoe UI", system-ui, sans-serif`;
+  }
+  if (lines && layers.highlightId) {
+    const p = visits.find((x) => x.id === layers.highlightId);
+    if (p) {
+      const [sx, sy] = toScreen(v, toMerc([p.lon, p.lat]));
+      ctx.beginPath();
+      ctx.arc(sx, sy, radius, 0, Math.PI * 2);
       ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeText(p.number, sx + radius + 2, sy + radius * 0.6);
-      ctx.fillText(p.number, sx + radius + 2, sy + radius * 0.6);
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+  }
+
+  if (layers.labels) {
+    ctx.font = `600 ${Math.round(radius * 1.6)}px "Segoe UI", system-ui, sans-serif`;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillStyle = '#ffffff';
+    for (const p of visits) {
+      const [sx, sy] = toScreen(v, toMerc([p.lon, p.lat]));
+      if (sx < -20 || sy < -20 || sx > v.w + 20 || sy > v.h + 20) continue;
+      const dx = lines ? 2 : radius + 2;
+      ctx.strokeText(p.number, sx + dx, sy + radius * 0.6);
+      ctx.fillText(p.number, sx + dx, sy + radius * 0.6);
     }
   }
   ctx.restore();
@@ -174,7 +214,7 @@ function fmtDate(iso) {
 }
 
 /** Renders a PNG for sharing: extent of maps + visits, legend in the corner. Waits for tiles. */
-export async function renderExport({ tiles, maps, visits, labels, title, maxSide = 2000 }) {
+export async function renderExport({ tiles, maps, visits, labels, title, mode, segments, unmatched, maxSide = 2000 }) {
   const ext = sceneExtent(maps, visits);
   if (!ext) throw new Error('Nichts zu exportieren');
   const lat = toLonLat([0, (ext.minY + ext.maxY) / 2])[1];
@@ -193,7 +233,7 @@ export async function renderExport({ tiles, maps, visits, labels, title, maxSide
   const ctx = canvas.getContext('2d');
   // Sizes relative to the image so that points and legend stay readable after WhatsApp shrinks it.
   const s = Math.max(1, Math.max(w, h) / 1000);
-  const colors = drawScene(ctx, v, { tiles, maps, visits, labels, pointRadius: 6 * s });
+  const colors = drawScene(ctx, v, { tiles, maps, visits, labels, mode, segments, unmatched, pointRadius: 6 * s, lineWidth: 6 * s });
 
   // legend
   const rows = [...colors.entries()].map(([date, color]) => ({ date, color, n: visits.filter((p) => p.date === date).length }));
@@ -220,12 +260,21 @@ export async function renderExport({ tiles, maps, visits, labels, title, maxSide
   ctx.font = font(17);
   for (const r of rows) {
     ctx.beginPath();
-    ctx.arc(bx + pad + 8 * s, y - 6 * s, 7 * s, 0, Math.PI * 2);
-    ctx.fillStyle = r.color;
-    ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2 * s;
-    ctx.stroke();
+    if (mode === 'lines') {
+      ctx.moveTo(bx + pad, y - 6 * s);
+      ctx.lineTo(bx + pad + 16 * s, y - 6 * s);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 6 * s;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    } else {
+      ctx.arc(bx + pad + 8 * s, y - 6 * s, 7 * s, 0, Math.PI * 2);
+      ctx.fillStyle = r.color;
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2 * s;
+      ctx.stroke();
+    }
     ctx.fillStyle = '#e8eaed';
     ctx.fillText(`${fmtDate(r.date)} · ${r.n} Häuser`, bx + pad + 24 * s, y);
     y += lh;

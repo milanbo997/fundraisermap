@@ -25,29 +25,95 @@ function pick(features) {
   return withNumber.find((f) => !String(f.properties.Adresse).includes('/')) || withNumber[0] || null;
 }
 
-/**
- * @returns {Promise<{ok:true, label, street, number, lon, lat, district, corrected, exact} | {ok:false, reason}>}
- */
-async function geocode(fetchFn, street, number) {
-  const wanted = `${street} ${number}`.trim();
-  let features = await query(fetchFn, wanted);
-  let hit = pick(features);
-  let corrected = false;
-
-  if (!hit && features[0]?.properties?.StreetName) {
-    // e.g. "tigerstraße 34" only matched the street "Tigergasse" -> ask again with the official name
-    features = await query(fetchFn, `${features[0].properties.StreetName} ${number}`);
-    hit = pick(features);
+// --- fuzzy street names ("Hammerlingplatz" -> Hamerlingplatz, "Ledergasse" -> Lederergasse)
+const SUFFIX = /(gasse|strasse|platz|weg|guertel|gurtel|ring|allee|kai|zeile|markt|hof|steig|park|lande)$/;
+function normName(s) {
+  return String(s).toLowerCase().replace(/ß/g, 'ss').replace(/str\.?(?=\s|$)/g, 'strasse')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
+}
+function lev(a, b) {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
   }
-  if (!hit) return { ok: false, reason: 'Adresse nicht gefunden' };
+  return d[b.length];
+}
+function nameScore(typed, official) {
+  const a = normName(typed), b = normName(official);
+  if (!a || !b) return 1;
+  const full = lev(a, b) / Math.max(a.length, b.length);
+  const ba = a.replace(SUFFIX, ''), bb = b.replace(SUFFIX, '');
+  const base = ba && bb ? lev(ba, bb) / Math.max(ba.length, bb.length) + 0.15 : 1;
+  return Math.min(full, base);
+}
+/** Best official street name for a typed one, or null. */
+function bestStreetMatch(typed, names, maxScore = 0.22) {
+  let best = null;
+  for (const n of names) {
+    const sc = nameScore(typed, n);
+    if (sc <= maxScore && (!best || sc < best.score)) best = { name: n, score: sc };
+  }
+  return best;
+}
 
+const kmBetween = ([lon1, lat1], [lon2, lat2]) => {
+  const dx = (lon2 - lon1) * 111.32 * Math.cos(((lat1 + lat2) / 2) * Math.PI / 180);
+  const dy = (lat2 - lat1) * 110.57;
+  return Math.hypot(dx, dy);
+};
+const MAX_KM_FROM_AREA = 3;
+
+/**
+ * @param ctx { center?: [lon,lat], names?: string[] } - the working area, to fix misspelt streets
+ * @returns {Promise<{ok:true, label, street, number, lon, lat, district, corrected, exact, far} | {ok:false, reason}>}
+ */
+async function geocode(fetchFn, street, number, ctx = {}) {
+  const inArea = (name) => !ctx.names?.length || ctx.names.some((n) => normName(n) === normName(name));
+  const near = (hit) => !ctx.center || kmBetween(ctx.center, hit.geometry.coordinates) <= MAX_KM_FROM_AREA;
+  const tried = new Set();
+  let fallback = null;
+
+  const attempt = async (name) => {
+    if (!name || tried.has(normName(name))) return null;
+    tried.add(normName(name));
+    const features = await query(fetchFn, `${name} ${number}`.trim());
+    const hit = pick(features);
+    if (hit && near(hit)) return { done: describe(hit, street, number, false) };
+    if (hit) fallback ||= hit;
+    return { features };
+  };
+
+  // 1) as written
+  const first = await attempt(street);
+  if (first?.done) return first.done;
+  // 2) the street the address service suggests ("tigerstraße" -> "Tigergasse", "Ledergasse" -> "Lederergasse"),
+  //    if it exists in the working area
+  const suggested = first?.features?.find((f) => !f.properties?.StreetNumber && f.properties?.StreetName)?.properties.StreetName;
+  if (suggested && inArea(suggested)) {
+    const r = await attempt(suggested);
+    if (r?.done) return r.done;
+  }
+  // 3) closest street name in the working area ("Hammerlingplatz" -> "Hamerlingplatz")
+  const fuzzy = ctx.names?.length ? bestStreetMatch(street, ctx.names) : null;
+  if (fuzzy) {
+    const r = await attempt(fuzzy.name);
+    if (r?.done) return r.done;
+  }
+  if (fallback) return describe(fallback, street, number, true);
+  return { ok: false, reason: 'Adresse nicht gefunden' };
+}
+
+function describe(hit, street, number, far) {
   const p = hit.properties;
   const [lon, lat] = hit.geometry.coordinates;
   // Ranking >= 1 means the service only found a neighbouring house number.
-  const exact = firstNumber(p.StreetNumber) === firstNumber(number) && Number(p.Ranking ?? 0) < 1;
-  // Only report real corrections ("tigerstraße" -> "Tigergasse"), not spelling variants ("pfeil-gasse", "Josefstädterstraße").
-  const key = (s) => String(s).toLowerCase().replace(/ß/g, 'ss').replace(/str\.?(?=\s|$)/g, 'strasse').replace(/[^a-zäöü]/g, '');
-  if (key(p.StreetName) !== key(street)) corrected = true;
+  const exact = !far && firstNumber(p.StreetNumber) === firstNumber(number) && Number(p.Ranking ?? 0) < 1;
   return {
     ok: true,
     label: `${p.StreetName} ${String(p.StreetNumber).replace(/\/.*$/, '')}`,
@@ -56,23 +122,26 @@ async function geocode(fetchFn, street, number) {
     lon,
     lat,
     district: p.Bezirk,
-    corrected,
+    // Only report real corrections ("tigerstraße" -> "Tigergasse"), not spelling variants ("pfeil-gasse").
+    corrected: normName(p.StreetName) !== normName(street),
     exact,
+    far,
   };
 }
 
 /** Geocodes many addresses with a small concurrency limit and a cache {key: result}. */
-async function geocodeAll(fetchFn, items, cache = {}, concurrency = 4) {
+async function geocodeAll(fetchFn, items, cache = {}, ctx = {}, concurrency = 4) {
   const results = new Array(items.length);
   let next = 0;
   async function worker() {
     while (next < items.length) {
       const i = next++;
       const { street, number } = items[i];
-      const key = `${street} ${number}`.toLowerCase();
+      const area = ctx.center ? `@${ctx.center.map((c) => c.toFixed(2)).join(',')}` : '';
+      const key = `${street} ${number}${area}`.toLowerCase();
       if (!cache[key]) {
         try {
-          cache[key] = await geocode(fetchFn, street, number);
+          cache[key] = await geocode(fetchFn, street, number, ctx);
         } catch (err) {
           results[i] = { ok: false, reason: err.message };
           continue;
@@ -85,4 +154,4 @@ async function geocodeAll(fetchFn, items, cache = {}, concurrency = 4) {
   return results;
 }
 
-module.exports = { geocode, geocodeAll };
+module.exports = { geocode, geocodeAll, bestStreetMatch };

@@ -24,6 +24,14 @@ export function applyAffine(A, [x, y]) {
   return [A[0] * x + A[1] * y + A[2], A[3] * x + A[4] * y + A[5]];
 }
 
+/** M ∘ A: first A, then M. */
+export function composeAffine(M, A) {
+  return [
+    M[0] * A[0] + M[1] * A[3], M[0] * A[1] + M[1] * A[4], M[0] * A[2] + M[1] * A[5] + M[2],
+    M[3] * A[0] + M[4] * A[3], M[3] * A[1] + M[4] * A[4], M[3] * A[2] + M[4] * A[5] + M[5],
+  ];
+}
+
 export function invertAffine([a, b, c, d, e, f]) {
   const det = a * e - b * d;
   if (!det) throw new Error('Transformation nicht umkehrbar');

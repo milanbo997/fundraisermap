@@ -37,3 +37,16 @@ test('mosaic affine maps the matched screenshot of 19.11. into Josefstadt', () =
   const [lon, lat] = toLonLat(applyAffine(M, [0, 340]));
   assert.ok(Math.abs(lon - 16.3473) < 0.0003 && Math.abs(lat - 48.2151) < 0.0003, `${lon} ${lat}`);
 });
+
+test('misspelt street names are matched to the working area', async () => {
+  const { createRequire } = await import('node:module');
+  const { bestStreetMatch } = createRequire(import.meta.url)('../src/main/geocode.cjs');
+  const area = ['Hamerlingplatz', 'Lederergasse', 'Fuhrmannsgasse', 'Lange Gasse', 'Tigergasse', 'Josefstädter Straße', 'Feldgasse', 'Albertgasse', 'Laudongasse'];
+  const m = (s) => bestStreetMatch(s, area)?.name;
+  assert.equal(m('Hammerlingplatz'), 'Hamerlingplatz');
+  assert.equal(m('Fuhrmanngasse'), 'Fuhrmannsgasse');
+  assert.equal(m('Langegasse'), 'Lange Gasse');
+  assert.equal(m('Josefstädterstraße'), 'Josefstädter Straße');
+  assert.equal(m('Ledergasse'), 'Lederergasse');
+  assert.equal(m('Kochgasse'), undefined);
+});

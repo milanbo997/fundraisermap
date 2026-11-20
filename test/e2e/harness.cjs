@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const { geocodeAll } = require('../../src/main/geocode.cjs');
+const { streetLines, streetNamesAround } = require('../../src/main/streets.cjs');
 
 const ROOT = path.join(__dirname, '..', '..');
 const [farazShot, outDir, ...waShots] = process.argv.slice(2);
@@ -15,14 +16,21 @@ fs.mkdirSync(outDir, { recursive: true });
 const TILE_CACHE = path.join(outDir, '.tiles');
 
 const MIME = { html: 'text/html', mjs: 'text/javascript', js: 'text/javascript', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
-const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/2026-11-19-messages.json'), 'utf8'));
+const fixture = JSON.parse(fs.readFileSync(process.env.FIXTURE || path.join(ROOT, 'test/fixtures/2026-11-19-messages.json'), 'utf8'));
 // Which fixture batch belongs to which WhatsApp screenshot (matched by content hash).
 const shotBatch = new Map();
 const hash = (b64) => crypto.createHash('sha1').update(b64).digest('hex');
 const order = (process.env.SHOT_BATCHES || '').split(',').map(Number);
 waShots.forEach((f, i) => shotBatch.set(hash(fs.readFileSync(f).toString('base64')), fixture[order[i] ?? i]));
 
-const db = { settings: { myName: 'Ich' }, maps: [], visits: [], files: new Map(), geocache: {} };
+const db = { settings: { myName: 'Ich' }, maps: [], visits: [], files: new Map(), geocache: {}, streetcache: {} };
+if (process.env.SEED) {
+  // start from an earlier backup (e.g. the previous shift)
+  const seed = JSON.parse(fs.readFileSync(process.env.SEED, 'utf8'));
+  for (const { image, ...m } of seed.maps) { db.maps.push(m); db.files.set(m.file, { mt: 'image/jpeg', buf: Buffer.from(image, 'base64') }); }
+  db.visits.push(...seed.visits);
+}
+const areaNames = new Map();
 const state = () => ({ settings: db.settings, maps: db.maps, visits: db.visits, hasApiKey: true, model: 'claude-opus-5-5', assetBase: 'https://fm.test/' });
 
 const api = {
@@ -45,7 +53,16 @@ const api = {
     batches: images.map((d) => shotBatch.get(hash(d.split(',')[1])) || null),
     errors: images.map((d) => (shotBatch.has(hash(d.split(',')[1])) ? null : 'unbekannter Test-Screenshot')),
   }),
-  geocode: (items) => geocodeAll(fetch, items, db.geocache),
+  geocode: async (items, center) => {
+    let ctx = {};
+    if (center) {
+      const k = center.map((c) => c.toFixed(2)).join(',');
+      if (!areaNames.has(k)) areaNames.set(k, await streetNamesAround(fetch, center));
+      ctx = { center, names: areaNames.get(k) };
+    }
+    return geocodeAll(fetch, items, db.geocache, ctx);
+  },
+  streets: (names) => streetLines(fetch, names, db.streetcache),
   addVisits: (visits) => {
     const key = (v) => `${v.date}|${v.label}`.toLowerCase();
     const have = new Set(db.visits.map(key));
@@ -113,6 +130,7 @@ async function route(r) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('[browser]', m.type(), m.text()); });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+  page.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });
   await page.route('https://fm.test/**', route);
   await page.addInitScript(STUB);
   await page.goto('https://fm.test/app/renderer/index.html');
@@ -120,14 +138,16 @@ async function route(r) {
 
   // 1) Faraz' screenshot -> automatic georeferencing
   const t0 = Date.now();
+  const mapsBefore = db.maps.length;
   await page.setInputFiles('#mapFile', farazShot);
-  await page.waitForFunction(() => {
+  await page.waitForFunction((n) => {
     const s = document.querySelector('#georefStatus');
-    return s && (s.classList.contains('ok') || s.classList.contains('bad'));
-  }, null, { timeout: 180000 });
+    const items = document.querySelectorAll('#mapList li img').length;
+    return items > n && s && (s.classList.contains('ok') || s.classList.contains('bad'));
+  }, mapsBefore, { timeout: 180000 });
   const georef = await page.textContent('#georefStatus');
   console.log('georef:', georef, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  console.log('map:', JSON.stringify(db.maps[0]?.affine), JSON.stringify(db.maps[0]?.crop));
+  console.log('map:', JSON.stringify(db.maps.at(-1)?.affine), JSON.stringify(db.maps.at(-1)?.crop));
   if (process.env.MAP_DATE) {
     await page.fill('#mapDate', process.env.MAP_DATE);
     await page.dispatchEvent('#mapDate', 'change');
@@ -136,7 +156,7 @@ async function route(r) {
   // 2) WhatsApp screenshots -> read -> review
   if (waShots.length) {
     await page.click('nav button[data-tab="msgs"]');
-    await page.fill('#msgDate', '2026-11-19');
+    await page.fill('#msgDate', process.env.MSG_DATE || '2026-11-19');
     await page.setInputFiles('#shotFiles', waShots);
     await page.click('#btnRead');
     await page.waitForSelector('#resultBlock:not([hidden])', { timeout: 120000 });
@@ -152,12 +172,25 @@ async function route(r) {
   // 3) map view + export
   await page.waitForTimeout(2500);
   await page.screenshot({ path: path.join(outDir, 'app-map.png') });
+  if (process.env.SHOW_ALL) await page.selectOption('#dayFilter', 'all');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(outDir, 'app-map-lines.png') });
+  const exportAs = async (mode, labels, file) => {
+    await page.selectOption('#displayMode', mode);
+    await page.setChecked('#showLabels', labels);
+    await page.waitForTimeout(800);
+    await page.evaluate(() => { document.querySelector('#toast').textContent = ''; });
+    await page.click('#btnCopy');
+    await page.waitForFunction(() => /Zwischenablage/.test(document.querySelector('#toast').textContent), null, { timeout: 60000 });
+    fs.renameSync(path.join(outDir, 'Karte-mit-Hausnummern.jpg'), path.join(outDir, file));
+  };
+  await exportAs('lines', false, 'Karte-Linien.jpg');
+  await exportAs('lines', true, 'Karte-Linien-Hausnummern.jpg');
+  await exportAs('points', true, 'Karte-Punkte-Hausnummern.jpg');
+  await page.selectOption('#displayMode', 'lines');
   await page.click('#btnSave');
   await page.waitForFunction(() => /Gespeichert/.test(document.querySelector('#toast').textContent), null, { timeout: 60000 });
   console.log('export:', await page.textContent('#toast'));
-  await page.check('#showLabels');
-  await page.click('#btnCopy');
-  await page.waitForFunction(() => /Zwischenablage/.test(document.querySelector('#toast').textContent), null, { timeout: 60000 });
   console.log('visits stored:', db.visits.length);
   const backup = {
     app: 'FundraiserMap', version: 1, exportedAt: new Date().toISOString(), settings: db.settings,

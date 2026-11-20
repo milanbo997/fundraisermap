@@ -1,7 +1,5 @@
 // Automatic and manual georeferencing of Faraz' map screenshots.
-import { mosaicAffineToMerc, tileXY, toMerc, applyAffine, groundScale, toLonLat } from '../core/geo.mjs';
-
-const Z = 17;
+import { mosaicAffineToMerc, tileXY, toMerc, applyAffine, groundScale, toLonLat, composeAffine } from '../core/geo.mjs';
 
 /** Guesses the map area of a phone screenshot (cuts status bar, search bar, chips and bottom sheet). */
 export function guessCrop(img) {
@@ -40,64 +38,96 @@ function loadImage(url) {
   });
 }
 
-/**
- * Finds the screenshot inside orthophoto tiles around `center` ([lon,lat]).
- * @returns {Promise<{affine, inliers, rmsMeters:null}>}
- */
-export async function autoGeoref({ img, crop, center, assetBase, radiusM = 1600, onProgress = () => {} }) {
-  const [cx, cy] = toMerc(center);
-  const r = radiusM / groundScale(center[1]);
-  const [tx0f, ty0f] = tileXY([cx - r, cy + r], Z);
-  const [tx1f, ty1f] = tileXY([cx + r, cy - r], Z);
+function imageData(img) {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  return ctx.getImageData(0, 0, c.width, c.height);
+}
+
+/** Orthophoto mosaic at zoom z around a mercator centre. */
+async function orthoMosaic(assetBase, z, [cx, cy], r) {
+  const [tx0f, ty0f] = tileXY([cx - r, cy + r], z);
+  const [tx1f, ty1f] = tileXY([cx + r, cy - r], z);
   const tx0 = Math.floor(tx0f), ty0 = Math.floor(ty0f), tx1 = Math.floor(tx1f), ty1 = Math.floor(ty1f);
   const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256;
-
-  onProgress('Luftbild wird geladen …');
   const mc = document.createElement('canvas');
   mc.width = W; mc.height = H;
   const mctx = mc.getContext('2d', { willReadFrequently: true });
   const jobs = [];
   for (let x = tx0; x <= tx1; x++) {
     for (let y = ty0; y <= ty1; y++) {
-      jobs.push(loadImage(`${assetBase}tiles/ortho/${Z}/${y}/${x}.jpeg`)
+      jobs.push(loadImage(`${assetBase}tiles/ortho/${z}/${y}/${x}.jpeg`)
         .then((t) => mctx.drawImage(t, (x - tx0) * 256, (y - ty0) * 256))
         .catch(() => {}));
     }
   }
   await Promise.all(jobs);
+  return { data: mctx.getImageData(0, 0, W, H), tx0, ty0 };
+}
 
-  const sc = document.createElement('canvas');
-  sc.width = img.naturalWidth; sc.height = img.naturalHeight;
-  const sctx = sc.getContext('2d', { willReadFrequently: true });
-  sctx.drawImage(img, 0, 0);
-  const shot = sctx.getImageData(0, 0, sc.width, sc.height);
-  const mosaic = mctx.getImageData(0, 0, W, H);
+/** Is a fitted affine a plausible map screenshot transform (north-up-ish, no shear, sane scale)? */
+function plausible([a, b, , d, e], minScale = 0.2, maxScale = 5) {
+  const sx = Math.hypot(a, d), sy = Math.hypot(b, e);
+  const shear = Math.abs(a * b + d * e) / (sx * sy);
+  return sx / sy < 1.15 && sy / sx < 1.15 && shear < 0.1 && sx > minScale && sx < maxScale;
+}
 
-  onProgress('Screenshot wird gesucht …');
+const GOOD_ENOUGH = 40; // inliers at which we stop trying further references
+const MIN_INLIERS = 15;
+
+/**
+ * Finds where the screenshot lies. Tries, in this order, until one match is clearly good:
+ *   1. earlier, already placed screenshots (same Google Maps look -> matches best),
+ *   2. orthophoto tiles at zoom 17 and 16 around `center`.
+ * @param refs [{ img, crop, affine }] earlier georeferenced maps, most recent first
+ * @returns {Promise<{affine, inliers, via}>}
+ */
+export async function autoGeoref({ img, crop, center, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
+  const shot = imageData(img);
   const worker = new Worker(new URL('./georef-worker.js', import.meta.url));
+  const match = (ref, refCrop) => new Promise((resolve) => {
+    worker.onmessage = (ev) => {
+      if (ev.data.progress) return;
+      resolve(ev.data.ok ? ev.data : null);
+    };
+    worker.onerror = () => resolve(null);
+    const copy = new Uint8ClampedArray(shot.data);
+    worker.postMessage(
+      { shot: { data: copy, width: shot.width, height: shot.height }, mosaic: { data: ref.data, width: ref.width, height: ref.height }, crop, refCrop },
+      [copy.buffer, ref.data.buffer],
+    );
+  });
+
+  const found = [];
+  const best = () => found.reduce((x, y) => (!x || y.inliers > x.inliers ? y : x), null);
   try {
-    const result = await new Promise((resolve, reject) => {
-      worker.onmessage = (ev) => {
-        if (ev.data.progress) return onProgress(ev.data.progress);
-        if (ev.data.ok) resolve(ev.data);
-        else reject(new Error(ev.data.error));
-      };
-      worker.onerror = (e) => reject(new Error(e.message || 'Fehler in der Bilderkennung'));
-      worker.postMessage(
-        { shot: { data: shot.data, width: shot.width, height: shot.height }, mosaic: { data: mosaic.data, width: W, height: H }, crop },
-        [shot.data.buffer, mosaic.data.buffer],
-      );
-    });
-    const [a, b, , d, e] = result.affine;
-    const sx = Math.hypot(a, d), sy = Math.hypot(b, e);
-    const shear = Math.abs(a * b + d * e) / (sx * sy);
-    if (result.inliers < 15 || sx / sy > 1.15 || sy / sx > 1.15 || shear > 0.1 || sx < 0.2 || sx > 5) {
-      throw new Error(`Keine sichere Übereinstimmung (${result.inliers} Treffer). Bitte von Hand einpassen oder die Karte näher an das Gebiet schieben.`);
+    for (const [i, ref] of refs.slice(0, 3).entries()) {
+      onProgress(`Vergleich mit früherer Karte ${i + 1} …`);
+      const r = await match(imageData(ref.img), ref.crop);
+      if (!r || r.inliers < MIN_INLIERS || !plausible(r.affine, 0.2, 5)) continue;
+      found.push({ affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' });
+      if (r.inliers >= GOOD_ENOUGH) break;
     }
-    return { affine: mosaicAffineToMerc(result.affine, Z, tx0, ty0), inliers: result.inliers };
+    const c = toMerc(center);
+    const r = radiusM / groundScale(center[1]);
+    for (const z of [17, 16]) {
+      if ((best()?.inliers || 0) >= GOOD_ENOUGH) break;
+      onProgress(`Vergleich mit dem Luftbild (Stufe ${z}) …`);
+      const m = await orthoMosaic(assetBase, z, c, r);
+      const res = await match(m.data, null);
+      if (!res || res.inliers < MIN_INLIERS || !plausible(res.affine)) continue;
+      found.push({ affine: mosaicAffineToMerc(res.affine, z, m.tx0, m.ty0), inliers: res.inliers, via: 'Luftbild' });
+    }
   } finally {
     worker.terminate();
   }
+  const result = best();
+  if (!result) {
+    throw new Error('Keine sichere Übereinstimmung gefunden. Bitte von Hand einpassen oder die Karte näher an das Gebiet schieben und erneut versuchen.');
+  }
+  return result;
 }
 
 /** Centre of a georeferenced map (lon/lat). */

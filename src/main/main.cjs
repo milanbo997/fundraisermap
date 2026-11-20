@@ -4,6 +4,10 @@ const fs = require('node:fs');
 const { Store } = require('./store.cjs');
 const { transcribeScreenshot, describeError, MODEL } = require('./claude.cjs');
 const { geocodeAll } = require('./geocode.cjs');
+const { streetLines, streetNamesAround } = require('./streets.cjs');
+
+const fetchNet = (url, init) => net.fetch(url, init);
+const areaNames = new Map(); // rounded centre -> street names around it
 
 // Map tiles: basemap.at (Austrian administration), served by Stadt Wien.
 const TILE_SOURCES = {
@@ -85,7 +89,10 @@ function registerIpc() {
   ipcMain.handle('state', () => publicState());
 
   ipcMain.handle('settings:set', (_e, patch) => {
-    store.setSettings({ myName: String(patch.myName || 'Ich').trim() || 'Ich' });
+    const clean = {};
+    if ('myName' in patch) clean.myName = String(patch.myName || 'Ich').trim() || 'Ich';
+    if ('displayMode' in patch) clean.displayMode = patch.displayMode === 'points' ? 'points' : 'lines';
+    store.setSettings(clean);
     return publicState();
   });
 
@@ -118,8 +125,28 @@ function registerIpc() {
     };
   });
 
-  ipcMain.handle('geocode', async (_e, items) => {
-    const results = await geocodeAll((url, init) => net.fetch(url, init), items, store.data.geocache);
+  ipcMain.handle('streets', async (_e, names) => {
+    store.data.streetcache ||= {};
+    try {
+      const lines = await streetLines(fetchNet, names, store.data.streetcache);
+      store.save();
+      return lines;
+    } catch {
+      return {}; // offline: the map falls back to points
+    }
+  });
+
+  ipcMain.handle('geocode', async (_e, items, center) => {
+    // The working area (around the current map) helps with misspelt streets ("Hammerlingplatz").
+    let ctx = {};
+    if (Array.isArray(center)) {
+      const key = center.map((c) => c.toFixed(2)).join(',');
+      if (!areaNames.has(key)) {
+        try { areaNames.set(key, await streetNamesAround(fetchNet, center)); } catch { areaNames.set(key, []); }
+      }
+      ctx = { center, names: areaNames.get(key) };
+    }
+    const results = await geocodeAll(fetchNet, items, store.data.geocache, ctx);
     store.save();
     return results;
   });

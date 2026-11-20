@@ -95,12 +95,19 @@ export function resolveVisits(messages, opts = {}) {
     }
     return null;
   };
+  // Latest street anyone mentioned (for a first bare number like "46" right after "Florianigasse 44").
+  const lastStreetInChat = (before) => {
+    for (let j = before - 1; j >= 0; j--) {
+      if (resolved[j].street) return { street: resolved[j].street, person: resolved[j].person };
+    }
+    return null;
+  };
 
   messages.forEach((msg, i) => {
     const pkey = personKey(msg.sender, msg.is_me);
     const person = msg.is_me ? myName : String(msg.sender ?? '').replace(/^~\s*/, '').trim();
     const parsed = parseText(msg.text);
-    const r = { pkey, street: null };
+    const r = { pkey, person, street: null };
     resolved.push(r);
     if (!parsed) return;
 
@@ -141,7 +148,15 @@ export function resolveVisits(messages, opts = {}) {
     } else {
       street = lastStreetOf(pkey, i);
       status = 'unsicher';
-      note = street ? `Nur Nummer ohne Zitat – letzte Gasse von ${person} angenommen` : 'Nur Nummer ohne Zitat – Gasse unbekannt';
+      if (street) {
+        note = `Nur Nummer ohne Zitat – letzte Gasse von ${person} angenommen`;
+      } else {
+        const latest = lastStreetInChat(i);
+        street = latest?.street || null;
+        note = latest
+          ? `Nur Nummer ohne Zitat – zuletzt im Chat genannte Gasse angenommen (von ${latest.person})`
+          : 'Nur Nummer ohne Zitat – Gasse unbekannt';
+      }
     }
 
     r.street = street;

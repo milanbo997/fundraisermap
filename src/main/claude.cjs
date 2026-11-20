@@ -33,7 +33,8 @@ Regeln:
 - Die Uhrzeit steht unten rechts in der Blase.
 - Schreibe Texte exakt ab, auch Tippfehler, Kleinschreibung und Bindestriche. Nichts korrigieren oder ergänzen.
 - Lass Blasen weg, die am oberen oder unteren Bildrand abgeschnitten sind und deren Uhrzeit nicht sichtbar ist.
-- Lass Systemhinweise, Datumstrenner, Reaktionen (Emoji unter einer Blase) und reine Bilder ohne Text weg. Ein Bild mit Bildunterschrift wird mit der Bildunterschrift als text ausgegeben.`;
+- Der Vermerk „Bearbeitet“ neben der Uhrzeit gehört nicht zum Text.
+- Lass gelöschte Nachrichten („Diese Nachricht wurde gelöscht.“), Systemhinweise, Datumstrenner, Reaktionen (Emoji unter einer Blase) und reine Bilder ohne Text weg. Ein Bild mit Bildunterschrift wird mit der Bildunterschrift als text ausgegeben.`;
 
 function clientFor(apiKey) {
   return new Anthropic({ apiKey, maxRetries: 3 });

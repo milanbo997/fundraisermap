@@ -24,23 +24,36 @@ function toGray(rgba, w, h) {
 }
 
 self.onmessage = async (ev) => {
-  const { shot, mosaic, crop } = ev.data;
+  // shot: the new screenshot; mosaic: reference image (orthophoto tiles or an earlier screenshot)
+  const { shot, mosaic, crop, refCrop, fast = 10 } = ev.data;
   const trash = [];
   const keep = (m) => (trash.push(m), m);
   try {
     await cvReady();
     const g1 = keep(toGray(shot.data, shot.width, shot.height));
     const g2 = keep(toGray(mosaic.data, mosaic.width, mosaic.height));
-    const mask = keep(cv.Mat.zeros(shot.height, shot.width, cv.CV_8UC1));
-    const [x0, y0, x1, y1] = crop;
-    mask.roi(new cv.Rect(x0, y0, x1 - x0, y1 - y0)).setTo(new cv.Scalar(255));
+    const maskFor = (img, [x0, y0, x1, y1]) => {
+      const m = keep(cv.Mat.zeros(img.height, img.width, cv.CV_8UC1));
+      const roi = m.roi(new cv.Rect(x0, y0, x1 - x0, y1 - y0));
+      roi.setTo(new cv.Scalar(255));
+      roi.delete();
+      return m;
+    };
+    const mask = maskFor(shot, crop);
+    const mask2 = refCrop ? maskFor(mosaic, refCrop) : keep(new cv.Mat());
 
-    const orb1 = keep(new cv.ORB(6000));
-    const orb2 = keep(new cv.ORB(25000));
+    const orb = (n) => {
+      const o = keep(new cv.ORB(n));
+      // A lower FAST threshold finds more corners in blurry, WhatsApp-compressed screenshots.
+      if (typeof o.setFastThreshold === 'function') o.setFastThreshold(fast);
+      return o;
+    };
+    const orb1 = orb(8000);
+    const orb2 = orb(refCrop ? 8000 : 30000);
     const k1 = keep(new cv.KeyPointVector()), d1 = keep(new cv.Mat());
     const k2 = keep(new cv.KeyPointVector()), d2 = keep(new cv.Mat());
     orb1.detectAndCompute(g1, mask, k1, d1);
-    orb2.detectAndCompute(g2, keep(new cv.Mat()), k2, d2);
+    orb2.detectAndCompute(g2, mask2, k2, d2);
     self.postMessage({ progress: `${k1.size()} / ${k2.size()} Merkmale gefunden …` });
 
     const matcher = keep(new cv.BFMatcher(cv.NORM_HAMMING, false));
