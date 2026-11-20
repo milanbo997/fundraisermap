@@ -1160,6 +1160,38 @@ async function init() {
   window.__fmReady = true;
 }
 
+// ---------------------------------------------------------------- automatic updates
+function renderUpdate(u) {
+  if (!u) return;
+  const banner = $('#updateBanner');
+  const status = $('#updateStatus');
+  const texts = {
+    dev: 'Updates gibt es nur in der installierten App.',
+    idle: '',
+    checking: 'Suche nach Updates …',
+    current: `Du hast die neueste Version (${u.current}).`,
+    downloading: `Version ${u.version} wird geladen … ${u.percent || 0} %`,
+    ready: `Version ${u.version} ist bereit.`,
+    error: `Update-Prüfung fehlgeschlagen: ${u.error || 'unbekannter Fehler'}`,
+  };
+  status.textContent = texts[u.state] ?? '';
+  status.className = `status ${u.state === 'error' ? 'bad' : u.state === 'ready' || u.state === 'current' ? 'ok' : ''}`;
+  banner.innerHTML = '';
+  banner.hidden = !['downloading', 'ready'].includes(u.state);
+  if (u.state === 'downloading') banner.append(`Update ${u.version} wird geladen … ${u.percent || 0} %`);
+  if (u.state === 'ready') {
+    banner.append(`Version ${u.version} ist bereit`,
+      el('button', { class: 'btn small primary', onclick: () => fm.installUpdate() }, 'Jetzt neu starten'));
+  }
+}
+if (fm.onUpdate) {
+  fm.onUpdate(renderUpdate);
+  fm.updateStatus().then(renderUpdate).catch(() => {});
+  $('#btnCheckUpdates').addEventListener('click', async () => renderUpdate(await fm.checkUpdates()));
+} else {
+  $('#btnCheckUpdates').disabled = true;
+}
+
 // Any failed action (e.g. no connection) shows up as a message instead of failing silently.
 window.addEventListener('unhandledrejection', (e) => {
   e.preventDefault();

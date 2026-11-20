@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('fm', {
+  updateStatus: () => ipcRenderer.invoke('update:status'),
+  checkUpdates: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdate: (cb) => { ipcRenderer.on('update:status', (_e, s) => cb(s)); },
   state: () => ipcRenderer.invoke('state'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   setApiKey: (key) => ipcRenderer.invoke('apikey:set', key),

@@ -1,9 +1,16 @@
 name: Windows-Build
 
+# Every push: test, self-test and build the installer (downloadable under Actions → Artifacts).
+# A version tag (v0.3.0, …): additionally publish it as a GitHub Release – the installed apps
+# find it there and update themselves.
 on:
   push:
     branches: ['main', 'claude/**']
+    tags: ['v*']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -26,11 +33,22 @@ jobs:
       - name: Selbsttest (App starten)
         run: npx electron . --smoke-test
 
-      - name: Windows-Programm bauen
-        run: npx electron-builder --win portable --publish never
+      - name: Installationsprogramm bauen
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME" || { echo "Tag passt nicht zur Version in package.json"; exit 1; }
+            npx electron-builder --win nsis --publish always
+          else
+            npx electron-builder --win nsis --publish never
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: FundraisingKnecht-Windows
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/latest.yml
           if-no-files-found: error

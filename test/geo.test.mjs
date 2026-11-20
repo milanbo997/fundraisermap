@@ -31,7 +31,7 @@ test('affine fit with three points is exact', () => {
 });
 
 test('mosaic affine maps the matched screenshot of 19.11. into Josefstadt', () => {
-  // Result of matching Faraz' screenshot against basemap.at orthophoto tiles (z17, tile 71483/45444).
+  // Result of matching the team leader's screenshot against basemap.at orthophoto tiles (z17, tile 71483/45444).
   const A = [1.0, 0, 1247.659, 0, 1.0, -19.837];
   const M = mosaicAffineToMerc(A, 17, 71483, 45444);
   const [lon, lat] = toLonLat(applyAffine(M, [0, 340]));

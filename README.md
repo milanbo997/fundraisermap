@@ -9,13 +9,17 @@ Windows-App für D2D-Fundraising in Wien: Sie trägt die Adressen, die das Team 
 3. **Prüfen:** Die App ordnet reine Nummern wie „36“ der richtigen Gasse zu, über das Zitat, die letzte Gasse derselben Person oder die zuletzt im Chat genannte Gasse. „Stiege 2“ / „Porzellangasse stiege 3“ zählt als weitere Stiege im selben Haus, „Canisiusgasse 16 komplett“ als ein Haus. Bereiche wie „26-24“ werden zu „24-26“. Jede Adresse wird im Adressregister der Stadt Wien nachgeschlagen; Tippfehler werden mit den Gassen im Einsatzgebiet abgeglichen („tigerstraße“ → *Tigergasse*, „Hammerlingplatz“ → *Hamerlingplatz*, „Ledergasse“ → *Lederergasse*, „Georg Sigl Gasse“ → *Georg-Sigl-Gasse*). Unsichere Fälle sind gelb markiert und lassen sich in der Tabelle ändern. Häuser früherer Tage sind als „schon besucht“ gekennzeichnet.
 4. **Nachträge:** Jede Zeile hat ihr eigenes Datum (aus dem Chat oder der Einsatztag) und kann auf einen anderen Tag gelegt werden – für Adressen, die erst später gemeldet werden.
 5. **Fehler korrigieren:** Auf der Karte einen Besuch oder eine Linie anklicken → *Tag ändern* oder *Löschen* (auch `Entf`). Vergessene Gassen mit *Gasse einzeichnen*: Anfang und Ende anklicken, die Linie folgt dem Straßenverlauf.
-6. **Teilen:** *Darstellung* Linien (wie der Teamleiter) oder Punkte; *Bild* „Nur Screenshot (wie Faraz)“ oder „Mit Luftbild rundherum“. *Kopieren* und in WhatsApp mit `Strg`+`V` posten. Ältere Tage erscheinen in helleren Rottönen. Liegen Häuser außerhalb des Screenshots, weist die App darauf hin.
+6. **Teilen:** *Darstellung* Linien (wie der Teamleiter) oder Punkte; *Bild* „Nur Screenshot (wie der Teamleiter)“ oder „Mit Luftbild rundherum“. *Kopieren* und in WhatsApp mit `Strg`+`V` posten. Ältere Tage erscheinen in helleren Rottönen. Liegen Häuser außerhalb des Screenshots, weist die App darauf hin.
 
-## Installation
+## Installation und Updates
 
-Die fertige `FundraisingKnecht-x.y.z.exe` wird bei jedem Push von GitHub Actions gebaut (*Actions → Windows-Build → Artifacts*). Herunterladen, entpacken, starten. Eine Installation ist nicht nötig. Weil das Programm nicht signiert ist, warnt Windows beim ersten Start: *Weitere Informationen → Trotzdem ausführen*.
+Einmalig das Installationsprogramm `FundraisingKnecht-Setup-x.y.z.exe` von der Release-Seite laden und starten: https://github.com/milanbo997/fundraisermap/releases/latest. Es installiert ohne Administratorrechte für den eigenen Windows-Benutzer und legt eine Verknüpfung im Startmenü an. Weil das Programm nicht signiert ist, warnt Windows beim ersten Start: *Weitere Informationen → Trotzdem ausführen*.
+
+Danach aktualisiert sich die App selbst: Sie sucht beim Start und alle 4 Stunden nach einer neuen Version, lädt sie im Hintergrund und zeigt oben „Version … ist bereit – Jetzt neu starten“. Wer nicht neu startet, bekommt das Update beim nächsten Schließen.
 
 Unter *Einstellungen* einmalig den Claude-API-Schlüssel eintragen (console.anthropic.com → API Keys). Er wird mit Windows-Verschlüsselung nur lokal gespeichert.
+
+**Neue Version veröffentlichen:** Versionsnummer in `package.json` erhöhen, committen, Tag `vX.Y.Z` pushen – GitHub Actions baut, testet und veröffentlicht das Release.
 
 ## Daten und Dienste
 

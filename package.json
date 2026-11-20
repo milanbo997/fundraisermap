@@ -1,14 +1,14 @@
 {
   "name": "fundraisingknecht",
   "productName": "FundraisingKnecht",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Besuchte Adressen aus WhatsApp-Screenshots auf die Einsatzkarte eintragen",
   "main": "src/main/main.cjs",
   "private": true,
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.mjs",
-    "dist:win": "electron-builder --win portable"
+    "dist:win": "electron-builder --win nsis"
   },
   "build": {
     "appId": "at.fundraisingknecht.app",
@@ -18,15 +18,28 @@
       "package.json"
     ],
     "win": {
-      "target": "portable"
+      "target": "nsis"
     },
-    "portable": {
-      "artifactName": "FundraisingKnecht-${version}.exe"
-    }
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "FundraisingKnecht-Setup-${version}.${ext}",
+      "shortcutName": "FundraisingKnecht",
+      "uninstallDisplayName": "FundraisingKnecht"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "milanbo997",
+        "repo": "fundraisermap",
+        "releaseType": "release"
+      }
+    ]
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.11.0",
     "@techstark/opencv-js": "^5.0.0-release.1",
+    "electron-updater": "^6.8.11",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -62,7 +62,7 @@ class Store {
     fs.writeFileSync(this.keyFile, buf);
   }
 
-  // --- maps (Faraz' screenshots)
+  // --- maps (the team leader's screenshots)
   addMap({ date, bytes, ext, width, height, crop }) {
     const id = this.newId();
     const file = `${id}.${ext}`;

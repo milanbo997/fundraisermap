@@ -99,7 +99,7 @@ export function drawScene(ctx, v, layers) {
     }
   }
 
-  // 2) Faraz' screenshots, warped into place
+  // 2) the team leader's screenshots, warped into place
   for (const m of layers.project ? [] : layers.maps || []) {
     if (!m.img || !m.affine) continue;
     const [a, b, c, d, e, f] = m.affine;

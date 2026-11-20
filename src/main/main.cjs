@@ -98,6 +98,35 @@ async function serveAsset(request) {
   return new Response('not found', { status: 404 });
 }
 
+// ---------------------------------------------------------------- automatic updates (GitHub Releases)
+const update = { state: 'idle', version: null, percent: 0, error: null };
+let autoUpdater = null;
+
+function sendUpdate() {
+  if (win && !win.isDestroyed()) win.webContents.send('update:status', { ...update, current: app.getVersion() });
+}
+
+function checkForUpdates() {
+  if (!autoUpdater) return Promise.resolve();
+  return autoUpdater.checkForUpdates().catch(() => {}); // errors arrive via the 'error' event
+}
+
+function setupUpdates() {
+  // only the installed app updates itself (not `npm start`, not the CI self-test)
+  if (!app.isPackaged || SMOKE) { update.state = 'dev'; return; }
+  ({ autoUpdater } = require('electron-updater'));
+  autoUpdater.autoDownload = true; // download in the background ...
+  autoUpdater.autoInstallOnAppQuit = true; // ... and install when the app is closed, if not restarted earlier
+  autoUpdater.on('checking-for-update', () => { update.state = 'checking'; sendUpdate(); });
+  autoUpdater.on('update-not-available', () => { update.state = 'current'; update.error = null; sendUpdate(); });
+  autoUpdater.on('update-available', (info) => { update.state = 'downloading'; update.version = info.version; update.percent = 0; sendUpdate(); });
+  autoUpdater.on('download-progress', (p) => { update.percent = Math.round(p.percent); sendUpdate(); });
+  autoUpdater.on('update-downloaded', (info) => { update.state = 'ready'; update.version = info.version; sendUpdate(); });
+  autoUpdater.on('error', (err) => { update.state = 'error'; update.error = String(err?.message || err).split('\n')[0].slice(0, 200); sendUpdate(); });
+  setTimeout(checkForUpdates, 5000);
+  setInterval(checkForUpdates, 4 * 60 * 60 * 1000);
+}
+
 function publicState() {
   return {
     settings: store.data.settings,
@@ -122,6 +151,12 @@ function dataUrlToBuffer(dataUrl) {
 
 function registerIpc() {
   ipcMain.handle('state', () => publicState());
+
+  ipcMain.handle('update:status', () => ({ ...update, current: app.getVersion() }));
+  ipcMain.handle('update:check', async () => { await checkForUpdates(); return { ...update, current: app.getVersion() }; });
+  ipcMain.handle('update:install', () => {
+    if (update.state === 'ready' && autoUpdater) setImmediate(() => autoUpdater.quitAndInstall(false, true));
+  });
 
   ipcMain.handle('settings:set', (_e, patch) => {
     const clean = {};
@@ -300,6 +335,7 @@ app.whenReady().then(() => {
   protocol.handle('fm', handleAsset);
   registerIpc();
   createWindow();
+  setupUpdates();
   if (SMOKE) win.webContents.once('did-finish-load', smokeTest);
 });
 

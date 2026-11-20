@@ -31,12 +31,16 @@ if (process.env.SEED) {
   db.visits.push(...seed.visits);
 }
 const areaNames = new Map();
-const state = () => ({ appName: 'FundraisingKnecht', version: '0.2.0', settings: db.settings, maps: db.maps, visits: db.visits, drawings: db.drawings, hasApiKey: true, model: 'claude-haiku-5-5', models: [{ id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }], assetBase: 'https://fm.test/' });
+const state = () => ({ appName: 'FundraisingKnecht', version: '0.3.0', settings: db.settings, maps: db.maps, visits: db.visits, drawings: db.drawings, hasApiKey: true, model: 'claude-haiku-5-5', models: [{ id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }], assetBase: 'https://fm.test/' });
 
 const api = {
   state: () => state(),
   setSettings: (p) => { db.settings = { ...db.settings, ...p }; return state(); },
   setApiKey: () => state(),
+  updateStatus: () => ({ state: 'dev', current: '0.3.0' }),
+  checkUpdates: () => ({ state: 'dev', current: '0.3.0' }),
+  installUpdate: () => null,
+  onUpdate: () => null,
   addMap: ({ date, dataUrl, width, height, crop }) => {
     const [, mt, b64] = /^data:([^;]+);base64,(.*)$/.exec(dataUrl);
     const id = crypto.randomUUID();
@@ -150,7 +154,7 @@ async function route(r) {
     return;
   }
 
-  // 1) Faraz' screenshot -> automatic georeferencing
+  // 1) the team leader's screenshot -> automatic georeferencing
   const t0 = Date.now();
   const mapsBefore = db.maps.length;
   await page.setInputFiles('#mapFile', farazShot);

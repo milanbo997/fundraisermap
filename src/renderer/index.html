@@ -42,6 +42,7 @@
       <button data-tab="msgs"><svg class="ic"><use href="#i-chat" /></svg>Nachrichten</button>
       <button data-tab="settings"><svg class="ic"><use href="#i-gear" /></svg>Einstellungen</button>
     </nav>
+    <div id="updateBanner" class="update-banner" hidden></div>
   </header>
   <div id="toast" role="status" aria-live="polite"></div>
 
@@ -94,7 +95,7 @@
       <div class="card">
         <h3>Teilen</h3>
         <label class="row">Bild <select id="exportFrame">
-          <option value="screenshot">Nur Screenshot (wie Faraz)</option>
+          <option value="screenshot">Nur Screenshot (wie der Teamleiter)</option>
           <option value="surroundings">Mit Luftbild rundherum</option>
         </select></label>
         <div class="row gap">
@@ -203,6 +204,14 @@
           <input id="myName" placeholder="Ich" />
         </label>
         <button id="btnSaveName" class="btn">Speichern</button>
+      </div>
+      <div class="card">
+        <h2>Updates</h2>
+        <p class="hint" id="updateInfo">Die App sucht beim Start und alle 4 Stunden nach einer neuen Version, lädt sie im Hintergrund und bietet dann „Jetzt neu starten“ an.</p>
+        <div class="row gap">
+          <button id="btnCheckUpdates" class="btn">Jetzt nach Updates suchen</button>
+          <span id="updateStatus" class="status"></span>
+        </div>
       </div>
       <div class="card">
         <h2>Sicherung</h2>

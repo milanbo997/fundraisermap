@@ -1,4 +1,4 @@
-// Automatic and manual georeferencing of Faraz' map screenshots.
+// Automatic and manual georeferencing of the team leader's map screenshots.
 import { mosaicAffineToMerc, tileXY, toMerc, applyAffine, groundScale, toLonLat, composeAffine } from '../core/geo.mjs';
 
 /** Guesses the map area of a phone screenshot (cuts status bar, search bar, chips and bottom sheet). */

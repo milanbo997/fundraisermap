@@ -4,7 +4,7 @@
 //   ANTHROPIC_API_KEY=… node test/live/compare-models.cjs <fixture.json> <batchIndex:screenshot> … [--models=haiku,sonnet,opus]
 //   e.g. node test/live/compare-models.cjs test/fixtures/2026-11-19-messages.json 0:4.png 1:3.png 2:6.png 3:5.png
 //
-// The fixtures use changed names (Anna, Berta, Teamleiter, …); pass --names=Sina=Anna,Julia=Berta,…
+// The fixtures use changed names (Anna, Berta, Teamleiter, …); pass --names=RealName=Anna,OtherName=Berta,…
 // so that real names on the screenshots are compared correctly.
 const fs = require('node:fs');
 const path = require('node:path');

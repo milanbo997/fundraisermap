@@ -220,3 +220,7 @@ summary:hover { color: var(--text); }
 .btn.danger-solid { color: #fff; background: var(--bad); border-color: var(--bad); }
 .btn.danger-solid:hover:not(:disabled) { background: #f26b68; border-color: #f26b68; }
 .version { font-size: 11px; color: var(--muted); background: var(--panel-3); border: 1px solid var(--line-2); padding: 1px 7px; border-radius: 20px; margin-left: 2px; }
+.update-banner { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text); background: var(--accent-soft); border: 1px solid var(--accent); padding: 4px 6px 4px 12px; border-radius: 10px; }
+.update-banner[hidden] { display: none; }
+#tab-settings { overflow-y: auto; }
+#tab-settings .settings { height: fit-content; overflow: visible; padding-bottom: 24px; }
