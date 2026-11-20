@@ -38,6 +38,13 @@ const ui = {
 };
 const areaStreets = new Map(); // rounded centre -> [{ name, chains }] for drawing by hand
 
+/** "ca. 0,004 $ (0,4 Cent)" – unambiguous, German number format. */
+function formatCost(usd) {
+  const nf = (v, d) => v.toLocaleString('de-AT', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const dollars = usd < 0.01 ? nf(usd, 4) : nf(usd, 2);
+  return `ca. ${dollars} $ (${nf(usd * 100, usd * 100 < 10 ? 1 : 0)} Cent)`;
+}
+
 // ---------------------------------------------------------------- toast
 let toastTimer;
 function toast(msg, bad = false) {
@@ -842,7 +849,7 @@ $('#btnRead').addEventListener('click', async () => {
     ui.rows = await buildRows(batches);
     const failed = res.errors.filter(Boolean).length;
     st.className = failed ? 'status warn' : 'status ok';
-    const cost = res.cost ? ` · ca. ${(res.cost * 100).toFixed(res.cost < 0.1 ? 2 : 1)} US-Cent` : '';
+    const cost = res.cost ? ` · Kosten: ${formatCost(res.cost)}` : '';
     st.textContent = `${ui.rows.length} Adressen aus ${batches.length} Screenshot(s)${failed ? ` · ${failed} Screenshot(s) fehlgeschlagen` : ''}${cost}`;
     renderResults();
   } catch (err) {
