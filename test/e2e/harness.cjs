@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const { geocodeAll } = require('../../src/main/geocode.cjs');
-const { streetLines, streetNamesAround } = require('../../src/main/streets.cjs');
+const { streetLines, streetNamesAround, streetsAround } = require('../../src/main/streets.cjs');
 
 const ROOT = path.join(__dirname, '..', '..');
 const [farazShot, outDir, ...waShots] = process.argv.slice(2);
@@ -23,7 +23,7 @@ const hash = (b64) => crypto.createHash('sha1').update(b64).digest('hex');
 const order = (process.env.SHOT_BATCHES || '').split(',').map(Number);
 waShots.forEach((f, i) => shotBatch.set(hash(fs.readFileSync(f).toString('base64')), fixture[order[i] ?? i]));
 
-const db = { settings: { myName: 'Ich' }, maps: [], visits: [], files: new Map(), geocache: {}, streetcache: {} };
+const db = { settings: { myName: 'Ich' }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
 if (process.env.SEED) {
   // start from an earlier backup (e.g. the previous shift)
   const seed = JSON.parse(fs.readFileSync(process.env.SEED, 'utf8'));
@@ -31,7 +31,7 @@ if (process.env.SEED) {
   db.visits.push(...seed.visits);
 }
 const areaNames = new Map();
-const state = () => ({ settings: db.settings, maps: db.maps, visits: db.visits, hasApiKey: true, model: 'claude-opus-5-5', assetBase: 'https://fm.test/' });
+const state = () => ({ settings: db.settings, maps: db.maps, visits: db.visits, drawings: db.drawings, hasApiKey: true, model: 'claude-opus-5-5', assetBase: 'https://fm.test/' });
 
 const api = {
   state: () => state(),
@@ -63,6 +63,7 @@ const api = {
     return geocodeAll(fetch, items, db.geocache, ctx);
   },
   streets: (names) => streetLines(fetch, names, db.streetcache),
+  streetsAround: (center) => streetsAround(fetch, center),
   addVisits: (visits) => {
     const key = (v) => `${v.date}|${v.label}`.toLowerCase();
     const have = new Set(db.visits.map(key));
@@ -71,6 +72,9 @@ const api = {
     return { added, skipped: visits.length - added };
   },
   deleteVisits: (ids) => { db.visits = db.visits.filter((v) => !ids.includes(v.id)); return null; },
+  updateVisit: (id, patch) => Object.assign(db.visits.find((v) => v.id === id), { date: patch.date }),
+  addDrawing: (d) => { const x = { ...d, id: crypto.randomUUID() }; db.drawings.push(x); return x; },
+  deleteDrawings: (ids) => { db.drawings = db.drawings.filter((d) => !ids.includes(d.id)); return null; },
   exportSave: (dataUrl, name) => {
     const file = path.join(outDir, name);
     fs.writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'));

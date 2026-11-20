@@ -91,3 +91,41 @@ test('second shift: bare numbers without own street, typos, chatter', () => {
   assert.deepEqual(byTime('18:04'), ['Berta: Fuhrmanngasse 21 [unsicher]']);
   assert.equal(visits.length, 53); // 54 messages, one is chatter
 });
+
+test('staircases, "komplett", reversed ranges and dates from WhatsApp separators', () => {
+  const [day1, more] = JSON.parse(readFileSync(new URL('./fixtures/alsergrund-messages.json', import.meta.url), 'utf8'));
+  const v1 = resolveVisits(mergeMessages([day1]), { myName: 'Ich' });
+  const at = (list, t) => list.filter((v) => v.time === t).map((v) => `${v.person}: ${v.street} ${v.number}${v.stiege ? ` St.${v.stiege}` : ''} [${v.status}]`);
+  assert.deepEqual(at(v1, '10:11'), []); // meeting point, no address
+  assert.deepEqual(at(v1, '13:50'), ['Teamleiter: Porzellangasse 62 St.2 [ok]']); // not "Porzellangasse 2"
+  assert.deepEqual(at(v1, '13:54'), ['Teamleiter: Porzellangasse 62 St.4 [ok]']);
+  assert.deepEqual(at(v1, '14:03'), ['Teamleiter: Porzellangasse 62 St.5 [ok]']);
+  assert.deepEqual(at(v1, '14:08'), ['Paul: Stroheckgasse 6 [ok]']);
+  assert.deepEqual(at(v1, '15:06'), ['Paul: Rögergasse 24-26 [ok]']);
+  assert.deepEqual(at(v1, '15:23'), ['Ich: Rögergasse 18 [ok]']);
+  assert.deepEqual(at(v1, '17:04'), ['Ich: Glasergasse 5 [ok]', 'Ich: Glasergasse 3 [ok]']);
+
+  const v2 = resolveVisits(mergeMessages([more]), { myName: 'Ich' });
+  const one = (t, day) => v2.filter((v) => v.time === t && v.day === day).map((v) => `${v.street} ${v.number}${v.stiege ? ` St.${v.stiege}` : ''}${v.note ? ` (${v.note})` : ''}`);
+  assert.deepEqual(one('12:50', '2026-11-11'), ['Rötenlöwengasse 7 St.1 (Stiege 1)']);
+  assert.deepEqual(one('13:02', '2026-11-11'), ['Rötenlöwengasse 5']);
+  assert.deepEqual(one('13:23', '2026-11-11'), ['Rötenlöwengasse 8']);
+  assert.deepEqual(one('13:45', '2026-11-11'), ['Georg Sigl Gasse 3']);
+  assert.deepEqual(one('13:32', '2026-11-13'), ['Canisiusgasse 16 (komplett)']);
+  assert.deepEqual(one('16:35', '2026-11-12'), ['Lederergasse 16']); // the typo "1û" is skipped
+  assert.deepEqual(one('13:29', '2026-11-12'), ['Skodagasse 14-16']);
+  assert.deepEqual([...new Set(v2.map((v) => v.day))], ['2026-11-11', '2026-11-12', '2026-11-13']);
+});
+
+test('WhatsApp date separators become dates', async () => {
+  const { dayFromLabel } = await import('../src/core/addresses.mjs');
+  const today = '2026-11-20'; // a Friday
+  assert.equal(dayFromLabel('12.11.2026', today), '2026-11-12');
+  assert.equal(dayFromLabel('3.1.2027', today), '2027-01-03');
+  assert.equal(dayFromLabel('Heute', today), '2026-11-20');
+  assert.equal(dayFromLabel('Gestern', today), '2026-11-19');
+  assert.equal(dayFromLabel('Montag', today), '2026-11-16');
+  assert.equal(dayFromLabel('Freitag', today), '2026-11-13');
+  assert.equal(dayFromLabel(null, today), null);
+  assert.equal(dayFromLabel('irgendwas', today), null);
+});

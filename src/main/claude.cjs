@@ -17,6 +17,7 @@ const Message = z.object({
   is_me: z.boolean().describe('true für eigene Nachrichten (rechts, grüne Blase)'),
   text: z.string().describe('Nachrichtentext exakt wie geschrieben, ohne den Zitatkasten'),
   quote: Quote.nullable().describe('Zitierte Nachricht (Antwort), sonst null'),
+  date_label: z.string().nullable().describe('Text des letzten Datumstrenners über dieser Nachricht im Screenshot, z.B. "12.11.2026", "Montag", "Gestern", "Heute"; null wenn keiner sichtbar'),
 });
 
 const Transcript = z.object({ messages: z.array(Message) });
@@ -34,7 +35,9 @@ Regeln:
 - Schreibe Texte exakt ab, auch Tippfehler, Kleinschreibung und Bindestriche. Nichts korrigieren oder ergänzen.
 - Lass Blasen weg, die am oberen oder unteren Bildrand abgeschnitten sind und deren Uhrzeit nicht sichtbar ist.
 - Der Vermerk „Bearbeitet“ neben der Uhrzeit gehört nicht zum Text.
-- Lass gelöschte Nachrichten („Diese Nachricht wurde gelöscht.“), Systemhinweise, Datumstrenner, Reaktionen (Emoji unter einer Blase) und reine Bilder ohne Text weg. Ein Bild mit Bildunterschrift wird mit der Bildunterschrift als text ausgegeben.`;
+- Lass gelöschte Nachrichten („Diese Nachricht wurde gelöscht.“), Systemhinweise, Reaktionen (Emoji unter einer Blase) und reine Bilder ohne Text weg. Ein Bild mit Bildunterschrift (z.B. eine Karte mit „Porzellangasse 62“ darunter) wird mit der Bildunterschrift als text ausgegeben.
+- Geteilte Orte, Links und Vorschaukarten (z.B. ein Restaurant aus Google Maps mit Adresse, Öffnungszeiten) sind keine Besuche: lass sie weg. Der Hinweis „Weitergeleitet“ gehört nicht zum Text.
+- Datumstrenner (kleine Kästchen mittig, z.B. „12.11.2026“, „Montag“, „Heute“) sind keine Nachrichten. Gib bei jeder Nachricht in date_label den letzten Datumstrenner an, der im Screenshot über ihr steht (auch den oben fixierten), sonst null.`;
 
 function clientFor(apiKey) {
   return new Anthropic({ apiKey, maxRetries: 3 });

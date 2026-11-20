@@ -38,3 +38,19 @@ test('pieces of a street are joined across crossings', async () => {
   // a fork (three pieces meeting) is not joined through
   assert.equal(chainLines([a, b, side]).length, 3);
 });
+
+test('drawing by hand follows the street between two clicks', async () => {
+  const { snapToStreets, pathAlong, chainLines } = await import('../src/core/streets.mjs');
+  const bent = [[0, 0], [100, 0], [100, 100]];
+  const streets = [{ name: 'Winkelgasse', chains: chainLines([bent]) }];
+  const a = snapToStreets([20, 5], streets, 10);
+  const b = snapToStreets([95, 80], streets, 10);
+  assert.equal(a.name, 'Winkelgasse');
+  assert.deepEqual(a.point, [20, 0]);
+  const path = pathAlong(a, b);
+  assert.deepEqual(path[0], [20, 0]);
+  assert.deepEqual(path.at(-1), [100, 80]);
+  assert.ok(path.some((p) => p[0] === 100 && p[1] === 0), 'goes round the corner');
+  assert.deepEqual(pathAlong(b, a)[0], [100, 80]);
+  assert.equal(snapToStreets([50, 50], streets, 10), null);
+});

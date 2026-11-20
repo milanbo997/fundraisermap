@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { Store } = require('./store.cjs');
 const { transcribeScreenshot, describeError, MODEL } = require('./claude.cjs');
 const { geocodeAll } = require('./geocode.cjs');
-const { streetLines, streetNamesAround } = require('./streets.cjs');
+const { streetLines, streetNamesAround, streetsAround } = require('./streets.cjs');
 
 const fetchNet = (url, init) => net.fetch(url, init);
 const areaNames = new Map(); // rounded centre -> street names around it
@@ -73,6 +73,7 @@ function publicState() {
     settings: store.data.settings,
     maps: store.data.maps,
     visits: store.data.visits,
+    drawings: store.data.drawings || [],
     hasApiKey: store.hasApiKey(),
     model: MODEL,
     assetBase: 'fm://',
@@ -92,6 +93,7 @@ function registerIpc() {
     const clean = {};
     if ('myName' in patch) clean.myName = String(patch.myName || 'Ich').trim() || 'Ich';
     if ('displayMode' in patch) clean.displayMode = patch.displayMode === 'points' ? 'points' : 'lines';
+    if ('exportFrame' in patch) clean.exportFrame = patch.exportFrame === 'surroundings' ? 'surroundings' : 'screenshot';
     store.setSettings(clean);
     return publicState();
   });
@@ -125,6 +127,10 @@ function registerIpc() {
     };
   });
 
+  ipcMain.handle('streets:around', async (_e, center) => {
+    try { return await streetsAround(fetchNet, center); } catch { return []; }
+  });
+
   ipcMain.handle('streets', async (_e, names) => {
     store.data.streetcache ||= {};
     try {
@@ -153,6 +159,9 @@ function registerIpc() {
 
   ipcMain.handle('visits:add', (_e, visits) => store.addVisits(visits));
   ipcMain.handle('visits:delete', (_e, ids) => store.deleteVisits(ids));
+  ipcMain.handle('visits:update', (_e, id, patch) => store.updateVisit(id, patch));
+  ipcMain.handle('drawings:add', (_e, d) => store.addDrawing(d));
+  ipcMain.handle('drawings:delete', (_e, ids) => store.deleteDrawings(ids));
 
   ipcMain.handle('export:save', async (_e, dataUrl, suggestedName) => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {

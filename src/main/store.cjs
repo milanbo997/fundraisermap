@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const EMPTY = () => ({ version: 1, settings: { myName: 'Ich', displayMode: 'lines' }, maps: [], visits: [], geocache: {}, streetcache: {} });
+const EMPTY = () => ({ version: 1, settings: { myName: 'Ich', displayMode: 'lines' }, maps: [], visits: [], drawings: [], geocache: {}, streetcache: {} });
 
 class Store {
   constructor(dir, safeStorage) {
@@ -104,6 +104,30 @@ class Store {
     this.save();
   }
 
+  /** Move a visit to another day (late reports) - the only field that may change. */
+  updateVisit(id, patch) {
+    const v = this.data.visits.find((x) => x.id === id);
+    if (!v) throw new Error('Besuch nicht gefunden');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(patch.date || '')) v.date = patch.date;
+    this.save();
+    return v;
+  }
+
+  // --- lines drawn by hand (streets nobody reported, corrections)
+  addDrawing({ date, coords, note }) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Array.isArray(coords) || coords.length < 2) throw new Error('Ungültige Linie');
+    const d = { id: this.newId(), date, coords: coords.map(([lon, lat]) => [Number(lon), Number(lat)]), note: String(note || '') };
+    this.data.drawings.push(d);
+    this.save();
+    return d;
+  }
+
+  deleteDrawings(ids) {
+    const del = new Set(ids);
+    this.data.drawings = this.data.drawings.filter((d) => !del.has(d.id));
+    this.save();
+  }
+
   /** Everything except the API key, screenshots embedded as base64. */
   exportBackup() {
     return {
@@ -113,6 +137,7 @@ class Store {
       settings: this.data.settings,
       maps: this.data.maps.map((m) => ({ ...m, image: fs.readFileSync(path.join(this.mapsDir, m.file)).toString('base64') })),
       visits: this.data.visits,
+      drawings: this.data.drawings,
     };
   }
 
@@ -126,9 +151,15 @@ class Store {
       this.data.maps.push({ ...meta, file: path.basename(meta.file) });
       maps++;
     }
+    let drawings = 0;
+    for (const d of backup.drawings || []) {
+      if (this.data.drawings.some((x) => x.id === d.id)) continue;
+      this.data.drawings.push(d);
+      drawings++;
+    }
     this.save();
     const { added } = this.addVisits(backup.visits || []);
-    return { maps, visits: added };
+    return { maps, visits: added, drawings };
   }
 
   setSettings(patch) {

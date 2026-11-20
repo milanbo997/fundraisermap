@@ -85,6 +85,31 @@ export function chainLines(lines) {
 }
 
 /**
+ * Snaps a mercator point to the nearest street centre line.
+ * @param streets [{ name, chains: [[[x,y],...], ...] }] (mercator, joined with chainLines)
+ * @returns {{point, name, chain, along, dist} | null}
+ */
+export function snapToStreets(p, streets, maxDist) {
+  let best = null;
+  for (const st of streets) {
+    for (const chain of st.chains) {
+      const pr = projectOnLine(chain, p);
+      if (pr.dist <= maxDist && (!best || pr.dist < best.dist)) best = { ...pr, name: st.name, chain };
+    }
+  }
+  if (!best) return null;
+  const [pt] = subLine(best.chain, best.along, best.along + 1e-6);
+  return { point: pt || p, name: best.name, chain: best.chain, along: best.along, dist: best.dist };
+}
+
+/** The piece of a street between two snapped points (following its bends), from a to b. */
+export function pathAlong(a, b) {
+  if (!a || !b || a.chain !== b.chain) return null;
+  const path = subLine(a.chain, Math.min(a.along, b.along), Math.max(a.along, b.along));
+  return a.along <= b.along ? path : path.reverse();
+}
+
+/**
  * @param visits [{date, street, lon, lat, ...}]
  * @param geometry Map(streetKey -> [ [[lon,lat],...], ... ])
  * @returns { segments: [{date, street, coords:[[x,y] mercator]}], unmatched: [visit] }

@@ -21,8 +21,8 @@ test('backup round trip moves maps and visits without duplicates', () => {
   assert.ok(!JSON.stringify(backup).includes('sk-ant-secret'));
 
   const b = new Store(mkdtempSync(path.join(tmpdir(), 'fm-b-')), fakeSafe);
-  assert.deepEqual(b.importBackup(backup), { maps: 1, visits: 1 });
-  assert.deepEqual(b.importBackup(backup), { maps: 0, visits: 0 });
+  assert.deepEqual(b.importBackup(backup), { maps: 1, visits: 1, drawings: 0 });
+  assert.deepEqual(b.importBackup(backup), { maps: 0, visits: 0, drawings: 0 });
   assert.deepEqual(b.data.maps[0].affine, [1, 0, 0, 0, -1, 0]);
   assert.throws(() => b.importBackup({ foo: 1 }), /keine FundraiserMap-Sicherung/);
 });

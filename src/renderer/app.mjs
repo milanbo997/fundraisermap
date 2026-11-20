@@ -1,4 +1,4 @@
-import { mergeMessages, resolveVisits } from '../core/addresses.mjs';
+import { mergeMessages, resolveVisits, dayFromLabel, normalizeText } from '../core/addresses.mjs';
 import { toMerc, toLonLat, georeference } from '../core/geo.mjs';
 import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, dayColorMap, fmtDate } from './render.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
@@ -483,7 +483,7 @@ function rowNote(row) {
 /** Earlier visits of the same house (other days). */
 function earlierVisits(row) {
   if (!row.geo?.ok) return [];
-  const date = $('#msgDate').value;
+  const date = row.date;
   const label = row.geo.label.toLowerCase();
   return state.visits.filter((v) => v.date !== date && String(v.label).toLowerCase() === label);
 }
@@ -516,8 +516,17 @@ function renderResults() {
       renderResults();
     };
     input.addEventListener('change', regeocode);
+    const dateInput = el('input', { type: 'date', value: row.date, title: row.dateFromChat ? 'Datum aus dem Chat' : 'Einsatztag' });
+    dateInput.addEventListener('change', () => {
+      // late reports ("Nachträge") can be moved to the day they belong to
+      row.date = dateInput.value || row.date;
+      row.dateFromChat = true;
+      row.before = earlierVisits(row);
+      renderResults();
+    });
     const tr = el('tr', { class: row.use ? '' : 'off' },
       el('td', {}, el('input', { type: 'checkbox', checked: row.use, disabled: !row.geo?.ok, onchange: (e) => { row.use = e.target.checked; renderResults(); } })),
+      el('td', {}, dateInput),
       el('td', {}, row.time || ''),
       el('td', {}, row.person || ''),
       el('td', {}, row.quote ? el('span', { class: 'quote' }, row.quote) : null, row.text || ''),
@@ -536,8 +545,15 @@ function renderResults() {
 async function buildRows(batches) {
   const merged = mergeMessages(batches);
   const visits = resolveVisits(merged, { myName: state.settings.myName });
-  const quoteOf = new Map(merged.map((m) => [`${m.time}|${m.text}`, m.quote ? `${m.quote.is_me ? 'Du' : m.quote.sender}: ${m.quote.text}` : null]));
-  const rows = visits.map((v) => ({ ...v, quote: quoteOf.get(`${v.time}|${v.text}`) || null }));
+  const qk = (day, time, text) => `${day || ''}|${time}|${text}`;
+  const quoteOf = new Map(merged.map((m) => [qk(m.day, m.time, normalizeText(m.text)), m.quote ? `${m.quote.is_me ? 'Du' : m.quote.sender}: ${m.quote.text}` : null]));
+  const fallbackDay = $('#msgDate').value || today();
+  const rows = visits.map((v) => ({
+    ...v,
+    quote: quoteOf.get(qk(v.day, v.time, v.text)) || null,
+    date: v.day || fallbackDay,
+    dateFromChat: !!v.day,
+  }));
   const lookups = rows.map((r) => (r.street ? { street: r.street, number: r.number } : null));
   const geo = await fm.geocode(lookups.filter(Boolean), areaCenter());
   let k = 0;
@@ -563,7 +579,9 @@ $('#btnRead').addEventListener('click', async () => {
     if (!res.ok) throw new Error(res.error);
     ui.shots.forEach((s, i) => { s.error = res.errors[i]; });
     renderShots();
-    const batches = res.batches.filter(Boolean);
+    // dates from WhatsApp's date separators ("12.11.2026", "Gestern", "Montag")
+    const batches = res.batches.filter(Boolean)
+      .map((b) => b.map((m) => ({ ...m, day: dayFromLabel(m.date_label, today()) })));
     if (!batches.length) throw new Error(res.errors.find(Boolean) || 'Nichts erkannt.');
     st.textContent = 'Adressen werden geprüft …';
     ui.rows = await buildRows(batches);
@@ -592,11 +610,16 @@ $('#btnManualAdd').addEventListener('click', async () => {
 });
 $('#manualAddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#btnManualAdd').click(); });
 
+$('#msgDate').addEventListener('change', () => {
+  // rows without a date from the chat follow the shift day
+  for (const r of ui.rows || []) if (!r.dateFromChat) { r.date = $('#msgDate').value || today(); r.before = earlierVisits(r); }
+  renderResults();
+});
+
 $('#btnCommit').addEventListener('click', async () => {
-  const date = $('#msgDate').value || today();
   const visits = ui.rows.filter((r) => r.use && r.geo?.ok).map((r) => ({
     // If the register lacks the house number, keep the reported number; the position is the nearest house.
-    date, time: r.time, person: r.person,
+    date: r.date, time: r.time, person: r.person,
     label: r.geo.exact ? r.geo.label : `${r.geo.street} ${r.number}`,
     street: r.geo.street, number: r.geo.exact ? r.geo.number : r.number,
     lon: r.geo.lon, lat: r.geo.lat, status: statusOf(r).cls === 'warn' ? 'unsicher' : 'ok', note: rowNote(r), text: r.text,
@@ -608,7 +631,8 @@ $('#btnCommit').addEventListener('click', async () => {
   renderShots();
   renderResults();
   renderSaved();
-  ui.dayFilter = date;
+  const dates = [...new Set(visits.map((v) => v.date))];
+  ui.dayFilter = dates.length === 1 ? dates[0] : 'all';
   renderFilter();
   showTab('map');
   fitAll();

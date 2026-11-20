@@ -87,7 +87,7 @@
     <div class="msgs">
       <div class="block">
         <div class="row gap wrap">
-          <label class="row">Einsatztag <input id="msgDate" type="date" /></label>
+          <label class="row" title="Gilt für Nachrichten ohne Datum im Chat. Pro Zeile in der Liste änderbar (für Nachträge).">Einsatztag <input id="msgDate" type="date" /></label>
           <label class="btn small">Screenshots wählen<input id="shotFiles" type="file" accept="image/*" multiple hidden /></label>
           <button id="btnClearShots" class="btn ghost small">Leeren</button>
           <button id="btnRead" class="btn primary">Mit Claude auslesen</button>
@@ -108,7 +108,7 @@
           </div>
         </div>
         <table class="table" id="resultTable">
-          <thead><tr><th></th><th>Zeit</th><th>Person</th><th>Nachricht</th><th>Adresse</th><th>Status</th></tr></thead>
+          <thead><tr><th></th><th>Tag</th><th>Zeit</th><th>Person</th><th>Nachricht</th><th>Adresse</th><th>Status</th></tr></thead>
           <tbody></tbody>
         </table>
         <div class="row gap addrow">

@@ -76,15 +76,19 @@ const MAX_KM_FROM_AREA = 3;
 async function geocode(fetchFn, street, number, ctx = {}) {
   const inArea = (name) => !ctx.names?.length || ctx.names.some((n) => normName(n) === normName(name));
   const near = (hit) => !ctx.center || kmBetween(ctx.center, hit.geometry.coordinates) <= MAX_KM_FROM_AREA;
+  // A hit must lie in the working area and be a street of that area (or have a very similar name):
+  // the service otherwise answers "Rötenlöwengasse 7" with "Rötzergasse 7" in another district.
+  const acceptable = (hit) => near(hit) && (inArea(hit.properties.StreetName) || nameScore(street, hit.properties.StreetName) <= 0.15);
   const tried = new Set();
   let fallback = null;
 
   const attempt = async (name) => {
-    if (!name || tried.has(normName(name))) return null;
-    tried.add(normName(name));
+    const key = String(name || '').trim().toLowerCase();
+    if (!key || tried.has(key)) return null;
+    tried.add(key);
     const features = await query(fetchFn, `${name} ${number}`.trim());
     const hit = pick(features);
-    if (hit && near(hit)) return { done: describe(hit, street, number, false) };
+    if (hit && acceptable(hit)) return { done: describe(hit, street, number, false) };
     if (hit) fallback ||= hit;
     return { features };
   };

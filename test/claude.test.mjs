@@ -10,7 +10,7 @@ test('transcribeScreenshot sends the image and parses the structured answer', as
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     sent.push({ url: String(url), body: JSON.parse(init.body), headers: new Headers(init.headers) });
-    const answer = { messages: [{ time: '14:02', sender: 'Anna', is_me: false, text: '29', quote: { sender: 'Anna', is_me: false, text: 'tigerstraße 34' } }] };
+    const answer = { messages: [{ time: '14:02', sender: 'Anna', is_me: false, text: '29', quote: { sender: 'Anna', is_me: false, text: 'tigerstraße 34' }, date_label: '12.11.2026' }] };
     return new Response(JSON.stringify({
       id: 'msg_test', type: 'message', role: 'assistant', model: MODEL, stop_reason: 'end_turn', stop_sequence: null,
       content: [{ type: 'text', text: JSON.stringify(answer) }],
@@ -21,6 +21,7 @@ test('transcribeScreenshot sends the image and parses the structured answer', as
     const msgs = await transcribeScreenshot('sk-ant-test', { mediaType: 'image/png', base64: 'iVBORw0KGgo=' });
     assert.equal(msgs.length, 1);
     assert.equal(msgs[0].quote.text, 'tigerstraße 34');
+    assert.equal(msgs[0].date_label, '12.11.2026');
     const req = sent[0];
     assert.match(req.url, /\/v1\/messages/);
     assert.equal(req.body.model, 'claude-opus-5-5');

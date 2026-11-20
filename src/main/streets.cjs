@@ -50,4 +50,17 @@ async function streetNamesAround(fetchFn, [lon, lat], radiusDeg = 0.012) {
   return [...new Set(features.map((f) => f.properties.FEATURENAME).filter((n) => n && n !== 'Unbenannte Verkehrsfläche'))];
 }
 
-module.exports = { streetLines, streetNamesAround };
+/** All street centre lines around [lon, lat]: [{ name, lines }] (for drawing streets by hand). */
+async function streetsAround(fetchFn, [lon, lat], radiusDeg = 0.01) {
+  const features = await wfs(fetchFn, `BBOX(SHAPE,${lon - radiusDeg * 1.5},${lat - radiusDeg},${lon + radiusDeg * 1.5},${lat + radiusDeg},'EPSG:4326')`);
+  const by = new Map();
+  for (const f of features) {
+    const n = f.properties.FEATURENAME;
+    if (!n || n === 'Unbenannte Verkehrsfläche') continue;
+    if (!by.has(n)) by.set(n, []);
+    by.get(n).push(...lineParts(f.geometry));
+  }
+  return [...by.entries()].map(([name, lines]) => ({ name, lines }));
+}
+
+module.exports = { streetLines, streetNamesAround, streetsAround };
