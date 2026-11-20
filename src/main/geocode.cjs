@@ -145,11 +145,14 @@ async function geocodeAll(fetchFn, items, cache = {}, ctx = {}, concurrency = 4)
       const key = `${street} ${number}${area}`.toLowerCase();
       if (!cache[key]) {
         try {
-          cache[key] = await geocode(fetchFn, street, number, ctx);
+          const r = await geocode(fetchFn, street, number, ctx);
+          // only remember hits; "not found" may have been a network problem or a missing area list
+          if (r.ok) cache[key] = r;
+          results[i] = r;
         } catch (err) {
-          results[i] = { ok: false, reason: err.message };
-          continue;
+          results[i] = { ok: false, reason: `Adressdienst nicht erreichbar (${err.message})` };
         }
+        continue;
       }
       results[i] = cache[key];
     }

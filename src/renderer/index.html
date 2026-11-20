@@ -8,35 +8,61 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" /></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4V5Z" /><path d="M8 9h8M8 12h5" /></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 4-1L19 8l-3-3L5 16l-1 4Z" /><path d="m14 7 3 3" /></symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></symbol>
+      <symbol id="i-zin" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-zout" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></symbol>
+      <symbol id="i-magic" viewBox="0 0 24 24"><path d="m4 20 11-11m2-5v3m0 6v3m-5-9h3m6 0h3M14 4l1 1m5 5 1 1M20 4l-1 1" /></symbol>
+      <symbol id="i-hand" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" /><path d="M12 2v4m0 12v4M2 12h4m12 0h4" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10" /></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 9" /></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6" /></symbol>
+    </defs>
+  </svg>
+
   <header>
-    <div class="brand">FundraiserMap</div>
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z" /><circle cx="12" cy="10" r="2.6" /></svg></span>
+      <span>Fundraiser<b>Map</b></span>
+    </div>
     <nav>
-      <button data-tab="map" class="active">Karte</button>
-      <button data-tab="msgs">Nachrichten</button>
-      <button data-tab="settings">Einstellungen</button>
+      <button data-tab="map" class="active"><svg class="ic"><use href="#i-map" /></svg>Karte</button>
+      <button data-tab="msgs"><svg class="ic"><use href="#i-chat" /></svg>Nachrichten</button>
+      <button data-tab="settings"><svg class="ic"><use href="#i-gear" /></svg>Einstellungen</button>
     </nav>
-    <div id="toast" role="status" aria-live="polite"></div>
   </header>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <!-- KARTE -->
   <section id="tab-map" class="tab active">
     <aside class="side">
-      <div class="block">
-        <div class="block-head">
+      <div class="card">
+        <div class="card-head">
           <h2>Einsatzkarten</h2>
-          <label class="btn small">+ Screenshot<input id="mapFile" type="file" accept="image/*" hidden /></label>
+          <label class="btn small primary"><svg class="ic"><use href="#i-plus" /></svg>Screenshot<input id="mapFile" type="file" accept="image/*" hidden /></label>
         </div>
-        <p class="hint">Karten-Screenshot vom Teamleiter hier mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen oder über „+ Screenshot“ wählen.</p>
         <ul id="mapList" class="list"></ul>
+        <p class="hint">Karten-Screenshot vom Teamleiter mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen. Die App findet selbst, wo er in Wien liegt.</p>
       </div>
 
-      <div class="block" id="mapPanel" hidden>
+      <div class="card" id="mapPanel" hidden>
         <h3>Ausgewählte Karte</h3>
         <label class="row">Datum <input id="mapDate" type="date" /></label>
-        <div id="georefStatus" class="status"></div>
+        <div id="georefStatus" class="pill"></div>
         <div class="row gap">
-          <button id="btnAuto" class="btn">Automatisch einpassen</button>
-          <button id="btnManual" class="btn ghost">Von Hand …</button>
+          <button id="btnAuto" class="btn"><svg class="ic"><use href="#i-magic" /></svg>Automatisch</button>
+          <button id="btnManual" class="btn ghost"><svg class="ic"><use href="#i-hand" /></svg>Von Hand</button>
         </div>
         <details>
           <summary>Zuschneiden &amp; Deckkraft</summary>
@@ -46,79 +72,108 @@
           <label class="slider">Rechts <input id="cropRight" type="range" min="0" /></label>
           <label class="slider">Deckkraft <input id="opacity" type="range" min="0.2" max="1" step="0.05" /></label>
         </details>
-        <button id="btnDeleteMap" class="btn danger small">Karte löschen</button>
+        <button id="btnDeleteMap" class="btn danger small"><svg class="ic"><use href="#i-trash" /></svg>Karte löschen</button>
       </div>
 
-      <div class="block">
+      <div class="card">
         <h3>Anzeigen</h3>
-        <label class="row">Besuche
-          <select id="dayFilter"></select>
-        </label>
-        <label class="row">Darstellung
-          <select id="displayMode">
-            <option value="lines">Rote Linien entlang der Gasse</option>
-            <option value="points">Punkte je Haus</option>
-          </select>
-        </label>
+        <label class="row">Besuche <select id="dayFilter"></select></label>
+        <div class="seg" role="radiogroup" aria-label="Darstellung">
+          <button data-mode="lines" class="active">Linien</button>
+          <button data-mode="points">Punkte</button>
+        </div>
+        <select id="displayMode" hidden>
+          <option value="lines">Rote Linien entlang der Gasse</option>
+          <option value="points">Punkte je Haus</option>
+        </select>
         <label class="check"><input id="showLabels" type="checkbox" /> Hausnummern beschriften</label>
         <div id="legend" class="legend"></div>
       </div>
 
-      <div class="block">
+      <div class="card">
         <h3>Teilen</h3>
+        <label class="row">Bild <select id="exportFrame">
+          <option value="screenshot">Nur Screenshot (wie Faraz)</option>
+          <option value="surroundings">Mit Luftbild rundherum</option>
+        </select></label>
         <div class="row gap">
-          <button id="btnCopy" class="btn">In Zwischenablage</button>
-          <button id="btnSave" class="btn ghost">Als Bild speichern</button>
+          <button id="btnCopy" class="btn primary"><svg class="ic"><use href="#i-copy" /></svg>Kopieren</button>
+          <button id="btnSave" class="btn ghost"><svg class="ic"><use href="#i-save" /></svg>Speichern</button>
         </div>
-        <p class="hint">Danach in WhatsApp mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen.</p>
+        <p class="hint">„Kopieren“ und dann in WhatsApp mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen.</p>
       </div>
     </aside>
+
     <main class="mapwrap">
       <canvas id="map"></canvas>
-      <div id="tooltip" hidden></div>
-      <div class="mapbtns">
-        <button id="btnFit" class="btn small" title="Alles anzeigen">⤢ Alles</button>
+      <div id="emptyState" class="empty" hidden>
+        <svg class="ic big"><use href="#i-image" /></svg>
+        <h2>Noch keine Karte</h2>
+        <p>Kopiere den Karten-Screenshot vom Teamleiter und drücke hier <kbd>Strg</kbd>+<kbd>V</kbd>.</p>
       </div>
+      <div id="tooltip" hidden></div>
+
+      <div class="toolbar" role="toolbar" aria-label="Karte">
+        <button id="btnZoomIn" class="tool" title="Hineinzoomen"><svg class="ic"><use href="#i-zin" /></svg></button>
+        <button id="btnZoomOut" class="tool" title="Herauszoomen"><svg class="ic"><use href="#i-zout" /></svg></button>
+        <button id="btnFit" class="tool" title="Alles anzeigen"><svg class="ic"><use href="#i-fit" /></svg></button>
+        <span class="sep"></span>
+        <button id="btnDraw" class="tool wide" title="Vergessene Gasse von Hand einzeichnen"><svg class="ic"><use href="#i-pen" /></svg>Gasse einzeichnen</button>
+      </div>
+
+      <div id="drawBar" class="drawbar" hidden>
+        <svg class="ic"><use href="#i-pen" /></svg>
+        <span id="drawInfo">Anfang der Gasse anklicken, dann das Ende.</span>
+        <label class="row tight">Tag <input id="drawDate" type="date" /></label>
+        <button id="btnDrawUndo" class="btn ghost small" title="Letzten Punkt entfernen"><svg class="ic"><use href="#i-undo" /></svg></button>
+        <button id="btnDrawCancel" class="btn ghost small">Abbrechen</button>
+        <button id="btnDrawDone" class="btn primary small" disabled><svg class="ic"><use href="#i-check" /></svg>Fertig</button>
+      </div>
+
+      <div id="selCard" class="selcard" hidden></div>
     </main>
   </section>
 
   <!-- NACHRICHTEN -->
   <section id="tab-msgs" class="tab">
     <div class="msgs">
-      <div class="block">
+      <div class="card step">
+        <div class="step-head"><span class="num">1</span><h2>WhatsApp-Screenshots einfügen</h2></div>
         <div class="row gap wrap">
-          <label class="row" title="Gilt für Nachrichten ohne Datum im Chat. Pro Zeile in der Liste änderbar (für Nachträge).">Einsatztag <input id="msgDate" type="date" /></label>
-          <label class="btn small">Screenshots wählen<input id="shotFiles" type="file" accept="image/*" multiple hidden /></label>
+          <label class="row tight" title="Gilt für Nachrichten ohne Datum im Chat. Pro Zeile änderbar (für Nachträge).">Einsatztag <input id="msgDate" type="date" /></label>
+          <label class="btn small"><svg class="ic"><use href="#i-image" /></svg>Dateien wählen<input id="shotFiles" type="file" accept="image/*" multiple hidden /></label>
           <button id="btnClearShots" class="btn ghost small">Leeren</button>
-          <button id="btnRead" class="btn primary">Mit Claude auslesen</button>
+          <span class="grow"></span>
           <span id="readStatus" class="status"></span>
+          <button id="btnRead" class="btn primary"><svg class="ic"><use href="#i-spark" /></svg>Mit Claude auslesen</button>
         </div>
         <div id="dropzone" class="dropzone">
-          <p>WhatsApp-Screenshots hier einfügen (<kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, dann <kbd>Strg</kbd>+<kbd>V</kbd>) oder hineinziehen.<br />Reihenfolge egal, Überlappungen werden erkannt.</p>
+          <p><kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> → Ausschnitt aus WhatsApp → hier <kbd>Strg</kbd>+<kbd>V</kbd>. Oder Bilder hineinziehen.<br />Reihenfolge egal, doppelte Nachrichten werden erkannt.</p>
           <div id="shots" class="shots"></div>
         </div>
       </div>
 
-      <div class="block" id="resultBlock" hidden>
-        <div class="block-head">
-          <h2>Erkannte Adressen</h2>
-          <div class="row gap">
-            <span id="resultSummary" class="status"></span>
-            <button id="btnCommit" class="btn primary">Auf Karte eintragen</button>
-          </div>
+      <div class="card step" id="resultBlock" hidden>
+        <div class="step-head">
+          <span class="num">2</span><h2>Prüfen</h2>
+          <span class="grow"></span>
+          <span id="resultSummary" class="status"></span>
+          <button id="btnCommit" class="btn primary"><svg class="ic"><use href="#i-check" /></svg>Auf Karte eintragen</button>
         </div>
-        <table class="table" id="resultTable">
-          <thead><tr><th></th><th>Tag</th><th>Zeit</th><th>Person</th><th>Nachricht</th><th>Adresse</th><th>Status</th></tr></thead>
-          <tbody></tbody>
-        </table>
+        <div class="tablewrap">
+          <table class="table" id="resultTable">
+            <thead><tr><th></th><th>Tag</th><th>Zeit</th><th>Person</th><th>Nachricht</th><th>Adresse</th><th>Status</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
         <div class="row gap addrow">
-          <input id="manualAddr" placeholder="Adresse von Hand ergänzen, z.B. Lange Gasse 12" />
-          <button id="btnManualAdd" class="btn small">Hinzufügen</button>
+          <input id="manualAddr" placeholder="Fehlt etwas? Adresse von Hand ergänzen, z.B. Lange Gasse 12" />
+          <button id="btnManualAdd" class="btn small"><svg class="ic"><use href="#i-plus" /></svg>Hinzufügen</button>
         </div>
       </div>
 
-      <div class="block">
-        <h2>Gespeicherte Besuche</h2>
+      <div class="card step">
+        <div class="step-head"><span class="num muted">✓</span><h2>Gespeicherte Besuche</h2></div>
         <div id="savedVisits"></div>
       </div>
     </div>
@@ -126,26 +181,32 @@
 
   <!-- EINSTELLUNGEN -->
   <section id="tab-settings" class="tab">
-    <div class="settings block">
-      <h2>Einstellungen</h2>
-      <label class="field">Claude-API-Schlüssel
-        <input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off" />
-      </label>
-      <div class="row gap">
-        <button id="btnSaveKey" class="btn primary">Speichern</button>
-        <span id="keyStatus" class="status"></span>
+    <div class="settings">
+      <div class="card">
+        <h2>Claude-API</h2>
+        <label class="field">API-Schlüssel
+          <input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off" />
+        </label>
+        <div class="row gap">
+          <button id="btnSaveKey" class="btn primary">Speichern</button>
+          <span id="keyStatus" class="status"></span>
+        </div>
+        <p class="hint">Den Schlüssel bekommst du unter console.anthropic.com → API Keys. Er wird verschlüsselt nur auf diesem PC gespeichert. Die WhatsApp-Screenshots werden zum Auslesen an Anthropic geschickt. Modell: <code id="modelName"></code>.</p>
       </div>
-      <p class="hint">Den Schlüssel bekommst du unter console.anthropic.com → API Keys. Er wird verschlüsselt nur auf diesem PC gespeichert. Die WhatsApp-Screenshots werden zum Auslesen an Anthropic geschickt. Modell: <code id="modelName"></code>.</p>
-      <label class="field">Dein Name (statt „Du“ in den Nachrichten)
-        <input id="myName" placeholder="Ich" />
-      </label>
-      <button id="btnSaveName" class="btn">Speichern</button>
-
-      <h2 class="spaced">Sicherung</h2>
-      <p class="hint">Alle Karten und Besuche in eine Datei speichern (z.B. für einen neuen PC) oder eine Sicherung einlesen. Vorhandene Einträge bleiben erhalten, doppelte werden übersprungen. Der API-Schlüssel ist nicht enthalten.</p>
-      <div class="row gap">
-        <button id="btnBackupExport" class="btn">Sicherung speichern</button>
-        <button id="btnBackupImport" class="btn">Sicherung importieren</button>
+      <div class="card">
+        <h2>Dein Name</h2>
+        <label class="field">Steht statt „Du“ bei deinen eigenen Nachrichten
+          <input id="myName" placeholder="Ich" />
+        </label>
+        <button id="btnSaveName" class="btn">Speichern</button>
+      </div>
+      <div class="card">
+        <h2>Sicherung</h2>
+        <p class="hint">Alle Karten, Besuche und gezeichneten Linien in eine Datei speichern (z.B. für einen neuen PC) oder eine Sicherung einlesen. Vorhandenes bleibt erhalten, Doppeltes wird übersprungen. Der API-Schlüssel ist nicht enthalten.</p>
+        <div class="row gap">
+          <button id="btnBackupExport" class="btn"><svg class="ic"><use href="#i-save" /></svg>Sicherung speichern</button>
+          <button id="btnBackupImport" class="btn">Sicherung importieren</button>
+        </div>
       </div>
     </div>
   </section>
@@ -153,16 +214,16 @@
   <!-- Einpassen von Hand -->
   <div id="manualModal" class="modal" hidden>
     <div class="modal-box">
-      <div class="block-head">
+      <div class="card-head">
         <h2>Von Hand einpassen</h2>
         <div class="row gap">
           <span id="manualInfo" class="status"></span>
-          <button id="btnManualUndo" class="btn ghost small">Letzten Punkt löschen</button>
+          <button id="btnManualUndo" class="btn ghost small"><svg class="ic"><use href="#i-undo" /></svg>Letzten Punkt</button>
           <button id="btnManualCancel" class="btn ghost small">Abbrechen</button>
           <button id="btnManualApply" class="btn primary small" disabled>Übernehmen</button>
         </div>
       </div>
-      <p class="hint">Klicke links eine gut erkennbare Stelle an (z.B. eine Kreuzung) und dann rechts dieselbe Stelle auf dem Luftbild. 3–4 Punktpaare, möglichst weit auseinander. Ziehen = verschieben, Mausrad = zoomen.</p>
+      <p class="hint">Links eine gut erkennbare Stelle anklicken (z.B. eine Kreuzung), dann rechts dieselbe Stelle auf dem Luftbild. 3–4 Punktpaare, möglichst weit auseinander. Ziehen = verschieben, Mausrad = zoomen.</p>
       <div class="pair">
         <canvas id="manualShot"></canvas>
         <canvas id="manualMap"></canvas>

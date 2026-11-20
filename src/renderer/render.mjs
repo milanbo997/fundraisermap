@@ -311,7 +311,7 @@ export async function renderExport({ tiles, maps, visits, drawings = [], labels,
       const [px, py] = project(toMerc([p.lon, p.lat]));
       return px < x0 * k || py < y0 * k || px > x1 * k || py > y1 * k;
     });
-    drawLegend(ctx, { rows: legendRows(colors, visits, drawings), title, mode, s, x: x0 * k + 12 * s, bottom: y1 * k - 12 * s });
+    drawLegend(ctx, { rows: legendRows(colors, visits, drawings), title, mode, s: s * 0.8, x: x0 * k + 10 * s, bottom: y1 * k - 10 * s });
     return { canvas, outside };
   }
 

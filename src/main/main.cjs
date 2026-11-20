@@ -15,6 +15,9 @@ const TILE_SOURCES = {
   map: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/${z}/${y}/${x}.png`,
 };
 
+// German/Austrian formats in date fields (19.11.2026) regardless of the Windows display language.
+app.commandLine.appendSwitch('lang', 'de-AT');
+
 protocol.registerSchemesAsPrivileged([
   { scheme: 'fm', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
@@ -37,18 +40,29 @@ function fileResponse(file) {
 }
 
 async function handleAsset(request) {
+  try {
+    return await serveAsset(request);
+  } catch (err) {
+    // e.g. offline while loading a map tile: answer instead of failing the request handler
+    return new Response(String(err?.message || err), { status: 503 });
+  }
+}
+
+const isFile = (f) => { try { return fs.statSync(f).isFile(); } catch { return false; } };
+
+async function serveAsset(request) {
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean);
   if (url.host === 'app') {
     // The UI itself (fm://app/renderer/index.html), so that the web worker for image matching shares its origin.
     if (parts[0] === 'vendor' && parts[1] === 'opencv.js') return fileResponse(OPENCV_JS);
     const file = path.normalize(path.join(SRC_DIR, ...parts));
-    if (!file.startsWith(SRC_DIR) || !fs.existsSync(file)) return new Response('not found', { status: 404 });
+    if (!file.startsWith(SRC_DIR + path.sep) || !isFile(file)) return new Response('not found', { status: 404 });
     return fileResponse(file);
   }
   if (url.host === 'maps') {
     const file = path.join(store.mapsDir, path.basename(parts[0] || ''));
-    if (!fs.existsSync(file)) return new Response('not found', { status: 404 });
+    if (!isFile(file)) return new Response('not found', { status: 404 });
     return fileResponse(file);
   }
   if (url.host === 'tiles') {
@@ -57,7 +71,7 @@ async function handleAsset(request) {
     if (!TILE_SOURCES[layer] || ![z, y, x].every((n) => /^\d+$/.test(n))) return new Response('bad tile', { status: 400 });
     const ext = layer === 'ortho' ? 'jpeg' : 'png';
     const cached = path.join(app.getPath('userData'), 'tiles', layer, z, y, `${x}.${ext}`);
-    if (fs.existsSync(cached)) return fileResponse(cached);
+    if (isFile(cached)) return fileResponse(cached);
     const res = await net.fetch(TILE_SOURCES[layer](z, y, x));
     if (!res.ok) return new Response('tile error', { status: res.status });
     const buf = Buffer.from(await res.arrayBuffer());
@@ -75,6 +89,7 @@ function publicState() {
     visits: store.data.visits,
     drawings: store.data.drawings || [],
     hasApiKey: store.hasApiKey(),
+    recoveredFile: store.recovered || null,
     model: MODEL,
     assetBase: 'fm://',
   };
@@ -148,9 +163,9 @@ function registerIpc() {
     if (Array.isArray(center)) {
       const key = center.map((c) => c.toFixed(2)).join(',');
       if (!areaNames.has(key)) {
-        try { areaNames.set(key, await streetNamesAround(fetchNet, center)); } catch { areaNames.set(key, []); }
+        try { areaNames.set(key, await streetNamesAround(fetchNet, center)); } catch { /* offline: try again next time */ }
       }
-      ctx = { center, names: areaNames.get(key) };
+      ctx = { center, names: areaNames.get(key) || [] };
     }
     const results = await geocodeAll(fetchNet, items, store.data.geocache, ctx);
     store.save();
@@ -193,7 +208,13 @@ function registerIpc() {
       properties: ['openFile'],
     });
     if (canceled || !filePaths[0]) return { ok: false };
-    const result = store.importBackup(JSON.parse(fs.readFileSync(filePaths[0], 'utf8')));
+    let backup;
+    try {
+      backup = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'));
+    } catch {
+      throw new Error('Die Datei ist keine lesbare FundraiserMap-Sicherung.');
+    }
+    const result = store.importBackup(backup);
     return { ok: true, ...result, state: publicState() };
   });
 
@@ -218,6 +239,9 @@ function createWindow() {
     },
   });
   win.setMenuBarVisibility(false);
+  // The window only ever shows the app itself (no links, no dropped files opening as pages).
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('fm://app/')) e.preventDefault(); });
   win.loadURL('fm://app/renderer/index.html');
 }
 
@@ -242,6 +266,14 @@ async function smokeTest() {
   const ok = report.ready && report.opencv === 200 && report.module === 200 && report.api === 'function';
   app.exit(ok ? 0 : 1);
 }
+
+// Only one window: two running copies would overwrite each other's data file.
+if (!SMOKE && !app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', () => {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
 
 app.whenReady().then(() => {
   store = new Store(app.getPath('userData'), safeStorage);

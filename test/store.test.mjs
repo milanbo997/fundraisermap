@@ -26,3 +26,14 @@ test('backup round trip moves maps and visits without duplicates', () => {
   assert.deepEqual(b.data.maps[0].affine, [1, 0, 0, 0, -1, 0]);
   assert.throws(() => b.importBackup({ foo: 1 }), /keine FundraiserMap-Sicherung/);
 });
+
+test('a damaged data file is kept, not overwritten', async () => {
+  const fs = await import('node:fs');
+  const dir = mkdtempSync(path.join(tmpdir(), 'fm-c-'));
+  fs.writeFileSync(path.join(dir, 'data.json'), '{ kaputt');
+  const s = new Store(dir, fakeSafe);
+  assert.ok(s.recovered && fs.readFileSync(s.recovered, 'utf8') === '{ kaputt');
+  s.setSettings({ myName: 'X' });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8')).settings.myName, 'X');
+  assert.equal(s.data.settings.displayMode, 'lines');
+});

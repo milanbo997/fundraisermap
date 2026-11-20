@@ -17,9 +17,16 @@ class Store {
   }
 
   load() {
+    if (!fs.existsSync(this.file)) return EMPTY();
     try {
-      return { ...EMPTY(), ...JSON.parse(fs.readFileSync(this.file, 'utf8')) };
+      const data = { ...EMPTY(), ...JSON.parse(fs.readFileSync(this.file, 'utf8')) };
+      data.settings = { ...EMPTY().settings, ...data.settings };
+      return data;
     } catch {
+      // Keep the damaged file instead of overwriting it with an empty one on the next save.
+      const keep = `${this.file}.beschaedigt-${Date.now()}`;
+      try { fs.renameSync(this.file, keep); } catch { /* ignore */ }
+      this.recovered = keep;
       return EMPTY();
     }
   }

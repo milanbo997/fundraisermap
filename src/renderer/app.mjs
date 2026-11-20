@@ -2,7 +2,7 @@ import { mergeMessages, resolveVisits, dayFromLabel, normalizeText } from '../co
 import { toMerc, toLonLat, georeference } from '../core/geo.mjs';
 import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, dayColorMap, fmtDate } from './render.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
-import { streetSegments, streetKey } from '../core/streets.mjs';
+import { streetSegments, streetKey, chainLines, snapToStreets, pathAlong } from '../core/streets.mjs';
 
 const fm = window.fm;
 const $ = (s) => document.querySelector(s);
@@ -13,9 +13,11 @@ const el = (tag, attrs = {}, ...kids) => {
     else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
     else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? '' : v);
   }
-  for (const kid of kids.flat()) if (kid !== null && kid !== undefined) n.append(kid);
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) n.append(kid);
   return n;
 };
+/** Element.append() would print "null" for missing parts. */
+const appendAll = (node, ...kids) => node.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
 const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD in local time
 
 let state;
@@ -30,13 +32,18 @@ const ui = {
   mode: 'lines', // 'lines' = red lines along the street, 'points'
   geometry: new Map(), // streetKey -> centre lines (lon/lat)
   seg: { segments: [], unmatched: [] },
+  selected: null, // { kind: 'visit' | 'drawing', id }
+  draw: null, // { points: [merc], snaps: [], steps: [] } while drawing a street by hand
+  frame: 'screenshot', // export: 'screenshot' (like the team leader) or 'surroundings'
 };
+const areaStreets = new Map(); // rounded centre -> [{ name, chains }] for drawing by hand
 
 // ---------------------------------------------------------------- toast
 let toastTimer;
 function toast(msg, bad = false) {
   const t = $('#toast');
-  t.textContent = msg;
+  // errors from the main process arrive as "Error invoking remote method 'x': Error: …"
+  t.textContent = String(msg).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
   t.classList.toggle('bad', bad);
   t.classList.add('show');
   clearTimeout(toastTimer);
@@ -98,17 +105,23 @@ async function shrinkForApi(dataUrl) {
   return c.toDataURL('image/jpeg', 0.9);
 }
 
-function visibleVisits() {
-  const all = state.visits.filter((v) => Number.isFinite(v.lon));
-  if (ui.dayFilter === 'all') return all;
+function inDayFilter(date) {
+  if (ui.dayFilter === 'all') return true;
   if (ui.dayFilter.startsWith('last')) {
     const days = Number(ui.dayFilter.slice(4));
     const from = new Date();
     from.setDate(from.getDate() - days + 1);
-    const iso = from.toLocaleDateString('sv-SE');
-    return all.filter((v) => v.date >= iso);
+    return date >= from.toLocaleDateString('sv-SE');
   }
-  return all.filter((v) => v.date === ui.dayFilter);
+  return date === ui.dayFilter;
+}
+
+function visibleVisits() {
+  return state.visits.filter((v) => Number.isFinite(v.lon) && inDayFilter(v.date));
+}
+
+function visibleDrawings() {
+  return (state.drawings || []).filter((d) => inDayFilter(d.date));
 }
 
 function selectedMap() {
@@ -135,10 +148,37 @@ function redraw() {
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawScene(ctx, view, {
-      tiles, maps: shownMaps(), visits: visibleVisits(), labels: ui.labels, highlightId: ui.hoverId,
-      mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
+      tiles, maps: shownMaps(), visits: visibleVisits(), drawings: visibleDrawings(), labels: ui.labels,
+      highlightId: ui.selected?.id || ui.hoverId, mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
     });
+    if (ui.draw?.points.length) drawPreview();
+    $('#emptyState').hidden = state.maps.length > 0 || state.visits.length > 0;
   });
+}
+
+/** The line being drawn by hand (dashed until it is saved). */
+function drawPreview() {
+  const pts = ui.draw.points.map((p) => toScreen(view, p));
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.lineWidth = 9;
+  ctx.stroke();
+  ctx.setLineDash([10, 6]);
+  ctx.strokeStyle = '#ff5a4f';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (const [x, y] of [pts[0], pts.at(-1)]) {
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function resizeMap() {
@@ -153,7 +193,7 @@ function resizeMap() {
 new ResizeObserver(resizeMap).observe(canvas);
 
 function fitAll() {
-  const ext = sceneExtent(shownMaps(), visibleVisits(), 40);
+  const ext = sceneExtent(shownMaps(), visibleVisits(), 40, visibleDrawings());
   if (ext) view = viewForExtent(ext, view.w, view.h);
   redraw();
 }
@@ -161,19 +201,209 @@ $('#btnFit').addEventListener('click', fitAll);
 
 let drag = null;
 canvas.addEventListener('pointerdown', (e) => {
-  drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy };
+  if (e.button !== 0) return;
+  drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy, moved: false };
   canvas.setPointerCapture(e.pointerId);
-  canvas.classList.add('drag');
 });
 canvas.addEventListener('pointermove', (e) => {
   if (drag) {
-    view = { ...view, cx: drag.cx - (e.clientX - drag.x) * view.res, cy: drag.cy + (e.clientY - drag.y) * view.res };
-    redraw();
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) {
+      drag.moved = true;
+      canvas.classList.add('drag');
+      $('#tooltip').hidden = true;
+    }
+    if (drag.moved) {
+      view = { ...view, cx: drag.cx - (e.clientX - drag.x) * view.res, cy: drag.cy + (e.clientY - drag.y) * view.res };
+      redraw();
+    }
     return;
   }
   hover(e);
 });
-canvas.addEventListener('pointerup', () => { drag = null; canvas.classList.remove('drag'); });
+canvas.addEventListener('pointerup', (e) => {
+  const click = drag && !drag.moved;
+  drag = null;
+  canvas.classList.remove('drag');
+  if (!click) return;
+  const r = canvas.getBoundingClientRect();
+  const p = [e.clientX - r.left, e.clientY - r.top];
+  if (ui.draw) addDrawPoint(p);
+  else select(hitTest(p));
+});
+canvas.addEventListener('pointerleave', () => { $('#tooltip').hidden = true; if (ui.hoverId) { ui.hoverId = null; redraw(); } });
+
+function zoomBy(f) {
+  view = { ...view, res: Math.min(40, Math.max(0.12, view.res * f)) };
+  redraw();
+}
+$('#btnZoomIn').addEventListener('click', () => zoomBy(1 / 1.5));
+$('#btnZoomOut').addEventListener('click', () => zoomBy(1.5));
+
+/** What is under the mouse: a visit (point) or a line drawn by hand. */
+function hitTest(p) {
+  let best = null, bestD = 12;
+  for (const v of visibleVisits()) {
+    const s = toScreen(view, toMerc([v.lon, v.lat]));
+    const d = Math.hypot(s[0] - p[0], s[1] - p[1]);
+    if (d < bestD) { best = { kind: 'visit', id: v.id }; bestD = d; }
+  }
+  if (best) return best;
+  for (const dr of visibleDrawings()) {
+    const pts = dr.coords.map((c) => toScreen(view, toMerc(c)));
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (distToSegment(p, pts[i], pts[i + 1]) < 8) return { kind: 'drawing', id: dr.id };
+    }
+  }
+  return null;
+}
+
+function distToSegment([px, py], [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay;
+  const t = dx || dy ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+// ---------------------------------------------------------------- selection: fix or delete one entry
+function select(sel) {
+  ui.selected = sel;
+  renderSelCard();
+  redraw();
+}
+
+function renderSelCard() {
+  const card = $('#selCard');
+  card.innerHTML = '';
+  const sel = ui.selected;
+  const v = sel?.kind === 'visit' ? state.visits.find((x) => x.id === sel.id) : null;
+  const d = sel?.kind === 'drawing' ? (state.drawings || []).find((x) => x.id === sel.id) : null;
+  if (!v && !d) { card.hidden = true; ui.selected = null; return; }
+  card.hidden = false;
+  const dateInput = el('input', { type: 'date', value: (v || d).date });
+  appendAll(card,
+    el('button', { class: 'close', title: 'Schließen', onclick: () => select(null) }, '✕'),
+    el('h4', {}, v ? v.label : 'Von Hand eingezeichnet'),
+    el('div', { class: 'meta' }, v ? `${[v.time, v.person].filter(Boolean).join(' · ') || 'ohne Uhrzeit'}` : 'Linie für eine Gasse, die nicht im Chat stand'),
+    v?.note ? el('div', { class: 'status warn' }, v.note) : null,
+    el('label', { class: 'row' }, 'Tag', dateInput),
+    el('div', { class: 'row gap' },
+      el('button', { class: 'btn small', onclick: async () => {
+        if (!dateInput.value) return;
+        if (v) await fm.updateVisit(v.id, { date: dateInput.value });
+        else {
+          await fm.addDrawing({ date: dateInput.value, coords: d.coords, note: d.note });
+          await fm.deleteDrawings([d.id]);
+        }
+        await reloadState();
+        toast(`Auf den ${fmtDate(dateInput.value)} verschoben.`);
+      } }, 'Tag ändern'),
+      el('button', { class: 'btn small danger-solid', onclick: deleteSelected }, 'Löschen'),
+    ),
+  );
+}
+
+async function deleteSelected() {
+  const sel = ui.selected;
+  if (!sel) return;
+  if (sel.kind === 'visit') await fm.deleteVisits([sel.id]);
+  else await fm.deleteDrawings([sel.id]);
+  ui.selected = null;
+  await reloadState();
+  toast('Gelöscht.');
+}
+
+/** Reload everything after a change and refresh all views. */
+async function reloadState() {
+  state = await fm.state();
+  renderSaved();
+  renderFilter();
+  renderSelCard();
+  redraw();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, select, textarea')) return;
+  if (ui.tab !== 'map' && ui.tab !== undefined) return;
+  if (e.key === 'Escape') { if (ui.draw) stopDrawing(); else select(null); }
+  if (e.key === 'Delete' && ui.selected) deleteSelected();
+  if (e.key === 'Enter' && ui.draw) finishDrawing();
+});
+
+// ---------------------------------------------------------------- drawing a street by hand
+async function streetsForDrawing() {
+  const [lon, lat] = toLonLat([view.cx, view.cy]);
+  const key = `${lon.toFixed(2)},${lat.toFixed(2)}`;
+  if (!areaStreets.has(key)) {
+    const raw = await fm.streetsAround([lon, lat]).catch(() => []);
+    areaStreets.set(key, raw.map((st) => ({ name: st.name, chains: chainLines(st.lines.map((l) => l.map(toMerc))) })));
+  }
+  return areaStreets.get(key);
+}
+
+async function startDrawing() {
+  ui.draw = { points: [], snaps: [], steps: [], streets: [] };
+  select(null);
+  $('#btnDraw').classList.add('on');
+  $('#drawBar').hidden = false;
+  canvas.classList.add('drawing');
+  const single = /^\d{4}-/.test(ui.dayFilter) ? ui.dayFilter : null;
+  $('#drawDate').value = single || $('#drawDate').value || today();
+  updateDrawBar();
+  ui.draw.streets = await streetsForDrawing();
+  updateDrawBar();
+}
+
+function stopDrawing() {
+  ui.draw = null;
+  $('#btnDraw').classList.remove('on');
+  $('#drawBar').hidden = true;
+  canvas.classList.remove('drawing');
+  redraw();
+}
+
+function updateDrawBar() {
+  const n = ui.draw?.points.length || 0;
+  $('#drawInfo').textContent = n === 0
+    ? 'Anfang der Gasse anklicken, dann das Ende.'
+    : n === 1 ? 'Jetzt das Ende anklicken.' : 'Weiter klicken oder „Fertig“ (Enter).';
+  $('#btnDrawDone').disabled = n < 2;
+}
+
+function addDrawPoint(p) {
+  const d = ui.draw;
+  const m = toMap(view, p);
+  const snap = d.streets.length ? snapToStreets(m, d.streets, 18 * view.res) : null;
+  const prev = d.snaps.at(-1);
+  const along = prev && snap ? pathAlong(prev, snap) : null;
+  const before = d.points.length;
+  if (along && along.length > 1) d.points.push(...along.slice(1));
+  else d.points.push(snap ? snap.point : m);
+  d.snaps.push(snap);
+  d.steps.push(d.points.length - before);
+  updateDrawBar();
+  redraw();
+}
+
+async function finishDrawing() {
+  const d = ui.draw;
+  if (!d || d.points.length < 2) return;
+  const date = $('#drawDate').value || today();
+  await fm.addDrawing({ date, coords: d.points.map(toLonLat), note: 'von Hand eingezeichnet' });
+  stopDrawing();
+  await reloadState();
+  toast(`Linie für den ${fmtDate(date)} gespeichert. Anklicken zum Ändern oder Löschen.`);
+}
+
+$('#btnDraw').addEventListener('click', () => (ui.draw ? stopDrawing() : startDrawing()));
+$('#btnDrawCancel').addEventListener('click', stopDrawing);
+$('#btnDrawDone').addEventListener('click', finishDrawing);
+$('#btnDrawUndo').addEventListener('click', () => {
+  const d = ui.draw;
+  if (!d?.steps.length) return;
+  d.points.splice(d.points.length - d.steps.pop());
+  d.snaps.pop();
+  updateDrawBar();
+  redraw();
+});
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   const r = canvas.getBoundingClientRect();
@@ -187,23 +417,21 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 function hover(e) {
+  if (ui.draw) return;
   const r = canvas.getBoundingClientRect();
   const p = [e.clientX - r.left, e.clientY - r.top];
-  let best = null, bestD = 12;
-  for (const v of visibleVisits()) {
-    const s = toScreen(view, toMerc([v.lon, v.lat]));
-    const d = Math.hypot(s[0] - p[0], s[1] - p[1]);
-    if (d < bestD) { best = v; bestD = d; }
-  }
+  const hit = hitTest(p);
+  const best = hit?.kind === 'visit' ? state.visits.find((v) => v.id === hit.id) : null;
+  canvas.style.cursor = hit ? 'pointer' : '';
   const tip = $('#tooltip');
   const id = best?.id || null;
   if (id !== ui.hoverId) { ui.hoverId = id; redraw(); }
   if (!best) { tip.hidden = true; return; }
   tip.hidden = false;
   tip.innerHTML = '';
-  tip.append(
+  appendAll(tip,
     el('b', {}, best.label), el('br'),
-    `${fmtDate(best.date)} · ${best.time || ''} · ${best.person || ''}`,
+    [fmtDate(best.date), best.time, best.person].filter(Boolean).join(' · '),
     best.note ? el('div', { class: 'status warn' }, best.note) : null,
   );
   tip.style.left = `${p[0] + 14}px`;
@@ -233,12 +461,12 @@ function renderMapPanel() {
   $('#mapDate').value = m.date;
   const st = $('#georefStatus');
   if (m.affine) {
-    st.className = 'status ok';
+    st.className = 'pill ok';
     st.textContent = m.georefMethod === 'manual'
       ? `Von Hand eingepasst (Abweichung ± ${m.rmsMeters?.toFixed(1)} m)`
       : 'Automatisch eingepasst ✓';
   } else {
-    st.className = 'status warn';
+    st.className = 'pill warn';
     st.textContent = 'Noch nicht eingepasst.';
   }
   const [x0, y0, x1, y1] = m.crop;
@@ -285,7 +513,7 @@ async function patchMap(patch) {
   redraw();
 }
 
-$('#mapDate').addEventListener('change', (e) => patchMap({ date: e.target.value }));
+$('#mapDate').addEventListener('change', (e) => { if (e.target.value) patchMap({ date: e.target.value }); });
 $('#opacity').addEventListener('input', (e) => { const m = selectedMap(); if (m) { m.opacity = Number(e.target.value); redraw(); } });
 $('#opacity').addEventListener('change', (e) => patchMap({ opacity: Number(e.target.value) }));
 for (const id of ['#cropTop', '#cropBottom', '#cropLeft', '#cropRight']) {
@@ -323,7 +551,8 @@ async function runAutoGeoref() {
   const st = $('#georefStatus');
   const btn = $('#btnAuto');
   btn.disabled = true;
-  st.className = 'status';
+  st.className = 'pill busy';
+  st.textContent = 'Suche, wo der Screenshot liegt …';
   try {
     // Earlier placed screenshots look like the new one (same Google Maps style) -> try them first.
     const earlier = state.maps
@@ -342,7 +571,7 @@ async function runAutoGeoref() {
     fitAll();
     toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte, über ${res.via}).`);
   } catch (err) {
-    st.className = 'status bad';
+    st.className = 'pill bad';
     st.textContent = err.message;
   } finally {
     btn.disabled = false;
@@ -353,7 +582,7 @@ $('#btnAuto').addEventListener('click', runAutoGeoref);
 // ---------------------------------------------------------------- sidebar: filter, legend, export
 function renderFilter() {
   const sel = $('#dayFilter');
-  const dates = [...new Set(state.visits.map((v) => v.date))].sort().reverse();
+  const dates = [...new Set([...state.visits, ...(state.drawings || [])].map((v) => v.date))].sort().reverse();
   const opts = [['all', 'Alle Tage'], ['last7', 'Letzte 7 Tage'], ['last30', 'Letzte 30 Tage'], ...dates.map((d) => [d, `Nur ${fmtDate(d)}`])];
   if (!opts.some(([v]) => v === ui.dayFilter)) ui.dayFilter = 'all';
   sel.innerHTML = '';
@@ -372,7 +601,8 @@ async function refreshSegments() {
     const missing = [...new Set(visits.map((v) => v.street).filter((s) => s && !ui.geometry.has(streetKey(s))))];
     if (missing.length) {
       const got = await fm.streets(missing).catch(() => ({}));
-      for (const s of missing) ui.geometry.set(streetKey(s), got[streetKey(s)] || []);
+      // only keep answers; after a network problem the next refresh asks again
+      for (const s of missing) if (got[streetKey(s)]) ui.geometry.set(streetKey(s), got[streetKey(s)]);
     }
   }
   if (job !== segJob) return;
@@ -380,24 +610,34 @@ async function refreshSegments() {
   redraw();
 }
 
-$('#displayMode').addEventListener('change', async (e) => {
-  ui.mode = e.target.value;
+async function setMode(mode) {
+  ui.mode = mode === 'points' ? 'points' : 'lines';
+  $('#displayMode').value = ui.mode;
+  document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('active', b.dataset.mode === ui.mode));
   renderLegend();
   await refreshSegments();
   state = await fm.setSettings({ displayMode: ui.mode });
+}
+document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('#displayMode').addEventListener('change', (e) => setMode(e.target.value));
+$('#exportFrame').addEventListener('change', async (e) => {
+  ui.frame = e.target.value;
+  state = await fm.setSettings({ exportFrame: ui.frame });
 });
 $('#showLabels').addEventListener('change', (e) => { ui.labels = e.target.checked; redraw(); });
 
 function renderLegend() {
   const visits = visibleVisits();
-  const colors = dayColorMap(visits.map((v) => v.date));
+  const drawings = visibleDrawings();
+  const colors = dayColorMap([...visits, ...drawings].map((v) => v.date));
   const box = $('#legend');
   box.innerHTML = '';
   for (const [date, color] of colors) {
     const n = visits.filter((v) => v.date === date).length;
-    const dot = el('span', { class: ui.mode === 'lines' ? 'dash' : 'dot' });
+    const k = drawings.filter((v) => v.date === date).length;
+    const dot = el('span', { class: ui.mode === 'lines' || !n ? 'dash' : 'dot' });
     dot.style.background = color;
-    box.append(el('div', {}, dot, `${fmtDate(date)} · ${n} Häuser`));
+    box.append(el('div', {}, dot, `${fmtDate(date)} · ${n} Häuser${k ? ` + ${k} von Hand` : ''}`));
   }
   if (!colors.size) box.append(el('div', { class: 'hint' }, 'Keine Besuche im gewählten Zeitraum.'));
 }
@@ -405,30 +645,44 @@ function renderLegend() {
 async function exportCanvas() {
   const maps = shownMaps();
   const visits = visibleVisits();
-  if (!maps.length && !visits.length) throw new Error('Nichts zum Exportieren.');
-  const newest = visits.map((v) => v.date).sort().at(-1) || selectedMap()?.date || today();
+  const drawings = visibleDrawings();
+  if (!maps.length && !visits.length && !drawings.length) throw new Error('Nichts zum Exportieren.');
+  const newest = [...visits, ...drawings].map((v) => v.date).sort().at(-1) || selectedMap()?.date || today();
+  // "Only the screenshot" needs a placed screenshot; otherwise fall back to the aerial photo.
+  const frame = ui.frame === 'screenshot' && maps.length ? 'screenshot' : 'surroundings';
   const exportTiles = new TileCache(state.assetBase, 'ortho');
-  const canvas = await renderExport({
-    tiles: exportTiles, maps, visits, labels: ui.labels, title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
+  const { canvas, outside } = await renderExport({
+    tiles: exportTiles, maps, visits, drawings, labels: ui.labels, frame,
+    title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
     mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
   });
   // JPEG keeps the aerial photo at 1–2 MB instead of ~9 MB as PNG.
-  return { dataUrl: canvas.toDataURL('image/jpeg', 0.88), name: `Karte-${newest}.jpg` };
+  return { dataUrl: canvas.toDataURL('image/jpeg', 0.9), name: `Karte-${newest}.jpg`, outside };
+}
+
+function exportNote(outside) {
+  return outside.length
+    ? ` Achtung: ${outside.length} Häuser liegen außerhalb des Screenshots – dafür „Mit Luftbild rundherum“ wählen.`
+    : '';
 }
 
 $('#btnCopy').addEventListener('click', async () => {
+  const btn = $('#btnCopy');
+  btn.disabled = true;
   try {
-    const { dataUrl } = await exportCanvas();
+    const { dataUrl, outside } = await exportCanvas();
     await fm.exportClipboard(dataUrl);
-    toast('Bild in der Zwischenablage – in WhatsApp mit Strg+V einfügen.');
-  } catch (err) { toast(err.message, true); }
+    toast(`Bild in der Zwischenablage – in WhatsApp mit Strg+V einfügen.${exportNote(outside)}`, outside.length > 0);
+  } catch (err) { toast(err.message, true); } finally { btn.disabled = false; }
 });
 $('#btnSave').addEventListener('click', async () => {
+  const btn = $('#btnSave');
+  btn.disabled = true;
   try {
-    const { dataUrl, name } = await exportCanvas();
+    const { dataUrl, name, outside } = await exportCanvas();
     const r = await fm.exportSave(dataUrl, name);
-    if (r.ok) toast(`Gespeichert: ${r.filePath}`);
-  } catch (err) { toast(err.message, true); }
+    if (r.ok) toast(`Gespeichert: ${r.filePath}.${exportNote(outside)}`, outside.length > 0);
+  } catch (err) { toast(err.message, true); } finally { btn.disabled = false; }
 });
 
 // ---------------------------------------------------------------- messages tab
@@ -459,6 +713,7 @@ document.addEventListener('paste', async (e) => {
   const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
   if (!files.length) return;
   e.preventDefault();
+  if (!$('#manualModal').hidden) return;
   if (ui.tab === 'msgs') await addShotFiles(files);
   else if (ui.tab === 'map') await addMapFromDataUrl(await readFileAsDataUrl(files[0]));
 });
@@ -524,7 +779,7 @@ function renderResults() {
       row.before = earlierVisits(row);
       renderResults();
     });
-    const tr = el('tr', { class: row.use ? '' : 'off' },
+    const tr = el('tr', { class: `${row.use ? '' : 'off'} ${st.cls === 'ok' ? '' : st.cls}`.trim() },
       el('td', {}, el('input', { type: 'checkbox', checked: row.use, disabled: !row.geo?.ok, onchange: (e) => { row.use = e.target.checked; renderResults(); } })),
       el('td', {}, dateInput),
       el('td', {}, row.time || ''),
@@ -554,11 +809,11 @@ async function buildRows(batches) {
     date: v.day || fallbackDay,
     dateFromChat: !!v.day,
   }));
-  const lookups = rows.map((r) => (r.street ? { street: r.street, number: r.number } : null));
+  const lookups = rows.map((r) => (r.street && r.number ? { street: r.street, number: r.number } : null));
   const geo = await fm.geocode(lookups.filter(Boolean), areaCenter());
   let k = 0;
   rows.forEach((r, i) => {
-    r.geo = lookups[i] ? geo[k++] : { ok: false, reason: 'Gasse unbekannt' };
+    r.geo = lookups[i] ? geo[k++] : { ok: false, reason: r.street ? 'Hausnummer fehlt – bitte ergänzen' : 'Gasse unbekannt' };
     r.use = !!r.geo.ok;
     r.before = earlierVisits(r);
   });
@@ -643,31 +898,37 @@ function renderSaved() {
   const box = $('#savedVisits');
   box.innerHTML = '';
   const byDate = new Map();
-  for (const v of state.visits) {
-    if (!byDate.has(v.date)) byDate.set(v.date, []);
-    byDate.get(v.date).push(v);
-  }
+  const bucket = (d) => (byDate.has(d) || byDate.set(d, { visits: [], drawings: [] }), byDate.get(d));
+  for (const v of state.visits) bucket(v.date).visits.push(v);
+  for (const d of state.drawings || []) bucket(d.date).drawings.push(d);
   const dates = [...byDate.keys()].sort().reverse();
   if (!dates.length) box.append(el('p', { class: 'hint' }, 'Noch keine Besuche gespeichert.'));
   for (const d of dates) {
-    const list = byDate.get(d).sort((a, b) => (a.label || '').localeCompare(b.label || '', 'de', { numeric: true }));
+    const { visits, drawings } = byDate.get(d);
+    const list = visits.sort((a, b) => (a.label || '').localeCompare(b.label || '', 'de', { numeric: true }));
+    const remove = async (visitIds, drawingIds) => {
+      if (visitIds.length) await fm.deleteVisits(visitIds);
+      if (drawingIds.length) await fm.deleteDrawings(drawingIds);
+      await reloadState();
+    };
     box.append(el('details', { class: 'day' },
-      el('summary', {}, `${fmtDate(d)} · ${list.length} Häuser `,
+      el('summary', {},
+        el('b', {}, fmtDate(d)),
+        el('span', { class: 'status' }, `${list.length} Häuser${drawings.length ? ` · ${drawings.length} Linien von Hand` : ''}`),
+        el('span', { class: 'grow' }),
         el('button', { class: 'btn ghost small', onclick: async (e) => {
           e.preventDefault();
-          if (!confirm(`Alle ${list.length} Besuche vom ${fmtDate(d)} löschen?`)) return;
-          await fm.deleteVisits(list.map((v) => v.id));
-          state = await fm.state();
-          renderSaved(); renderFilter(); redraw();
+          if (!confirm(`Alle Einträge vom ${fmtDate(d)} löschen?`)) return;
+          await remove(list.map((v) => v.id), drawings.map((x) => x.id));
         } }, 'Tag löschen')),
-      el('ul', {}, list.map((v) => el('li', {},
-        el('span', {}, `${v.label}`),
-        el('span', { class: 'status' }, v.person || ''),
-        el('button', { title: 'Löschen', onclick: async () => {
-          await fm.deleteVisits([v.id]);
-          state = await fm.state();
-          renderSaved(); renderFilter(); redraw();
-        } }, '×')))),
+      el('ul', {},
+        list.map((v) => el('li', {},
+          el('span', {}, `${v.label}`),
+          el('span', { class: 'status' }, v.person || ''),
+          el('button', { title: 'Löschen', onclick: () => remove([v.id], []) }, '×'))),
+        drawings.map((x) => el('li', {},
+          el('span', {}, '✎ Linie von Hand'),
+          el('button', { title: 'Löschen', onclick: () => remove([], [x.id]) }, '×')))),
     ));
   }
 }
@@ -698,7 +959,7 @@ $('#btnBackupImport').addEventListener('click', async () => {
     const m = selectedMap();
     if (m) await loadMapImage(m).catch(() => {});
     fitAll();
-    toast(`Importiert: ${r.maps} Karte(n), ${r.visits} Besuche.`);
+    toast(`Importiert: ${r.maps} Karte(n), ${r.visits} Besuche${r.drawings ? `, ${r.drawings} Linien` : ''}.`);
   } catch (err) { toast(err.message, true); }
 });
 
@@ -852,6 +1113,10 @@ async function init() {
   tiles.assetBase = state.assetBase;
   ui.mode = state.settings.displayMode === 'points' ? 'points' : 'lines';
   $('#displayMode').value = ui.mode;
+  document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('active', b.dataset.mode === ui.mode));
+  ui.frame = state.settings.exportFrame === 'surroundings' ? 'surroundings' : 'screenshot';
+  $('#exportFrame').value = ui.frame;
+  ui.tab = 'map';
   $('#msgDate').value = today();
   const georeffed = state.maps.filter((m) => m.affine).sort((a, b) => (a.date < b.date ? -1 : 1));
   ui.selectedMapId = (georeffed.at(-1) || state.maps.at(-1))?.id || null;
@@ -863,7 +1128,7 @@ async function init() {
   resizeMap();
   const m = selectedMap();
   if (m) await loadMapImage(m).catch(() => {});
-  const ext = sceneExtent(shownMaps(), visibleVisits(), 40);
+  const ext = sceneExtent(shownMaps(), visibleVisits(), 40, visibleDrawings());
   if (ext) view = viewForExtent(ext, view.w, view.h);
   else {
     const [cx, cy] = toMerc(m?.affine ? mapCenter(m) : [16.3495, 48.2095]); // Josefstadt
@@ -871,7 +1136,16 @@ async function init() {
   }
   viewReady = true;
   redraw();
+  // hook for the automated UI test: where a place is on screen
+  window.__fmScreenOf = (lon, lat) => toScreen(view, toMerc([lon, lat]));
+  if (state.recoveredFile) toast(`Die Datendatei war beschädigt und wurde als Kopie aufbewahrt: ${state.recoveredFile}. Bitte eine Sicherung importieren.`, true);
   window.__fmReady = true;
 }
+
+// Any failed action (e.g. no connection) shows up as a message instead of failing silently.
+window.addEventListener('unhandledrejection', (e) => {
+  e.preventDefault();
+  toast(e.reason?.message || String(e.reason), true);
+});
 
 init().catch((err) => toast(`Start fehlgeschlagen: ${err.message}`, true));

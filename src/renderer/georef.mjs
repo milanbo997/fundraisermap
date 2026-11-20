@@ -87,38 +87,49 @@ const MIN_INLIERS = 15;
 export async function autoGeoref({ img, crop, center, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
   const shot = imageData(img);
   const worker = new Worker(new URL('./georef-worker.js', import.meta.url));
-  const match = (ref, refCrop) => new Promise((resolve) => {
+  /** Best plausible match of the screenshot (tried at several sizes) inside `ref`, or null. */
+  const match = (ref, refCrop, scales, minScale, maxScale) => new Promise((resolve) => {
     worker.onmessage = (ev) => {
       if (ev.data.progress) return;
-      resolve(ev.data.ok ? ev.data : null);
+      const ok = (ev.data.results || []).filter((r) => r.inliers >= MIN_INLIERS && plausible(r.affine, minScale, maxScale));
+      resolve(ok.reduce((x, y) => (!x || y.inliers > x.inliers ? y : x), null));
     };
     worker.onerror = () => resolve(null);
     const copy = new Uint8ClampedArray(shot.data);
     worker.postMessage(
-      { shot: { data: copy, width: shot.width, height: shot.height }, mosaic: { data: ref.data, width: ref.width, height: ref.height }, crop, refCrop },
+      { shot: { data: copy, width: shot.width, height: shot.height }, mosaic: { data: ref.data, width: ref.width, height: ref.height }, crop, refCrop, scales },
       [copy.buffer, ref.data.buffer],
     );
   });
+  // Small screenshots (WhatsApp shrinks them) are enlarged, big ones reduced, until features match.
+  const sizes = shot.width < 700 ? [2, 1.4, 1, 0.75] : [1, 0.75, 1.4, 0.5, 2];
 
   const found = [];
   const best = () => found.reduce((x, y) => (!x || y.inliers > x.inliers ? y : x), null);
   try {
     for (const [i, ref] of refs.slice(0, 3).entries()) {
       onProgress(`Vergleich mit früherer Karte ${i + 1} …`);
-      const r = await match(imageData(ref.img), ref.crop);
-      if (!r || r.inliers < MIN_INLIERS || !plausible(r.affine, 0.2, 5)) continue;
+      const r = await match(imageData(ref.img), ref.crop, [1, 2, 0.5], 0.2, 5);
+      if (!r) continue;
       found.push({ affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' });
       if (r.inliers >= GOOD_ENOUGH) break;
     }
-    const c = toMerc(center);
-    const r = radiusM / groundScale(center[1]);
-    for (const z of [17, 16]) {
+    // Near the current view first; if nothing fits, a wider search (a new area, e.g. another district).
+    const VIENNA = [16.3725, 48.2085];
+    const stages = [
+      { z: 17, at: center, radius: radiusM },
+      { z: 16, at: center, radius: radiusM },
+      { z: 16, at: center, radius: radiusM * 2.2, wide: true },
+      { z: 16, at: VIENNA, radius: radiusM * 2.6, wide: true },
+    ];
+    for (const st of stages) {
       if ((best()?.inliers || 0) >= GOOD_ENOUGH) break;
-      onProgress(`Vergleich mit dem Luftbild (Stufe ${z}) …`);
-      const m = await orthoMosaic(assetBase, z, c, r);
-      const res = await match(m.data, null);
-      if (!res || res.inliers < MIN_INLIERS || !plausible(res.affine)) continue;
-      found.push({ affine: mosaicAffineToMerc(res.affine, z, m.tx0, m.ty0), inliers: res.inliers, via: 'Luftbild' });
+      if (st.wide && best()) break; // a normal match exists, no need to search wider
+      onProgress(st.wide ? 'Größere Suche über Wien …' : `Vergleich mit dem Luftbild (Stufe ${st.z}) …`);
+      const m = await orthoMosaic(assetBase, st.z, toMerc(st.at), st.radius / groundScale(st.at[1]));
+      const res = await match(m.data, null, sizes, 0.2, 5);
+      if (!res) continue;
+      found.push({ affine: mosaicAffineToMerc(res.affine, st.z, m.tx0, m.ty0), inliers: res.inliers, via: 'Luftbild' });
     }
   } finally {
     worker.terminate();

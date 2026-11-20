@@ -139,6 +139,16 @@ async function route(r) {
   await page.addInitScript(STUB);
   await page.goto('https://fm.test/app/renderer/index.html');
   await page.waitForFunction(() => window.__fmReady === true);
+  if (process.env.SNAP_ONLY) {
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: path.join(outDir, 'start.png') });
+    await page.click('nav button[data-tab="settings"]');
+    await page.screenshot({ path: path.join(outDir, 'settings.png') });
+    await page.click('nav button[data-tab="msgs"]');
+    await page.screenshot({ path: path.join(outDir, 'msgs-empty.png') });
+    await browser.close();
+    return;
+  }
 
   // 1) Faraz' screenshot -> automatic georeferencing
   const t0 = Date.now();
@@ -179,19 +189,50 @@ async function route(r) {
   if (process.env.SHOW_ALL) await page.selectOption('#dayFilter', 'all');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(outDir, 'app-map-lines.png') });
-  const exportAs = async (mode, labels, file) => {
-    await page.selectOption('#displayMode', mode);
+  const exportAs = async (mode, labels, frame, file) => {
+    await page.click(`.seg button[data-mode="${mode}"]`);
     await page.setChecked('#showLabels', labels);
+    await page.selectOption('#exportFrame', frame);
     await page.waitForTimeout(800);
     await page.evaluate(() => { document.querySelector('#toast').textContent = ''; });
     await page.click('#btnCopy');
     await page.waitForFunction(() => /Zwischenablage/.test(document.querySelector('#toast').textContent), null, { timeout: 60000 });
+    console.log(`export ${file}:`, await page.textContent('#toast'));
     fs.renameSync(path.join(outDir, 'Karte-mit-Hausnummern.jpg'), path.join(outDir, file));
   };
-  await exportAs('lines', false, 'Karte-Linien.jpg');
-  await exportAs('lines', true, 'Karte-Linien-Hausnummern.jpg');
-  await exportAs('points', true, 'Karte-Punkte-Hausnummern.jpg');
-  await page.selectOption('#displayMode', 'lines');
+  await exportAs('lines', false, 'screenshot', 'Karte-Linien-Screenshot.jpg');
+  await exportAs('lines', false, 'surroundings', 'Karte-Linien.jpg');
+  await exportAs('lines', true, 'surroundings', 'Karte-Linien-Hausnummern.jpg');
+  await exportAs('points', true, 'surroundings', 'Karte-Punkte-Hausnummern.jpg');
+  await page.click('.seg button[data-mode="lines"]');
+
+  // correcting mistakes: draw a forgotten street by hand, select a visit and delete it
+  if (process.env.DRAW_FROM && process.env.DRAW_TO) {
+    const box = await page.locator('#map').boundingBox();
+    const at = async (ll) => { const [x, y] = await page.evaluate(([lon, lat]) => window.__fmScreenOf(lon, lat), ll); return [box.x + x, box.y + y]; };
+    await page.click('#btnDraw');
+    await page.waitForTimeout(3000); // street geometry of the area
+    for (const ll of [process.env.DRAW_FROM, process.env.DRAW_TO]) {
+      const [x, y] = await at(ll.split(',').map(Number));
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(200);
+    }
+    await page.screenshot({ path: path.join(outDir, 'app-drawing.png') });
+    await page.click('#btnDrawDone');
+    await page.waitForTimeout(800);
+    console.log('drawing:', db.drawings.length, 'line(s),', db.drawings[0]?.coords.length, 'points');
+    const before = db.visits.length;
+    const v = db.visits.find((x) => x.date === (process.env.MSG_DATE || '2026-11-19'));
+    const [x, y] = await at([v.lon, v.lat]);
+    await page.mouse.click(x, y);
+    await page.waitForSelector('#selCard:not([hidden])');
+    await page.screenshot({ path: path.join(outDir, 'app-selected.png') });
+    await page.click('#selCard .danger-solid');
+    await page.waitForTimeout(600);
+    console.log('delete via map:', before, '->', db.visits.length, `(${v.label})`);
+    await page.screenshot({ path: path.join(outDir, 'app-after-edit.png') });
+  }
+
   await page.click('#btnSave');
   await page.waitForFunction(() => /Gespeichert/.test(document.querySelector('#toast').textContent), null, { timeout: 60000 });
   console.log('export:', await page.textContent('#toast'));

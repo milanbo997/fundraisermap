@@ -4,10 +4,12 @@ Windows-App für D2D-Fundraising in Wien: Sie trägt die Adressen, die das Team 
 
 ## So funktioniert es
 
-1. **Karte einfügen:** Den Google-Maps-Screenshot vom Teamleiter im Tab *Karte* mit `Strg`+`V` einfügen. Die App erkennt automatisch, wo in Wien der Ausschnitt liegt. Dazu vergleicht sie ihn zuerst mit früheren Screenshots (gleicher Google-Stil, klappt auch bei kleinen, von WhatsApp verkleinerten Bildern), dann mit dem offiziellen Luftbild von basemap.at. Klappt das nicht, gibt es *Von Hand …*: 3–4 Kreuzungen links im Screenshot und rechts im Luftbild anklicken.
-2. **Nachrichten einlesen:** Im Tab *Nachrichten* die WhatsApp-Screenshots des Tages einfügen (`Win`+`Shift`+`S`, dann `Strg`+`V`). Reihenfolge und Überlappungen sind egal. *Mit Claude auslesen* schickt sie an die Claude-API. Die App erkennt Absender, Uhrzeit und Antworten (Zitate).
-3. **Prüfen:** Die App ordnet reine Nummern wie „36“ der richtigen Gasse zu, über das Zitat, die letzte Gasse derselben Person oder die zuletzt im Chat genannte Gasse. Danach schlägt sie jede Adresse im Adressregister der Stadt Wien nach. Tippfehler werden mit den Gassen im Einsatzgebiet abgeglichen und korrigiert („tigerstraße“ → *Tigergasse*, „Hammerlingplatz“ → *Hamerlingplatz*, „Ledergasse“ → *Lederergasse*). Unsichere Fälle sind gelb markiert und lassen sich direkt in der Tabelle ändern. Häuser, die an einem früheren Tag schon besucht wurden, sind als „schon besucht“ gekennzeichnet.
-4. **Eintragen und teilen:** *Auf Karte eintragen*, dann *In Zwischenablage* und in WhatsApp mit `Strg`+`V` posten. Unter *Anzeigen → Darstellung* kannst du wählen: **rote Linien entlang der Gasse** (wie der Teamleiter sie zeichnet, Straßenverlauf aus dem Straßengraph Wien) oder **Punkte je Haus**. Ältere Tage erscheinen in helleren Rottönen. Häuser außerhalb des Screenshots werden auf dem Luftbild drumherum gezeigt.
+1. **Karte einfügen:** Den Google-Maps-Screenshot vom Teamleiter im Tab *Karte* mit `Strg`+`V` einfügen. Die App findet selbst, wo in Wien der Ausschnitt liegt: zuerst durch Vergleich mit früheren Screenshots (gleicher Google-Stil, klappt auch bei kleinen, von WhatsApp verkleinerten Bildern), sonst mit dem offiziellen Luftbild von basemap.at, notfalls mit einer größeren Suche über Wien. Klappt das nicht, gibt es *Von Hand*: 3–4 Kreuzungen links im Screenshot und rechts im Luftbild anklicken.
+2. **Nachrichten einlesen:** Im Tab *Nachrichten* die WhatsApp-Screenshots einfügen (`Win`+`Shift`+`S`, dann `Strg`+`V`). Reihenfolge und Überlappungen sind egal. *Mit Claude auslesen* erkennt Absender, Uhrzeit, Antworten (Zitate), Bildunterschriften und die Datumstrenner von WhatsApp („12.11.2026“, „Gestern“, „Montag“). Geteilte Orte (z. B. das Restaurant für die Pause) und Plaudereien werden übersprungen.
+3. **Prüfen:** Die App ordnet reine Nummern wie „36“ der richtigen Gasse zu, über das Zitat, die letzte Gasse derselben Person oder die zuletzt im Chat genannte Gasse. „Stiege 2“ / „Porzellangasse stiege 3“ zählt als weitere Stiege im selben Haus, „Canisiusgasse 16 komplett“ als ein Haus. Bereiche wie „26-24“ werden zu „24-26“. Jede Adresse wird im Adressregister der Stadt Wien nachgeschlagen; Tippfehler werden mit den Gassen im Einsatzgebiet abgeglichen („tigerstraße“ → *Tigergasse*, „Hammerlingplatz“ → *Hamerlingplatz*, „Ledergasse“ → *Lederergasse*, „Georg Sigl Gasse“ → *Georg-Sigl-Gasse*). Unsichere Fälle sind gelb markiert und lassen sich in der Tabelle ändern. Häuser früherer Tage sind als „schon besucht“ gekennzeichnet.
+4. **Nachträge:** Jede Zeile hat ihr eigenes Datum (aus dem Chat oder der Einsatztag) und kann auf einen anderen Tag gelegt werden – für Adressen, die erst später gemeldet werden.
+5. **Fehler korrigieren:** Auf der Karte einen Besuch oder eine Linie anklicken → *Tag ändern* oder *Löschen* (auch `Entf`). Vergessene Gassen mit *Gasse einzeichnen*: Anfang und Ende anklicken, die Linie folgt dem Straßenverlauf.
+6. **Teilen:** *Darstellung* Linien (wie der Teamleiter) oder Punkte; *Bild* „Nur Screenshot (wie Faraz)“ oder „Mit Luftbild rundherum“. *Kopieren* und in WhatsApp mit `Strg`+`V` posten. Ältere Tage erscheinen in helleren Rottönen. Liegen Häuser außerhalb des Screenshots, weist die App darauf hin.
 
 ## Installation
 
@@ -22,6 +24,7 @@ Unter *Einstellungen* einmalig den Claude-API-Schlüssel eintragen (console.anth
 | WhatsApp-Screenshots | Claude-API (Anthropic), nur zum Auslesen |
 | Adressen | Adressdienst der Stadt Wien (data.wien.gv.at, Open Government Data) |
 | Straßenverläufe | Straßengraph Wien (data.wien.gv.at, OGD), wird lokal zwischengespeichert |
+| Daten-Sicherheit | Ist die Datendatei beschädigt, wird sie als Kopie aufbewahrt statt überschrieben; nur ein App-Fenster gleichzeitig |
 | Luftbild | basemap.at (mapsneu.wien.gv.at), wird lokal zwischengespeichert |
 | Alles andere | `%APPDATA%\FundraiserMap` auf dem eigenen PC |
 
