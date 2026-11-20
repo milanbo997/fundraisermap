@@ -842,7 +842,8 @@ $('#btnRead').addEventListener('click', async () => {
     ui.rows = await buildRows(batches);
     const failed = res.errors.filter(Boolean).length;
     st.className = failed ? 'status warn' : 'status ok';
-    st.textContent = `${ui.rows.length} Adressen aus ${batches.length} Screenshot(s)${failed ? ` · ${failed} Screenshot(s) fehlgeschlagen` : ''}`;
+    const cost = res.cost ? ` · ca. ${(res.cost * 100).toFixed(res.cost < 0.1 ? 2 : 1)} US-Cent` : '';
+    st.textContent = `${ui.rows.length} Adressen aus ${batches.length} Screenshot(s)${failed ? ` · ${failed} Screenshot(s) fehlgeschlagen` : ''}${cost}`;
     renderResults();
   } catch (err) {
     st.className = 'status bad';
@@ -967,8 +968,15 @@ function renderSettings() {
   $('#keyStatus').className = state.hasApiKey ? 'status ok' : 'status warn';
   $('#keyStatus').textContent = state.hasApiKey ? 'Schlüssel ist gespeichert ✓' : 'Kein Schlüssel gespeichert';
   $('#myName').value = state.settings.myName || '';
-  $('#modelName').textContent = state.model;
+  const sel = $('#modelSelect');
+  sel.innerHTML = '';
+  for (const m of state.models || []) sel.append(el('option', { value: m.id, selected: m.id === state.model }, m.label));
 }
+$('#modelSelect').addEventListener('change', async (e) => {
+  state = await fm.setSettings({ model: e.target.value });
+  renderSettings();
+  toast(`Modell: ${e.target.selectedOptions[0].textContent}`);
+});
 
 // ---------------------------------------------------------------- manual georeferencing
 const manual = { pairs: [], pending: null, shotView: null, mapView: null };

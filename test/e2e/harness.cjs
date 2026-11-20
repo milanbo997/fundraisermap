@@ -31,7 +31,7 @@ if (process.env.SEED) {
   db.visits.push(...seed.visits);
 }
 const areaNames = new Map();
-const state = () => ({ settings: db.settings, maps: db.maps, visits: db.visits, drawings: db.drawings, hasApiKey: true, model: 'claude-opus-5-5', assetBase: 'https://fm.test/' });
+const state = () => ({ settings: db.settings, maps: db.maps, visits: db.visits, drawings: db.drawings, hasApiKey: true, model: 'claude-haiku-5-5', models: [{ id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }], assetBase: 'https://fm.test/' });
 
 const api = {
   state: () => state(),

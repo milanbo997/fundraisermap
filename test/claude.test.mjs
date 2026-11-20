@@ -18,7 +18,7 @@ test('transcribeScreenshot sends the image and parses the structured answer', as
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
-    const msgs = await transcribeScreenshot('sk-ant-test', { mediaType: 'image/png', base64: 'iVBORw0KGgo=' });
+    const msgs = await transcribeScreenshot('sk-ant-test', { mediaType: 'image/png', base64: 'iVBORw0KGgo=' }, 'claude-opus-5-5');
     assert.equal(msgs.length, 1);
     assert.equal(msgs[0].quote.text, 'tigerstraße 34');
     assert.equal(msgs[0].date_label, '12.11.2026');
@@ -58,6 +58,31 @@ test('API errors get a German explanation', async () => {
       () => assert.fail('should throw'),
       (err) => assert.match(describeError(err), /API-Schlüssel ungültig/),
     );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('Haiku (default) is called without the server-side fallback and reports its cost', async () => {
+  const { costOf, DEFAULT_MODEL } = require('../src/main/claude.cjs');
+  assert.equal(DEFAULT_MODEL, 'claude-haiku-5-5');
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    sent.push({ body: JSON.parse(init.body), headers: new Headers(init.headers) });
+    return new Response(JSON.stringify({
+      id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', stop_sequence: null,
+      content: [{ type: 'text', text: JSON.stringify({ messages: [] }) }],
+      usage: { input_tokens: 2000, output_tokens: 1000 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const r = await transcribeScreenshot('k', { mediaType: 'image/png', base64: 'x' }, undefined, { withUsage: true });
+    assert.equal(sent[0].body.model, 'claude-haiku-5-5');
+    assert.equal(sent[0].body.fallbacks, undefined);
+    assert.ok(!String(sent[0].headers.get('anthropic-beta') || '').includes('server-side-fallback'));
+    assert.ok(Math.abs(r.cost - (2000 * 0.1 + 1000 * 0.5) / 1e6) < 1e-12);
+    assert.ok(Math.abs(costOf('claude-opus-5-5', { input_tokens: 1e6, output_tokens: 0 }) - 4) < 1e-9);
   } finally {
     globalThis.fetch = realFetch;
   }

@@ -3,7 +3,21 @@ const Anthropic = require('@anthropic-ai/sdk');
 const { betaZodOutputFormat } = require('@anthropic-ai/sdk/helpers/beta/zod');
 const { z } = require('zod');
 
-const MODEL = 'claude-opus-5-5';
+// Models the user can choose (Einstellungen). Prices in US$ per million tokens (input / output).
+const MODELS = {
+  'claude-haiku-5-5': { label: 'Claude Haiku 5.5 – am günstigsten', input: 0.1, output: 0.5, fallback: false },
+  'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5 – Mittelweg', input: 2, output: 10, fallback: true },
+  'claude-opus-5-5': { label: 'Claude Opus 5.5 – am genauesten', input: 4, output: 20, fallback: true },
+};
+const DEFAULT_MODEL = 'claude-haiku-5-5';
+const MODEL = DEFAULT_MODEL;
+const modelOrDefault = (m) => (MODELS[m] ? m : DEFAULT_MODEL);
+
+/** Estimated cost in US$ of a response's token usage. */
+function costOf(model, usage) {
+  const p = MODELS[modelOrDefault(model)];
+  return ((usage?.input_tokens || 0) * p.input + (usage?.output_tokens || 0) * p.output) / 1e6;
+}
 
 const Quote = z.object({
   sender: z.string().describe('Name im Zitatkasten, z.B. "Anna". "Du" = eigene Nachricht.'),
@@ -48,13 +62,15 @@ function clientFor(apiKey) {
  * @param {{mediaType: string, base64: string}} image
  * @returns {Promise<Array>} messages
  */
-async function transcribeScreenshot(apiKey, image) {
+async function transcribeScreenshot(apiKey, image, model = DEFAULT_MODEL, { withUsage = false } = {}) {
   const client = clientFor(apiKey);
+  const m = modelOrDefault(model);
   const response = await client.beta.messages.parse({
-    model: MODEL,
+    model: m,
     max_tokens: 16000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+    // Opus/Sonnet: if a safety check declines, the API retries on another model in the same call.
+    // Haiku has no server-side fallback.
+    ...(MODELS[m].fallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
     output_config: { format: betaZodOutputFormat(Transcript), effort: 'medium' },
     system: SYSTEM,
     messages: [
@@ -74,6 +90,7 @@ async function transcribeScreenshot(apiKey, image) {
     throw new Error('Antwort abgeschnitten – bitte einen kleineren Ausschnitt verwenden.');
   }
   if (!response.parsed_output) throw new Error('Antwort von Claude konnte nicht gelesen werden.');
+  if (withUsage) return { messages: response.parsed_output.messages, usage: response.usage, cost: costOf(m, response.usage) };
   return response.parsed_output.messages;
 }
 
@@ -87,4 +104,4 @@ function describeError(err) {
   return err?.message || String(err);
 }
 
-module.exports = { transcribeScreenshot, describeError, MODEL };
+module.exports = { transcribeScreenshot, describeError, MODEL, MODELS, DEFAULT_MODEL, costOf, modelOrDefault };

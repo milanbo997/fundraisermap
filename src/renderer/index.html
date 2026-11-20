@@ -191,7 +191,10 @@
           <button id="btnSaveKey" class="btn primary">Speichern</button>
           <span id="keyStatus" class="status"></span>
         </div>
-        <p class="hint">Den Schlüssel bekommst du unter console.anthropic.com → API Keys. Er wird verschlüsselt nur auf diesem PC gespeichert. Die WhatsApp-Screenshots werden zum Auslesen an Anthropic geschickt. Modell: <code id="modelName"></code>.</p>
+        <label class="field">Modell zum Auslesen
+          <select id="modelSelect"></select>
+        </label>
+        <p class="hint">Haiku kostet etwa ein Vierzigstel von Opus und reicht zum Abschreiben der Screenshots. Die geschätzten Kosten stehen nach jedem Auslesen neben dem Knopf. Den Schlüssel bekommst du unter console.anthropic.com → API Keys; die API wird dort nach Verbrauch abgerechnet, getrennt vom Claude-Abo. Er wird verschlüsselt nur auf diesem PC gespeichert. Die WhatsApp-Screenshots werden zum Auslesen an Anthropic geschickt.</p>
       </div>
       <div class="card">
         <h2>Dein Name</h2>

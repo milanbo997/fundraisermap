@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, protocol, net, safeStorage, dialog, clipboa
 const path = require('node:path');
 const fs = require('node:fs');
 const { Store } = require('./store.cjs');
-const { transcribeScreenshot, describeError, MODEL } = require('./claude.cjs');
+const { transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
 const { geocodeAll } = require('./geocode.cjs');
 const { streetLines, streetNamesAround, streetsAround } = require('./streets.cjs');
 
@@ -90,7 +90,8 @@ function publicState() {
     drawings: store.data.drawings || [],
     hasApiKey: store.hasApiKey(),
     recoveredFile: store.recovered || null,
-    model: MODEL,
+    model: modelOrDefault(store.data.settings.model),
+    models: Object.entries(MODELS).map(([id, m]) => ({ id, label: m.label })),
     assetBase: 'fm://',
   };
 }
@@ -108,6 +109,7 @@ function registerIpc() {
     const clean = {};
     if ('myName' in patch) clean.myName = String(patch.myName || 'Ich').trim() || 'Ich';
     if ('displayMode' in patch) clean.displayMode = patch.displayMode === 'points' ? 'points' : 'lines';
+    if ('model' in patch) clean.model = modelOrDefault(patch.model);
     if ('exportFrame' in patch) clean.exportFrame = patch.exportFrame === 'surroundings' ? 'surroundings' : 'screenshot';
     store.setSettings(clean);
     return publicState();
@@ -132,12 +134,13 @@ function registerIpc() {
     const results = await Promise.allSettled(
       images.map((dataUrl) => {
         const { mediaType, bytes } = dataUrlToBuffer(dataUrl);
-        return transcribeScreenshot(apiKey, { mediaType, base64: bytes.toString('base64') });
+        return transcribeScreenshot(apiKey, { mediaType, base64: bytes.toString('base64') }, store.data.settings.model, { withUsage: true });
       }),
     );
     return {
       ok: true,
-      batches: results.map((r) => (r.status === 'fulfilled' ? r.value : null)),
+      cost: results.reduce((sum, r) => sum + (r.status === 'fulfilled' ? r.value.cost : 0), 0),
+      batches: results.map((r) => (r.status === 'fulfilled' ? r.value.messages : null)),
       errors: results.map((r) => (r.status === 'rejected' ? describeError(r.reason) : null)),
     };
   });
