@@ -32,21 +32,8 @@ jobs:
       - name: Selbsttest (App starten)
         run: npx electron . --smoke-test
 
-      - name: Installationsprogramm bauen (und neue Version veröffentlichen)
-        shell: bash
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          STATUS=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION")
-          if [ "$STATUS" = "404" ]; then
-            echo "Version $VERSION ist neu - wird als Release veröffentlicht."
-            npx electron-builder --win nsis --publish always
-          else
-            echo "Release v$VERSION gibt es schon - nur bauen."
-            npx electron-builder --win nsis --publish never
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Installationsprogramm bauen
+        run: npx electron-builder --win nsis --publish never
 
       - uses: actions/upload-artifact@v4
         with:
@@ -55,3 +42,24 @@ jobs:
             dist/*.exe
             dist/latest.yml
           if-no-files-found: error
+
+      # New version number -> GitHub Release (the installed apps update from there).
+      - name: Neue Version veröffentlichen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$VERSION gibt es schon – nichts zu tun."
+            exit 0
+          fi
+          echo "Veröffentliche FundraisingKnecht $VERSION …"
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "FundraisingKnecht $VERSION" \
+            --notes "Installationsprogramm: FundraisingKnecht-Setup-$VERSION.exe. Bereits installierte Apps aktualisieren sich automatisch." \
+            dist/FundraisingKnecht-Setup-$VERSION.exe \
+            dist/FundraisingKnecht-Setup-$VERSION.exe.blockmap \
+            dist/latest.yml
