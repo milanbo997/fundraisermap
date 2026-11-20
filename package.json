@@ -1,0 +1,36 @@
+{
+  "name": "fundraisermap",
+  "productName": "FundraiserMap",
+  "version": "0.1.0",
+  "description": "Besuchte Adressen aus WhatsApp-Screenshots auf die Einsatzkarte eintragen",
+  "main": "src/main/main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "dist:win": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "at.fundraisermap.app",
+    "productName": "FundraiserMap",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "FundraiserMap-${version}.exe"
+    }
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.11.0",
+    "@techstark/opencv-js": "^5.0.0-release.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0"
+  }
+}

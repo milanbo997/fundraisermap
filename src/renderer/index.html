@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: blob: fm: https:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' fm: https:" />
+  <title>FundraiserMap</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">FundraiserMap</div>
+    <nav>
+      <button data-tab="map" class="active">Karte</button>
+      <button data-tab="msgs">Nachrichten</button>
+      <button data-tab="settings">Einstellungen</button>
+    </nav>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </header>
+
+  <!-- KARTE -->
+  <section id="tab-map" class="tab active">
+    <aside class="side">
+      <div class="block">
+        <div class="block-head">
+          <h2>Einsatzkarten</h2>
+          <label class="btn small">+ Screenshot<input id="mapFile" type="file" accept="image/*" hidden /></label>
+        </div>
+        <p class="hint">Karten-Screenshot vom Teamleiter hier mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen oder über „+ Screenshot“ wählen.</p>
+        <ul id="mapList" class="list"></ul>
+      </div>
+
+      <div class="block" id="mapPanel" hidden>
+        <h3>Ausgewählte Karte</h3>
+        <label class="row">Datum <input id="mapDate" type="date" /></label>
+        <div id="georefStatus" class="status"></div>
+        <div class="row gap">
+          <button id="btnAuto" class="btn">Automatisch einpassen</button>
+          <button id="btnManual" class="btn ghost">Von Hand …</button>
+        </div>
+        <details>
+          <summary>Zuschneiden &amp; Deckkraft</summary>
+          <label class="slider">Oben <input id="cropTop" type="range" min="0" /></label>
+          <label class="slider">Unten <input id="cropBottom" type="range" min="0" /></label>
+          <label class="slider">Links <input id="cropLeft" type="range" min="0" /></label>
+          <label class="slider">Rechts <input id="cropRight" type="range" min="0" /></label>
+          <label class="slider">Deckkraft <input id="opacity" type="range" min="0.2" max="1" step="0.05" /></label>
+        </details>
+        <button id="btnDeleteMap" class="btn danger small">Karte löschen</button>
+      </div>
+
+      <div class="block">
+        <h3>Anzeigen</h3>
+        <label class="row">Besuche
+          <select id="dayFilter"></select>
+        </label>
+        <label class="check"><input id="showLabels" type="checkbox" /> Hausnummern beschriften</label>
+        <div id="legend" class="legend"></div>
+      </div>
+
+      <div class="block">
+        <h3>Teilen</h3>
+        <div class="row gap">
+          <button id="btnCopy" class="btn">In Zwischenablage</button>
+          <button id="btnSave" class="btn ghost">Als Bild speichern</button>
+        </div>
+        <p class="hint">Danach in WhatsApp mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen.</p>
+      </div>
+    </aside>
+    <main class="mapwrap">
+      <canvas id="map"></canvas>
+      <div id="tooltip" hidden></div>
+      <div class="mapbtns">
+        <button id="btnFit" class="btn small" title="Alles anzeigen">⤢ Alles</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- NACHRICHTEN -->
+  <section id="tab-msgs" class="tab">
+    <div class="msgs">
+      <div class="block">
+        <div class="row gap wrap">
+          <label class="row">Einsatztag <input id="msgDate" type="date" /></label>
+          <label class="btn small">Screenshots wählen<input id="shotFiles" type="file" accept="image/*" multiple hidden /></label>
+          <button id="btnClearShots" class="btn ghost small">Leeren</button>
+          <button id="btnRead" class="btn primary">Mit Claude auslesen</button>
+          <span id="readStatus" class="status"></span>
+        </div>
+        <div id="dropzone" class="dropzone">
+          <p>WhatsApp-Screenshots hier einfügen (<kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, dann <kbd>Strg</kbd>+<kbd>V</kbd>) oder hineinziehen.<br />Reihenfolge egal, Überlappungen werden erkannt.</p>
+          <div id="shots" class="shots"></div>
+        </div>
+      </div>
+
+      <div class="block" id="resultBlock" hidden>
+        <div class="block-head">
+          <h2>Erkannte Adressen</h2>
+          <div class="row gap">
+            <span id="resultSummary" class="status"></span>
+            <button id="btnCommit" class="btn primary">Auf Karte eintragen</button>
+          </div>
+        </div>
+        <table class="table" id="resultTable">
+          <thead><tr><th></th><th>Zeit</th><th>Person</th><th>Nachricht</th><th>Adresse</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="row gap addrow">
+          <input id="manualAddr" placeholder="Adresse von Hand ergänzen, z.B. Lange Gasse 12" />
+          <button id="btnManualAdd" class="btn small">Hinzufügen</button>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>Gespeicherte Besuche</h2>
+        <div id="savedVisits"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EINSTELLUNGEN -->
+  <section id="tab-settings" class="tab">
+    <div class="settings block">
+      <h2>Einstellungen</h2>
+      <label class="field">Claude-API-Schlüssel
+        <input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off" />
+      </label>
+      <div class="row gap">
+        <button id="btnSaveKey" class="btn primary">Speichern</button>
+        <span id="keyStatus" class="status"></span>
+      </div>
+      <p class="hint">Den Schlüssel bekommst du unter console.anthropic.com → API Keys. Er wird verschlüsselt nur auf diesem PC gespeichert. Die WhatsApp-Screenshots werden zum Auslesen an Anthropic geschickt. Modell: <code id="modelName"></code>.</p>
+      <label class="field">Dein Name (statt „Du“ in den Nachrichten)
+        <input id="myName" placeholder="Ich" />
+      </label>
+      <button id="btnSaveName" class="btn">Speichern</button>
+
+      <h2 class="spaced">Sicherung</h2>
+      <p class="hint">Alle Karten und Besuche in eine Datei speichern (z.B. für einen neuen PC) oder eine Sicherung einlesen. Vorhandene Einträge bleiben erhalten, doppelte werden übersprungen. Der API-Schlüssel ist nicht enthalten.</p>
+      <div class="row gap">
+        <button id="btnBackupExport" class="btn">Sicherung speichern</button>
+        <button id="btnBackupImport" class="btn">Sicherung importieren</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Einpassen von Hand -->
+  <div id="manualModal" class="modal" hidden>
+    <div class="modal-box">
+      <div class="block-head">
+        <h2>Von Hand einpassen</h2>
+        <div class="row gap">
+          <span id="manualInfo" class="status"></span>
+          <button id="btnManualUndo" class="btn ghost small">Letzten Punkt löschen</button>
+          <button id="btnManualCancel" class="btn ghost small">Abbrechen</button>
+          <button id="btnManualApply" class="btn primary small" disabled>Übernehmen</button>
+        </div>
+      </div>
+      <p class="hint">Klicke links eine gut erkennbare Stelle an (z.B. eine Kreuzung) und dann rechts dieselbe Stelle auf dem Luftbild. 3–4 Punktpaare, möglichst weit auseinander. Ziehen = verschieben, Mausrad = zoomen.</p>
+      <div class="pair">
+        <canvas id="manualShot"></canvas>
+        <canvas id="manualMap"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

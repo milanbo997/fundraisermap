@@ -1,0 +1,218 @@
+const { app, BrowserWindow, ipcMain, protocol, net, safeStorage, dialog, clipboard, nativeImage, shell } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+const { Store } = require('./store.cjs');
+const { transcribeScreenshot, describeError, MODEL } = require('./claude.cjs');
+const { geocodeAll } = require('./geocode.cjs');
+
+// Map tiles: basemap.at (Austrian administration), served by Stadt Wien.
+const TILE_SOURCES = {
+  ortho: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${x}.jpeg`,
+  map: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/${z}/${y}/${x}.png`,
+};
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'fm', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+]);
+
+let store;
+let win;
+
+const MIME = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
+  html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml',
+};
+const SRC_DIR = path.join(__dirname, '..');
+const OPENCV_JS = require.resolve('@techstark/opencv-js/dist/opencv.js');
+
+function fileResponse(file) {
+  const ext = path.extname(file).slice(1).toLowerCase();
+  return new Response(fs.readFileSync(file), {
+    headers: { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' },
+  });
+}
+
+async function handleAsset(request) {
+  const url = new URL(request.url);
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (url.host === 'app') {
+    // The UI itself (fm://app/renderer/index.html), so that the web worker for image matching shares its origin.
+    if (parts[0] === 'vendor' && parts[1] === 'opencv.js') return fileResponse(OPENCV_JS);
+    const file = path.normalize(path.join(SRC_DIR, ...parts));
+    if (!file.startsWith(SRC_DIR) || !fs.existsSync(file)) return new Response('not found', { status: 404 });
+    return fileResponse(file);
+  }
+  if (url.host === 'maps') {
+    const file = path.join(store.mapsDir, path.basename(parts[0] || ''));
+    if (!fs.existsSync(file)) return new Response('not found', { status: 404 });
+    return fileResponse(file);
+  }
+  if (url.host === 'tiles') {
+    const [layer, z, y, xFile] = parts;
+    const x = String(xFile || '').split('.')[0];
+    if (!TILE_SOURCES[layer] || ![z, y, x].every((n) => /^\d+$/.test(n))) return new Response('bad tile', { status: 400 });
+    const ext = layer === 'ortho' ? 'jpeg' : 'png';
+    const cached = path.join(app.getPath('userData'), 'tiles', layer, z, y, `${x}.${ext}`);
+    if (fs.existsSync(cached)) return fileResponse(cached);
+    const res = await net.fetch(TILE_SOURCES[layer](z, y, x));
+    if (!res.ok) return new Response('tile error', { status: res.status });
+    const buf = Buffer.from(await res.arrayBuffer());
+    fs.mkdirSync(path.dirname(cached), { recursive: true });
+    fs.writeFileSync(cached, buf);
+    return fileResponse(cached);
+  }
+  return new Response('not found', { status: 404 });
+}
+
+function publicState() {
+  return {
+    settings: store.data.settings,
+    maps: store.data.maps,
+    visits: store.data.visits,
+    hasApiKey: store.hasApiKey(),
+    model: MODEL,
+    assetBase: 'fm://',
+  };
+}
+
+function dataUrlToBuffer(dataUrl) {
+  const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl);
+  if (!m) throw new Error('Ungültiges Bild');
+  return { mediaType: m[1], bytes: Buffer.from(m[2], 'base64') };
+}
+
+function registerIpc() {
+  ipcMain.handle('state', () => publicState());
+
+  ipcMain.handle('settings:set', (_e, patch) => {
+    store.setSettings({ myName: String(patch.myName || 'Ich').trim() || 'Ich' });
+    return publicState();
+  });
+
+  ipcMain.handle('apikey:set', (_e, key) => {
+    store.setApiKey(key);
+    return publicState();
+  });
+
+  ipcMain.handle('map:add', (_e, { date, dataUrl, width, height, crop }) => {
+    const { mediaType, bytes } = dataUrlToBuffer(dataUrl);
+    const ext = mediaType === 'image/png' ? 'png' : mediaType === 'image/webp' ? 'webp' : 'jpg';
+    return store.addMap({ date, bytes, ext, width, height, crop });
+  });
+  ipcMain.handle('map:update', (_e, id, patch) => store.updateMap(id, patch));
+  ipcMain.handle('map:delete', (_e, id) => store.deleteMap(id));
+
+  ipcMain.handle('transcribe', async (_e, images) => {
+    const apiKey = store.getApiKey();
+    if (!apiKey) return { ok: false, error: 'Bitte zuerst unter „Einstellungen“ den Claude-API-Schlüssel eintragen.' };
+    const results = await Promise.allSettled(
+      images.map((dataUrl) => {
+        const { mediaType, bytes } = dataUrlToBuffer(dataUrl);
+        return transcribeScreenshot(apiKey, { mediaType, base64: bytes.toString('base64') });
+      }),
+    );
+    return {
+      ok: true,
+      batches: results.map((r) => (r.status === 'fulfilled' ? r.value : null)),
+      errors: results.map((r) => (r.status === 'rejected' ? describeError(r.reason) : null)),
+    };
+  });
+
+  ipcMain.handle('geocode', async (_e, items) => {
+    const results = await geocodeAll((url, init) => net.fetch(url, init), items, store.data.geocache);
+    store.save();
+    return results;
+  });
+
+  ipcMain.handle('visits:add', (_e, visits) => store.addVisits(visits));
+  ipcMain.handle('visits:delete', (_e, ids) => store.deleteVisits(ids));
+
+  ipcMain.handle('export:save', async (_e, dataUrl, suggestedName) => {
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: 'Karte speichern',
+      defaultPath: path.join(app.getPath('pictures'), suggestedName),
+      filters: [{ name: 'Bild', extensions: ['jpg', 'png'] }],
+    });
+    if (canceled || !filePath) return { ok: false };
+    fs.writeFileSync(filePath, dataUrlToBuffer(dataUrl).bytes);
+    shell.showItemInFolder(filePath);
+    return { ok: true, filePath };
+  });
+
+  ipcMain.handle('backup:export', async () => {
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: 'Sicherung speichern',
+      defaultPath: path.join(app.getPath('documents'), `FundraiserMap-Sicherung-${new Date().toLocaleDateString('sv-SE')}.json`),
+      filters: [{ name: 'FundraiserMap-Sicherung', extensions: ['json'] }],
+    });
+    if (canceled || !filePath) return { ok: false };
+    fs.writeFileSync(filePath, JSON.stringify(store.exportBackup()));
+    return { ok: true, filePath };
+  });
+
+  ipcMain.handle('backup:import', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Sicherung importieren',
+      filters: [{ name: 'FundraiserMap-Sicherung', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (canceled || !filePaths[0]) return { ok: false };
+    const result = store.importBackup(JSON.parse(fs.readFileSync(filePaths[0], 'utf8')));
+    return { ok: true, ...result, state: publicState() };
+  });
+
+  ipcMain.handle('export:clipboard', (_e, dataUrl) => {
+    clipboard.writeImage(nativeImage.createFromDataURL(dataUrl));
+    return { ok: true };
+  });
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    minWidth: 1000,
+    minHeight: 650,
+    title: 'FundraiserMap',
+    backgroundColor: '#14171a',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  win.setMenuBarVisibility(false);
+  win.loadURL('fm://app/renderer/index.html');
+}
+
+// `FundraiserMap --smoke-test`: start, check that the UI and the image matcher load, exit (used by CI).
+const SMOKE = process.argv.includes('--smoke-test');
+if (SMOKE) app.setPath('userData', path.join(app.getPath('temp'), `fundraisermap-smoke-${process.pid}`));
+
+async function smokeTest() {
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    if (await js('window.__fmReady === true').catch(() => false)) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  const report = await js(`(async () => ({
+    ready: window.__fmReady === true,
+    opencv: (await fetch('fm://app/vendor/opencv.js')).status,
+    module: (await fetch('fm://app/core/geo.mjs')).status,
+    api: typeof window.fm?.transcribe,
+  }))()`).catch((err) => ({ error: String(err) }));
+  console.log('SMOKE', JSON.stringify(report));
+  const ok = report.ready && report.opencv === 200 && report.module === 200 && report.api === 'function';
+  app.exit(ok ? 0 : 1);
+}
+
+app.whenReady().then(() => {
+  store = new Store(app.getPath('userData'), safeStorage);
+  protocol.handle('fm', handleAsset);
+  registerIpc();
+  createWindow();
+  if (SMOKE) win.webContents.once('did-finish-load', smokeTest);
+});
+
+app.on('window-all-closed', () => app.quit());

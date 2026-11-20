@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const { Store } = createRequire(import.meta.url)('../src/main/store.cjs');
+const fakeSafe = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => b.toString().slice(4) };
+
+test('backup round trip moves maps and visits without duplicates', () => {
+  const a = new Store(mkdtempSync(path.join(tmpdir(), 'fm-a-')), fakeSafe);
+  a.setApiKey('sk-ant-secret');
+  const map = a.addMap({ date: '2026-11-19', bytes: Buffer.from('jpegdata'), ext: 'jpg', width: 10, height: 20, crop: [0, 0, 10, 20] });
+  a.updateMap(map.id, { affine: [1, 0, 0, 0, -1, 0] });
+  a.addVisits([{ date: '2026-11-19', label: 'Tigergasse 38', lon: 16.34, lat: 48.21 }, { date: '2026-11-19', label: 'Tigergasse 38', lon: 16.34, lat: 48.21 }]);
+  assert.equal(a.data.visits.length, 1);
+  assert.equal(a.getApiKey(), 'sk-ant-secret');
+
+  const backup = JSON.parse(JSON.stringify(a.exportBackup()));
+  assert.ok(!JSON.stringify(backup).includes('sk-ant-secret'));
+
+  const b = new Store(mkdtempSync(path.join(tmpdir(), 'fm-b-')), fakeSafe);
+  assert.deepEqual(b.importBackup(backup), { maps: 1, visits: 1 });
+  assert.deepEqual(b.importBackup(backup), { maps: 0, visits: 0 });
+  assert.deepEqual(b.data.maps[0].affine, [1, 0, 0, 0, -1, 0]);
+  assert.throws(() => b.importBackup({ foo: 1 }), /keine FundraiserMap-Sicherung/);
+});

@@ -1,0 +1,36 @@
+name: Windows-Build
+
+on:
+  push:
+    branches: ['main', 'claude/**']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Selbsttest (App starten)
+        run: npx electron . --smoke-test
+
+      - name: Windows-Programm bauen
+        run: npx electron-builder --win portable --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FundraiserMap-Windows
+          path: dist/*.exe
+          if-no-files-found: error

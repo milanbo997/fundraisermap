@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseText, mergeMessages, resolveVisits } from '../src/core/addresses.mjs';
+
+const batches = JSON.parse(readFileSync(new URL('./fixtures/2026-11-19-messages.json', import.meta.url), 'utf8'));
+
+test('parseText', () => {
+  assert.deepEqual(parseText('tigergasse 38'), { kind: 'address', street: 'tigergasse', numbers: ['38'] });
+  assert.deepEqual(parseText('Josefstädterstraße 47-49'), { kind: 'address', street: 'Josefstädterstraße', numbers: ['47-49'] });
+  assert.deepEqual(parseText('pfeil-gasse 20'), { kind: 'address', street: 'pfeil-gasse', numbers: ['20'] });
+  assert.deepEqual(parseText('Piaristengasse 38, 36 und 31'), { kind: 'address', street: 'Piaristengasse', numbers: ['38', '36', '31'] });
+  assert.deepEqual(parseText('Lerchenfelder Straße 106/2'), { kind: 'address', street: 'Lerchenfelder Straße', numbers: ['106'] });
+  assert.deepEqual(parseText('3a'), { kind: 'numbers', numbers: ['3a'] });
+  assert.deepEqual(parseText('26 - 28'), { kind: 'numbers', numbers: ['26-28'] });
+  assert.equal(parseText('Dora die beste die es gibt'), null);
+  assert.equal(parseText('😂😂'), null);
+  assert.equal(parseText('Pause bis 15 Uhr'), null);
+});
+
+test('merge removes duplicates from overlapping screenshots and sorts by time', () => {
+  const shuffled = [batches[2], batches[0], batches[0].slice(-3), batches[3], batches[1]];
+  const merged = mergeMessages(shuffled);
+  assert.equal(merged.length, batches.flat().length);
+  assert.equal(merged[0].time, '13:38');
+  assert.equal(merged.at(-1).time, '18:49');
+});
+
+test('resolves quotes, chains and number-only messages for 19.11.2026', () => {
+  const visits = resolveVisits(mergeMessages(batches), { myName: 'Ich' });
+  const got = visits.map((v) => `${v.time} ${v.person}: ${v.street} ${v.number} [${v.status}]`);
+  assert.deepEqual(got, [
+    '13:38 Anna: tigergasse 38 [ok]',
+    '13:43 Ich: Piaristengasse 38 [ok]',
+    '13:51 Ich: Piaristengasse 36 [ok]',
+    '13:55 Ich: Piaristengasse 31 [ok]',
+    '13:56 Anna: tigerstraße 34 [ok]',
+    '14:02 Anna: tigerstraße 29 [ok]',
+    '14:11 Teamleiter: Tigergasse 26-28 [ok]',
+    '14:19 Berta: Piaristengasse 29 [ok]', // quotes my "31"
+    '14:20 Teamleiter: Tigergasse 24 [ok]',
+    '14:27 Berta: Piaristengasse 23 [ok]',
+    '14:28 Teamleiter: Tigergasse 21 [ok]',
+    '14:34 Anna: tigergasse 19 [ok]',
+    '14:38 Anna: pfeil-gasse 20 [ok]',
+    '14:43 Anna: pfeil-gasse 21 [ok]',
+    '14:45 Ich: pfeil-gasse 32 [ok]', // quotes Anna's "21"
+    '14:50 Ich: pfeil-gasse 17 [ok]',
+    '14:55 Teamleiter: Pfeilgasse 23 [ok]',
+    '15:00 Berta: Piaristengasse 13 [ok]', // quotes her own "23" = Piaristengasse
+    '15:08 Teamleiter: Tigergasse 17 [ok]',
+    '15:13 Berta: Piaristengasse 11 [ok]',
+    '15:28 Anna: albertgasse 11 [ok]',
+    '15:29 Berta: Piaristengasse 18 [ok]', // her own "11" = Piaristengasse, not Albertgasse
+    '15:35 Anna: albertgasse 19 [ok]',
+    '15:43 Anna: albertgasse 21 [ok]',
+    '16:35 Anna: albertgasse 26 [unsicher]', // Anna wrote "21" twice (Pfeilgasse + Albertgasse)
+    '16:36 Teamleiter: Josefstädterstraße 57 [ok]',
+    '16:48 Anna: albertgasse 24 [unsicher]',
+    '16:50 Teamleiter: Josefstädterstraße 53 [ok]',
+    '16:54 Teamleiter: Josefstädterstraße 47-49 [ok]',
+    '17:05 Berta: Pfeilgasse 26 [ok]',
+    '17:16 Berta: Albertgasse 14 [ok]',
+    '17:30 Anna: albertgasse 12 [ok]',
+    '17:37 Berta: albertgasse 10 [ok]',
+    '17:45 Berta: albertgasse 3a [unsicher]', // no quote
+    '17:54 Anna: albertgasse 5 [unsicher]', // no quote
+    '17:56 Ich: Josefstädterstraße 46 [ok]',
+    '17:57 Ich: Josefstädterstraße 38 [ok]',
+    '18:10 Anna: lerchenfelderstraße 106 [ok]',
+    '18:37 Ich: Josefstädterstraße 29 [ok]',
+    '18:43 Anna: lerchenfelderstraße 104 [ok]',
+    '18:49 Anna: tigergasse 4 [ok]',
+  ]);
+});

@@ -1,0 +1,55 @@
+[
+  [
+    { "time": "13:38", "sender": "Anna", "is_me": false, "text": "tigergasse 38", "quote": null },
+    { "time": "13:43", "sender": "Du", "is_me": true, "text": "Piaristengasse 38", "quote": null },
+    { "time": "13:51", "sender": "Du", "is_me": true, "text": "36", "quote": { "sender": "Du", "is_me": true, "text": "Piaristengasse 38" } },
+    { "time": "13:55", "sender": "Du", "is_me": true, "text": "31", "quote": { "sender": "Du", "is_me": true, "text": "36" } },
+    { "time": "13:56", "sender": "Anna", "is_me": false, "text": "tigerstraße 34", "quote": null },
+    { "time": "14:02", "sender": "Anna", "is_me": false, "text": "29", "quote": { "sender": "Anna", "is_me": false, "text": "tigerstraße 34" } },
+    { "time": "14:11", "sender": "Teamleiter", "is_me": false, "text": "Tigergasse 26-28", "quote": null },
+    { "time": "14:19", "sender": "Berta", "is_me": false, "text": "29", "quote": { "sender": "Du", "is_me": true, "text": "31" } },
+    { "time": "14:20", "sender": "Teamleiter", "is_me": false, "text": "Tigergasse 24", "quote": null },
+    { "time": "14:27", "sender": "Berta", "is_me": false, "text": "23", "quote": { "sender": "Du", "is_me": true, "text": "Piaristengasse 38" } },
+    { "time": "14:28", "sender": "Teamleiter", "is_me": false, "text": "Tigergasse 21", "quote": null },
+    { "time": "14:34", "sender": "Anna", "is_me": false, "text": "tigergasse 19", "quote": null },
+    { "time": "14:38", "sender": "Anna", "is_me": false, "text": "pfeil-gasse 20", "quote": null }
+  ],
+  [
+    { "time": "14:43", "sender": "Anna", "is_me": false, "text": "21", "quote": { "sender": "Anna", "is_me": false, "text": "pfeil-gasse 20" } },
+    { "time": "14:45", "sender": "Du", "is_me": true, "text": "32", "quote": { "sender": "Anna", "is_me": false, "text": "21" } },
+    { "time": "14:50", "sender": "Du", "is_me": true, "text": "17", "quote": { "sender": "Du", "is_me": true, "text": "32" } },
+    { "time": "14:55", "sender": "Teamleiter", "is_me": false, "text": "Pfeilgasse 23", "quote": null },
+    { "time": "15:00", "sender": "Berta", "is_me": false, "text": "13", "quote": { "sender": "Berta", "is_me": false, "text": "23" } },
+    { "time": "15:08", "sender": "Teamleiter", "is_me": false, "text": "Tigergasse 17", "quote": null },
+    { "time": "15:09", "sender": "Chris", "is_me": false, "text": "Dora die beste die es gibt", "quote": null },
+    { "time": "15:09", "sender": "Chris", "is_me": false, "text": "😂😂", "quote": null },
+    { "time": "15:10", "sender": "Dora", "is_me": false, "text": "😂 sorry, bitte einfach weitermachen", "quote": null },
+    { "time": "15:10", "sender": "Dora", "is_me": false, "text": "Wie einfach alle gleich abheben 😄", "quote": null },
+    { "time": "15:13", "sender": "Berta", "is_me": false, "text": "11", "quote": { "sender": "Du", "is_me": true, "text": "Piaristengasse 38" } }
+  ],
+  [
+    { "time": "15:28", "sender": "Anna", "is_me": false, "text": "albertgasse 11", "quote": null },
+    { "time": "15:29", "sender": "Berta", "is_me": false, "text": "18", "quote": { "sender": "Berta", "is_me": false, "text": "11" } },
+    { "time": "15:35", "sender": "Anna", "is_me": false, "text": "19", "quote": { "sender": "Anna", "is_me": false, "text": "albertgasse 11" } },
+    { "time": "15:43", "sender": "Anna", "is_me": false, "text": "21", "quote": { "sender": "Anna", "is_me": false, "text": "albertgasse 11" } },
+    { "time": "16:35", "sender": "Anna", "is_me": false, "text": "26", "quote": { "sender": "Anna", "is_me": false, "text": "21" } },
+    { "time": "16:36", "sender": "Teamleiter", "is_me": false, "text": "Josefstädterstraße 57", "quote": null },
+    { "time": "16:48", "sender": "Anna", "is_me": false, "text": "24", "quote": { "sender": "Anna", "is_me": false, "text": "21" } },
+    { "time": "16:50", "sender": "Teamleiter", "is_me": false, "text": "Josefstädterstraße 53", "quote": null },
+    { "time": "16:54", "sender": "Teamleiter", "is_me": false, "text": "Josefstädterstraße 47-49", "quote": null },
+    { "time": "17:05", "sender": "Berta", "is_me": false, "text": "Pfeilgasse 26", "quote": null },
+    { "time": "17:16", "sender": "Berta", "is_me": false, "text": "Albertgasse 14", "quote": null },
+    { "time": "17:30", "sender": "Anna", "is_me": false, "text": "12", "quote": { "sender": "Anna", "is_me": false, "text": "albertgasse 11" } }
+  ],
+  [
+    { "time": "17:37", "sender": "Berta", "is_me": false, "text": "10", "quote": { "sender": "Anna", "is_me": false, "text": "12" } },
+    { "time": "17:45", "sender": "Berta", "is_me": false, "text": "3a", "quote": null },
+    { "time": "17:54", "sender": "Anna", "is_me": false, "text": "5", "quote": null },
+    { "time": "17:56", "sender": "Du", "is_me": true, "text": "46", "quote": { "sender": "Teamleiter", "is_me": false, "text": "Josefstädterstraße 47-49" } },
+    { "time": "17:57", "sender": "Du", "is_me": true, "text": "38", "quote": { "sender": "Du", "is_me": true, "text": "46" } },
+    { "time": "18:10", "sender": "Anna", "is_me": false, "text": "lerchenfelderstraße 106", "quote": null },
+    { "time": "18:37", "sender": "Du", "is_me": true, "text": "29", "quote": { "sender": "Du", "is_me": true, "text": "38" } },
+    { "time": "18:43", "sender": "Anna", "is_me": false, "text": "104", "quote": { "sender": "Anna", "is_me": false, "text": "lerchenfelderstraße 106" } },
+    { "time": "18:49", "sender": "Anna", "is_me": false, "text": "tigergasse 4", "quote": null }
+  ]
+]

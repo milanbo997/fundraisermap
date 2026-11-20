@@ -1,0 +1,44 @@
+# FundraiserMap
+
+Windows-App für D2D-Fundraising in Wien: Sie trägt die Adressen, die das Team in der WhatsApp-Gruppe meldet, automatisch auf die Einsatzkarte des Teamleiters ein. Niemand muss mehr Screenshots von Hand bemalen.
+
+## So funktioniert es
+
+1. **Karte einfügen:** Den Google-Maps-Screenshot vom Teamleiter im Tab *Karte* mit `Strg`+`V` einfügen. Die App erkennt automatisch, wo in Wien der Ausschnitt liegt. Dazu vergleicht sie ihn mit dem offiziellen Luftbild von basemap.at. Klappt das nicht, gibt es *Von Hand …*: 3–4 Kreuzungen links im Screenshot und rechts im Luftbild anklicken.
+2. **Nachrichten einlesen:** Im Tab *Nachrichten* die WhatsApp-Screenshots des Tages einfügen (`Win`+`Shift`+`S`, dann `Strg`+`V`). Reihenfolge und Überlappungen sind egal. *Mit Claude auslesen* schickt sie an die Claude-API. Die App erkennt Absender, Uhrzeit und Antworten (Zitate).
+3. **Prüfen:** Die App ordnet reine Nummern wie „36“ der richtigen Gasse zu, über das Zitat oder die letzte Gasse derselben Person. Danach schlägt sie jede Adresse im Adressregister der Stadt Wien nach. Tippfehler wie „tigerstraße“ → *Tigergasse* werden korrigiert. Unsichere Fälle sind gelb markiert und lassen sich direkt in der Tabelle ändern.
+4. **Eintragen und teilen:** *Auf Karte eintragen*, dann *In Zwischenablage* und in WhatsApp mit `Strg`+`V` posten. Ältere Tage erscheinen in helleren Rottönen. Häuser außerhalb des Screenshots werden auf dem Luftbild drumherum gezeigt.
+
+## Installation
+
+Die fertige `FundraiserMap-x.y.z.exe` wird bei jedem Push von GitHub Actions gebaut (*Actions → Windows-Build → Artifacts*). Herunterladen, entpacken, starten. Eine Installation ist nicht nötig. Weil das Programm nicht signiert ist, warnt Windows beim ersten Start: *Weitere Informationen → Trotzdem ausführen*.
+
+Unter *Einstellungen* einmalig den Claude-API-Schlüssel eintragen (console.anthropic.com → API Keys). Er wird mit Windows-Verschlüsselung nur lokal gespeichert.
+
+## Daten und Dienste
+
+| Was | Wohin |
+|---|---|
+| WhatsApp-Screenshots | Claude-API (Anthropic), nur zum Auslesen |
+| Adressen | Adressdienst der Stadt Wien (data.wien.gv.at, Open Government Data) |
+| Luftbild | basemap.at (mapsneu.wien.gv.at), wird lokal zwischengespeichert |
+| Alles andere | `%APPDATA%\FundraiserMap` auf dem eigenen PC |
+
+Unter *Einstellungen → Sicherung* lassen sich alle Karten und Besuche als Datei speichern und auf einem anderen PC importieren.
+
+## Entwicklung
+
+```bash
+npm install
+npm test          # Adress-Logik, Geo-Mathematik, Claude-Aufruf (simuliert), Speicher
+npm start         # App starten
+```
+
+`test/e2e/harness.cjs` testet die Oberfläche in Chromium ohne Electron. Dabei laufen echte Kartenkacheln und eine echte Adress-Suche, die Claude-Antworten kommen aus `test/fixtures/`.
+
+Aufbau:
+
+- `src/core/addresses.mjs`: Nachrichten → Adressen (Zitate, Ketten, Bereiche wie „26-28“)
+- `src/core/geo.mjs`: Web-Mercator, Einpassen über Passpunkte
+- `src/main/`: Electron-Hauptprozess, Claude-API, Adressdienst, lokaler Speicher
+- `src/renderer/`: Oberfläche, Kartendarstellung, automatisches Einpassen (OpenCV/ORB im Web-Worker)
