@@ -138,7 +138,7 @@ class Store {
   /** Everything except the API key, screenshots embedded as base64. */
   exportBackup() {
     return {
-      app: 'FundraiserMap',
+      app: 'FundraisingKnecht',
       version: 1,
       exportedAt: new Date().toISOString(),
       settings: this.data.settings,
@@ -149,7 +149,8 @@ class Store {
   }
 
   importBackup(backup) {
-    if (backup?.app !== 'FundraiserMap') throw new Error('Das ist keine FundraiserMap-Sicherung.');
+    // Backups from before the rename ("FundraiserMap") are accepted too.
+    if (!['FundraisingKnecht', 'FundraiserMap'].includes(backup?.app)) throw new Error('Das ist keine FundraisingKnecht-Sicherung.');
     let maps = 0;
     for (const m of backup.maps || []) {
       if (this.data.maps.some((x) => x.id === m.id)) continue;

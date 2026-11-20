@@ -24,7 +24,7 @@ test('backup round trip moves maps and visits without duplicates', () => {
   assert.deepEqual(b.importBackup(backup), { maps: 1, visits: 1, drawings: 0 });
   assert.deepEqual(b.importBackup(backup), { maps: 0, visits: 0, drawings: 0 });
   assert.deepEqual(b.data.maps[0].affine, [1, 0, 0, 0, -1, 0]);
-  assert.throws(() => b.importBackup({ foo: 1 }), /keine FundraiserMap-Sicherung/);
+  assert.throws(() => b.importBackup({ foo: 1 }), /keine FundraisingKnecht-Sicherung/);
 });
 
 test('a damaged data file is kept, not overwritten', async () => {
@@ -36,4 +36,11 @@ test('a damaged data file is kept, not overwritten', async () => {
   s.setSettings({ myName: 'X' });
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8')).settings.myName, 'X');
   assert.equal(s.data.settings.displayMode, 'lines');
+});
+
+test('backups from before the rename (FundraiserMap) can still be imported', () => {
+  const s = new Store(mkdtempSync(path.join(tmpdir(), 'fm-d-')), fakeSafe);
+  const old = { app: 'FundraiserMap', version: 1, maps: [], visits: [{ date: '2026-11-19', label: 'Tigergasse 38', lon: 16.34, lat: 48.21 }] };
+  assert.deepEqual(s.importBackup(old), { maps: 0, visits: 1, drawings: 0 });
+  assert.equal(s.exportBackup().app, 'FundraisingKnecht');
 });

@@ -1,7 +1,7 @@
 {
-  "name": "fundraisermap",
-  "productName": "FundraiserMap",
-  "version": "0.1.0",
+  "name": "fundraisingknecht",
+  "productName": "FundraisingKnecht",
+  "version": "0.2.0",
   "description": "Besuchte Adressen aus WhatsApp-Screenshots auf die Einsatzkarte eintragen",
   "main": "src/main/main.cjs",
   "private": true,
@@ -11,8 +11,8 @@
     "dist:win": "electron-builder --win portable"
   },
   "build": {
-    "appId": "at.fundraisermap.app",
-    "productName": "FundraiserMap",
+    "appId": "at.fundraisingknecht.app",
+    "productName": "FundraisingKnecht",
     "files": [
       "src/**/*",
       "package.json"
@@ -21,7 +21,7 @@
       "target": "portable"
     },
     "portable": {
-      "artifactName": "FundraiserMap-${version}.exe"
+      "artifactName": "FundraisingKnecht-${version}.exe"
     }
   },
   "dependencies": {

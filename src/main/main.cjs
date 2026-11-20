@@ -15,6 +15,22 @@ const TILE_SOURCES = {
   map: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/${z}/${y}/${x}.png`,
 };
 
+const APP_NAME = 'FundraisingKnecht';
+const SMOKE = process.argv.includes('--smoke-test');
+
+// Data folder: %APPDATA%\FundraisingKnecht. Until version 0.1 the app was called "FundraiserMap";
+// its folder (maps, visits, encrypted API key) is moved over on the first start.
+app.setName(APP_NAME);
+if (!SMOKE) {
+  const appData = app.getPath('appData');
+  let dataDir = path.join(appData, APP_NAME);
+  const oldDir = path.join(appData, 'FundraiserMap');
+  if (!fs.existsSync(dataDir) && fs.existsSync(oldDir)) {
+    try { fs.renameSync(oldDir, dataDir); } catch { dataDir = oldDir; } // keep using the old folder rather than lose data
+  }
+  app.setPath('userData', dataDir);
+}
+
 // German/Austrian formats in date fields (19.11.2026) regardless of the Windows display language.
 app.commandLine.appendSwitch('lang', 'de-AT');
 
@@ -89,6 +105,8 @@ function publicState() {
     visits: store.data.visits,
     drawings: store.data.drawings || [],
     hasApiKey: store.hasApiKey(),
+    appName: APP_NAME,
+    version: app.getVersion(),
     recoveredFile: store.recovered || null,
     model: modelOrDefault(store.data.settings.model),
     models: Object.entries(MODELS).map(([id, m]) => ({ id, label: m.label })),
@@ -196,8 +214,8 @@ function registerIpc() {
   ipcMain.handle('backup:export', async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Sicherung speichern',
-      defaultPath: path.join(app.getPath('documents'), `FundraiserMap-Sicherung-${new Date().toLocaleDateString('sv-SE')}.json`),
-      filters: [{ name: 'FundraiserMap-Sicherung', extensions: ['json'] }],
+      defaultPath: path.join(app.getPath('documents'), `FundraisingKnecht-Sicherung-${new Date().toLocaleDateString('sv-SE')}.json`),
+      filters: [{ name: 'FundraisingKnecht-Sicherung', extensions: ['json'] }],
     });
     if (canceled || !filePath) return { ok: false };
     fs.writeFileSync(filePath, JSON.stringify(store.exportBackup()));
@@ -207,7 +225,7 @@ function registerIpc() {
   ipcMain.handle('backup:import', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Sicherung importieren',
-      filters: [{ name: 'FundraiserMap-Sicherung', extensions: ['json'] }],
+      filters: [{ name: 'FundraisingKnecht-Sicherung', extensions: ['json'] }],
       properties: ['openFile'],
     });
     if (canceled || !filePaths[0]) return { ok: false };
@@ -215,7 +233,7 @@ function registerIpc() {
     try {
       backup = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'));
     } catch {
-      throw new Error('Die Datei ist keine lesbare FundraiserMap-Sicherung.');
+      throw new Error('Die Datei ist keine lesbare FundraisingKnecht-Sicherung.');
     }
     const result = store.importBackup(backup);
     return { ok: true, ...result, state: publicState() };
@@ -233,7 +251,7 @@ function createWindow() {
     height: 900,
     minWidth: 1000,
     minHeight: 650,
-    title: 'FundraiserMap',
+    title: `${APP_NAME} ${app.getVersion()}`,
     backgroundColor: '#14171a',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -248,9 +266,8 @@ function createWindow() {
   win.loadURL('fm://app/renderer/index.html');
 }
 
-// `FundraiserMap --smoke-test`: start, check that the UI and the image matcher load, exit (used by CI).
-const SMOKE = process.argv.includes('--smoke-test');
-if (SMOKE) app.setPath('userData', path.join(app.getPath('temp'), `fundraisermap-smoke-${process.pid}`));
+// `FundraisingKnecht --smoke-test`: start, check that the UI and the image matcher load, exit (used by CI).
+if (SMOKE) app.setPath('userData', path.join(app.getPath('temp'), `fundraisingknecht-smoke-${process.pid}`));
 
 async function smokeTest() {
   const js = (code) => win.webContents.executeJavaScript(code);

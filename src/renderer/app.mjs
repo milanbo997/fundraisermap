@@ -1126,6 +1126,9 @@ $('#btnManualApply').addEventListener('click', async () => {
 async function init() {
   state = await fm.state();
   tiles.assetBase = state.assetBase;
+  // name and version in the window title and the header
+  document.title = `${state.appName || 'FundraisingKnecht'} ${state.version || ''}`.trim();
+  $('#appVersion').textContent = state.version ? `v${state.version}` : '';
   ui.mode = state.settings.displayMode === 'points' ? 'points' : 'lines';
   $('#displayMode').value = ui.mode;
   document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('active', b.dataset.mode === ui.mode));

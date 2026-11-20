@@ -1,4 +1,4 @@
-# FundraiserMap
+# FundraisingKnecht
 
 Windows-App für D2D-Fundraising in Wien: Sie trägt die Adressen, die das Team in der WhatsApp-Gruppe meldet, automatisch auf die Einsatzkarte des Teamleiters ein. Niemand muss mehr Screenshots von Hand bemalen.
 
@@ -13,7 +13,7 @@ Windows-App für D2D-Fundraising in Wien: Sie trägt die Adressen, die das Team 
 
 ## Installation
 
-Die fertige `FundraiserMap-x.y.z.exe` wird bei jedem Push von GitHub Actions gebaut (*Actions → Windows-Build → Artifacts*). Herunterladen, entpacken, starten. Eine Installation ist nicht nötig. Weil das Programm nicht signiert ist, warnt Windows beim ersten Start: *Weitere Informationen → Trotzdem ausführen*.
+Die fertige `FundraisingKnecht-x.y.z.exe` wird bei jedem Push von GitHub Actions gebaut (*Actions → Windows-Build → Artifacts*). Herunterladen, entpacken, starten. Eine Installation ist nicht nötig. Weil das Programm nicht signiert ist, warnt Windows beim ersten Start: *Weitere Informationen → Trotzdem ausführen*.
 
 Unter *Einstellungen* einmalig den Claude-API-Schlüssel eintragen (console.anthropic.com → API Keys). Er wird mit Windows-Verschlüsselung nur lokal gespeichert.
 
@@ -26,7 +26,7 @@ Unter *Einstellungen* einmalig den Claude-API-Schlüssel eintragen (console.anth
 | Straßenverläufe | Straßengraph Wien (data.wien.gv.at, OGD), wird lokal zwischengespeichert |
 | Daten-Sicherheit | Ist die Datendatei beschädigt, wird sie als Kopie aufbewahrt statt überschrieben; nur ein App-Fenster gleichzeitig |
 | Luftbild | basemap.at (mapsneu.wien.gv.at), wird lokal zwischengespeichert |
-| Alles andere | `%APPDATA%\FundraiserMap` auf dem eigenen PC |
+| Alles andere | `%APPDATA%\FundraisingKnecht` auf dem eigenen PC (bis Version 0.1 hieß die App „FundraiserMap“; der alte Ordner wird beim ersten Start übernommen) |
 
 Unter *Einstellungen → Sicherung* lassen sich alle Karten und Besuche als Datei speichern und auf einem anderen PC importieren.
 

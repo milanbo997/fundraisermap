@@ -31,6 +31,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FundraiserMap-Windows
+          name: FundraisingKnecht-Windows
           path: dist/*.exe
           if-no-files-found: error
