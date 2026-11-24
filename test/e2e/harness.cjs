@@ -166,9 +166,12 @@ async function route(r) {
   const georef = await page.textContent('#georefStatus');
   console.log('georef:', georef, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
   console.log('map:', JSON.stringify(db.maps.at(-1)?.affine), JSON.stringify(db.maps.at(-1)?.crop));
+  console.log('filter after adding map:', await page.inputValue('#dayFilter'));
   if (process.env.MAP_DATE) {
     await page.fill('#mapDate', process.env.MAP_DATE);
     await page.dispatchEvent('#mapDate', 'change');
+    await page.waitForTimeout(500);
+    console.log('filter after setting map date:', await page.inputValue('#dayFilter'), '| legend:', (await page.textContent('#legend')).trim());
   }
 
   // 2) WhatsApp screenshots -> read -> review

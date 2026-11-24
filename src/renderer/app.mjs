@@ -485,10 +485,18 @@ function renderMapPanel() {
   $('#opacity').value = m.opacity ?? 1;
 }
 
-async function selectMap(id) {
+/** A map belongs to one day: selecting it shows that day's visits (other days: "Alle Tage"). */
+function followMapDate(m) {
+  if (!m?.date) return;
+  ui.dayFilter = m.date;
+  renderFilter();
+}
+
+async function selectMap(id, { followDate = true } = {}) {
   ui.selectedMapId = id;
   renderMapList();
   renderMapPanel();
+  if (followDate) followMapDate(selectedMap());
   const m = selectedMap();
   if (m) await loadMapImage(m);
   redraw();
@@ -520,7 +528,11 @@ async function patchMap(patch) {
   redraw();
 }
 
-$('#mapDate').addEventListener('change', (e) => { if (e.target.value) patchMap({ date: e.target.value }); });
+$('#mapDate').addEventListener('change', async (e) => {
+  if (!e.target.value) return;
+  await patchMap({ date: e.target.value });
+  followMapDate(selectedMap());
+});
 $('#opacity').addEventListener('input', (e) => { const m = selectedMap(); if (m) { m.opacity = Number(e.target.value); redraw(); } });
 $('#opacity').addEventListener('change', (e) => patchMap({ opacity: Number(e.target.value) }));
 for (const id of ['#cropTop', '#cropBottom', '#cropLeft', '#cropRight']) {
@@ -540,10 +552,15 @@ $('#btnDeleteMap').addEventListener('click', async () => {
   if (!m || !confirm(`Karte vom ${fmtDate(m.date)} löschen? Die Besuche bleiben erhalten.`)) return;
   await fm.deleteMap(m.id);
   state.maps = state.maps.filter((x) => x.id !== m.id);
-  ui.selectedMapId = state.maps.at(-1)?.id || null;
-  renderMapList();
-  renderMapPanel();
-  redraw();
+  const next = [...state.maps].sort((a, b) => (a.date < b.date ? -1 : 1)).at(-1);
+  if (next) await selectMap(next.id);
+  else {
+    ui.selectedMapId = null;
+    renderMapList();
+    renderMapPanel();
+    renderFilter();
+    redraw();
+  }
 });
 
 function searchCenter() {
@@ -589,7 +606,7 @@ $('#btnAuto').addEventListener('click', runAutoGeoref);
 // ---------------------------------------------------------------- sidebar: filter, legend, export
 function renderFilter() {
   const sel = $('#dayFilter');
-  const dates = [...new Set([...state.visits, ...(state.drawings || [])].map((v) => v.date))].sort().reverse();
+  const dates = [...new Set([...state.visits, ...(state.drawings || []), ...state.maps].map((v) => v.date).filter(Boolean))].sort().reverse();
   const opts = [['all', 'Alle Tage'], ['last7', 'Letzte 7 Tage'], ['last30', 'Letzte 30 Tage'], ...dates.map((d) => [d, `Nur ${fmtDate(d)}`])];
   if (!opts.some(([v]) => v === ui.dayFilter)) ui.dayFilter = 'all';
   sel.innerHTML = '';
@@ -896,6 +913,9 @@ $('#btnCommit').addEventListener('click', async () => {
   renderSaved();
   const dates = [...new Set(visits.map((v) => v.date))];
   ui.dayFilter = dates.length === 1 ? dates[0] : 'all';
+  // show the map of that day, if there is one
+  const dayMap = dates.length === 1 ? state.maps.filter((m) => m.date === dates[0] && m.affine).at(-1) : null;
+  if (dayMap && dayMap.id !== ui.selectedMapId) await selectMap(dayMap.id, { followDate: false });
   renderFilter();
   showTab('map');
   fitAll();
@@ -1138,6 +1158,7 @@ async function init() {
   $('#msgDate').value = today();
   const georeffed = state.maps.filter((m) => m.affine).sort((a, b) => (a.date < b.date ? -1 : 1));
   ui.selectedMapId = (georeffed.at(-1) || state.maps.at(-1))?.id || null;
+  if (selectedMap()?.date) ui.dayFilter = selectedMap().date;
   renderMapList();
   renderMapPanel();
   renderFilter();
