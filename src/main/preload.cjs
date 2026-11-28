@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('fm', {
   geocode: (items, center) => ipcRenderer.invoke('geocode', items, center),
   streets: (names) => ipcRenderer.invoke('streets', names),
   streetsAround: (center) => ipcRenderer.invoke('streets:around', center),
+  areaLayers: (bbox, opts) => ipcRenderer.invoke('layers:get', bbox, opts),
   addVisits: (visits) => ipcRenderer.invoke('visits:add', visits),
   deleteVisits: (ids) => ipcRenderer.invoke('visits:delete', ids),
   updateVisit: (id, patch) => ipcRenderer.invoke('visits:update', id, patch),

@@ -5,6 +5,7 @@ const { Store } = require('./store.cjs');
 const { transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
 const { geocodeAll } = require('./geocode.cjs');
 const { streetLines, streetNamesAround, streetsAround } = require('./streets.cjs');
+const { areaLayers } = require('./layers.cjs');
 
 const fetchNet = (url, init) => net.fetch(url, init);
 const areaNames = new Map(); // rounded centre -> street names around it
@@ -196,6 +197,13 @@ function registerIpc() {
       batches: results.map((r) => (r.status === 'fulfilled' ? r.value.messages : null)),
       errors: results.map((r) => (r.status === 'rejected' ? describeError(r.reason) : null)),
     };
+  });
+
+  ipcMain.handle('layers:get', async (_e, bbox, opts) => {
+    store.data.layercache ||= {};
+    const r = await areaLayers(fetchNet, bbox, store.data.layercache, { force: !!opts?.force });
+    store.save();
+    return r;
   });
 
   ipcMain.handle('streets:around', async (_e, center) => {

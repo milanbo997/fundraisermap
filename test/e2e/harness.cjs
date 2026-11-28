@@ -9,6 +9,8 @@ const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const { geocodeAll } = require('../../src/main/geocode.cjs');
 const { streetLines, streetNamesAround, streetsAround } = require('../../src/main/streets.cjs');
+const { areaLayers } = require('../../src/main/layers.cjs');
+const layerCache = {};
 
 const ROOT = path.join(__dirname, '..', '..');
 const [farazShot, outDir, ...waShots] = process.argv.slice(2);
@@ -68,6 +70,7 @@ const api = {
   },
   streets: (names) => streetLines(fetch, names, db.streetcache),
   streetsAround: (center) => streetsAround(fetch, center),
+  areaLayers: (bbox, opts) => areaLayers(fetch, bbox, layerCache, opts || {}),
   addVisits: (visits) => {
     const key = (v) => `${v.date}|${v.label}`.toLowerCase();
     const have = new Set(db.visits.map(key));
@@ -167,6 +170,14 @@ async function route(r) {
   console.log('georef:', georef, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
   console.log('map:', JSON.stringify(db.maps.at(-1)?.affine), JSON.stringify(db.maps.at(-1)?.crop));
   console.log('filter after adding map:', await page.inputValue('#dayFilter'));
+  if (process.env.INFO_CARD) {
+    await page.waitForFunction(() => !/Lade/.test(document.querySelector('#infoStatus').textContent) && !document.querySelector('#btnInfoCopy').disabled, null, { timeout: 180000 });
+    console.log('info:', 'neu', await page.textContent('#cntNew'), '| heime', await page.textContent('#cntDorm'), '| gemeindebau', await page.textContent('#cntCouncil'), '|', await page.textContent('#infoStatus'));
+    await page.click('#btnInfoCopy');
+    await page.waitForFunction(() => /Infokarte/.test(document.querySelector('#toast').textContent), null, { timeout: 60000 });
+    fs.renameSync(path.join(outDir, 'Karte-mit-Hausnummern.jpg'), path.join(outDir, 'Infokarte.jpg'));
+    await page.screenshot({ path: path.join(outDir, 'app-info.png') });
+  }
   if (process.env.MAP_DATE) {
     await page.fill('#mapDate', process.env.MAP_DATE);
     await page.dispatchEvent('#mapDate', 'change');

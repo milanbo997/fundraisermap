@@ -224,3 +224,8 @@ summary:hover { color: var(--text); }
 .update-banner[hidden] { display: none; }
 #tab-settings { overflow-y: auto; }
 #tab-settings .settings { height: fit-content; overflow: visible; padding-bottom: 24px; }
+.check .count { margin-left: auto; color: var(--muted); font-size: 12px; }
+.sym { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; font-size: 10px; font-weight: 700; color: #fff; }
+.sym.new::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #c13cff; border: 1.5px solid #fff; }
+.sym.dorm { background: #1e88e5; border: 1.5px solid #fff; border-radius: 4px; width: 15px; height: 15px; }
+.sym.council { background: rgba(255, 193, 7, .38); border: 2px solid #ffb300; border-radius: 2px; height: 12px; }

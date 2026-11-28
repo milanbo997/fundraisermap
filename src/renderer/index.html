@@ -92,6 +92,19 @@
         <div id="legend" class="legend"></div>
       </div>
 
+      <div class="card" id="infoCard">
+        <h3>Gebietsinfos</h3>
+        <label class="check"><input id="exNew" type="checkbox" checked /><span class="sym new"></span>Neubauten seit 2011<span id="cntNew" class="count"></span></label>
+        <label class="check"><input id="exDorm" type="checkbox" checked /><span class="sym dorm">S</span>Studentenheime<span id="cntDorm" class="count"></span></label>
+        <label class="check"><input id="exCouncil" type="checkbox" checked /><span class="sym council"></span>Gemeindebauten mit Lift<span id="cntCouncil" class="count"></span></label>
+        <div id="infoStatus" class="status"></div>
+        <div class="row gap">
+          <button id="btnInfoCopy" class="btn primary"><svg class="ic"><use href="#i-copy" /></svg>Infokarte kopieren</button>
+          <button id="btnInfoReload" class="btn ghost">Neu laden</button>
+        </div>
+        <p class="hint">Nur innerhalb der blauen Grenze des Teamleiters. „Mit Lift“ ist eine Schätzung aus Baujahr und Geschossen (Stadt Wien). Neubauten: Statistik Austria, nur fertiggestellte Wohnhäuser.</p>
+      </div>
+
       <div class="card">
         <h3>Teilen</h3>
         <label class="row">Bild <select id="exportFrame">

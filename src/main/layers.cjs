@@ -156,10 +156,10 @@ function dormsIn([minLon, minLat, maxLon, maxLat]) {
  * Everything for a bounding box [minLon, minLat, maxLon, maxLat], cached for 30 days per box.
  * @returns {{ newBuildings, councilHousing, dorms, errors }}
  */
-async function areaLayers(fetchFn, bbox, cache = {}) {
+async function areaLayers(fetchFn, bbox, cache = {}, { force = false } = {}) {
   const key = bbox.map((v) => v.toFixed(3)).join(',');
   const hit = cache[key];
-  if (hit && Date.now() - hit.at < 30 * 24 * 3600 * 1000) return { ...hit.data, dorms: dormsIn(bbox), cached: true };
+  if (!force && hit && Date.now() - hit.at < 30 * 24 * 3600 * 1000) return { ...hit.data, dorms: dormsIn(bbox), cached: true };
   const errors = [];
   const [nb, ch] = await Promise.all([
     newBuildings(fetchFn, bbox).catch((e) => { errors.push(`Neubauten: ${e.message}`); return null; }),

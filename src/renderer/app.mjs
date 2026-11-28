@@ -1,5 +1,6 @@
 import { mergeMessages, resolveVisits, dayFromLabel, normalizeText } from '../core/addresses.mjs';
-import { toMerc, toLonLat, georeference } from '../core/geo.mjs';
+import { toMerc, toLonLat, georeference, applyAffine, invertAffine } from '../core/geo.mjs';
+import { detectArea, pointInPolygon } from '../core/area.mjs';
 import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, dayColorMap, fmtDate } from './render.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
 import { streetSegments, streetKey, chainLines, snapToStreets, pathAlong } from '../core/streets.mjs';
@@ -35,7 +36,11 @@ const ui = {
   selected: null, // { kind: 'visit' | 'drawing', id }
   draw: null, // { points: [merc], snaps: [], steps: [] } while drawing a street by hand
   frame: 'screenshot', // export: 'screenshot' (like the team leader) or 'surroundings'
+  extras: { mapId: null, data: null, loading: false, error: null }, // area info of the selected map
+  exShown: null, // the part of it inside the drawn border, as shown
+  showEx: { new: true, dorm: true, council: true },
 };
+const areas = new Map(); // map id -> detected working area (blue border)
 const areaStreets = new Map(); // rounded centre -> [{ name, chains }] for drawing by hand
 
 /** "ca. 0,004 $ (0,4 Cent)" – unambiguous, German number format. */
@@ -157,6 +162,7 @@ function redraw() {
     drawScene(ctx, view, {
       tiles, maps: shownMaps(), visits: visibleVisits(), drawings: visibleDrawings(), labels: ui.labels,
       highlightId: ui.selected?.id || ui.hoverId, mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
+      extras: ui.exShown,
     });
     if (ui.draw?.points.length) drawPreview();
     $('#emptyState').hidden = state.maps.length > 0 || state.visits.length > 0;
@@ -262,6 +268,28 @@ function hitTest(p) {
     }
   }
   return null;
+}
+
+/** Tooltip for new buildings, dorms and council housing under the mouse. */
+function extraTooltip(p) {
+  const sh = ui.exShown;
+  const tip = $('#tooltip');
+  if (!sh) return false;
+  const near = (ll) => { const s = toScreen(view, toMerc(ll)); return Math.hypot(s[0] - p[0], s[1] - p[1]) < 10; };
+  let lines = null;
+  const d = sh.dorms.find((x) => near([x.lon, x.lat]));
+  const b = !d && sh.newBuildings.find((x) => near([x.lon, x.lat]));
+  const c = !d && !b && sh.councilHousing.find((x) => x.rings.some((r) => pointInPolygon(p, r.map((q) => toScreen(view, toMerc(q))))));
+  if (d) lines = [d.name, d.address, d.places ? `${d.places} Plätze` : null];
+  else if (b) lines = [`Neubau ${b.completed || ''}`.trim(), b.type, [b.floors && `${b.floors} Geschosse`, b.apartments && `${b.apartments} Wohnungen`].filter(Boolean).join(' · ')];
+  else if (c) lines = [`Gemeindebau: ${c.name}`, c.address !== c.name ? c.address : null, [c.year && `Baujahr ${c.year}`, c.floors && `${c.floors} Geschosse`, c.apartments && `${c.apartments} Wohnungen`].filter(Boolean).join(' · '), 'Lift: wahrscheinlich (Schätzung)'];
+  if (!lines) return false;
+  tip.hidden = false;
+  tip.innerHTML = '';
+  appendAll(tip, lines.filter(Boolean).flatMap((l, i) => (i ? [el('br'), l] : [el('b', {}, l)])));
+  tip.style.left = `${p[0] + 14}px`;
+  tip.style.top = `${p[1] + 14}px`;
+  return true;
 }
 
 function distToSegment([px, py], [ax, ay], [bx, by]) {
@@ -430,6 +458,7 @@ function hover(e) {
   const hit = hitTest(p);
   const best = hit?.kind === 'visit' ? state.visits.find((v) => v.id === hit.id) : null;
   canvas.style.cursor = hit ? 'pointer' : '';
+  if (!best && extraTooltip(p)) return;
   const tip = $('#tooltip');
   const id = best?.id || null;
   if (id !== ui.hoverId) { ui.hoverId = id; redraw(); }
@@ -500,7 +529,119 @@ async function selectMap(id, { followDate = true } = {}) {
   const m = selectedMap();
   if (m) await loadMapImage(m);
   redraw();
+  loadExtras();
 }
+
+// ---------------------------------------------------------------- area info: new buildings, dorms, council housing
+function areaOf(m) {
+  if (areas.has(m.id)) return areas.get(m.id);
+  const img = images.get(m.id);
+  if (!img?.naturalWidth) return null;
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const cx = c.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0);
+  const a = detectArea(cx.getImageData(0, 0, c.width, c.height), m.crop);
+  areas.set(m.id, a);
+  return a;
+}
+
+/** Is a place inside the map's drawn working area (and on the screenshot at all)? */
+function inMapArea(m, lonlat, inv = invertAffine(m.affine)) {
+  const [px, py] = applyAffine(inv, toMerc(lonlat));
+  const [x0, y0, x1, y1] = m.crop;
+  if (px < x0 || py < y0 || px > x1 || py > y1) return false;
+  const a = areaOf(m);
+  return a ? a.contains(px, py) : true;
+}
+
+function computeExShown() {
+  const m = selectedMap();
+  const d = ui.extras.data;
+  if (!m?.affine || !d || ui.extras.mapId !== m.id) { ui.exShown = null; return; }
+  const inv = invertAffine(m.affine);
+  const inside = (ll) => inMapArea(m, ll, inv);
+  ui.exShown = {
+    newBuildings: ui.showEx.new ? d.newBuildings.filter((b) => inside([b.lon, b.lat])) : [],
+    dorms: ui.showEx.dorm ? d.dorms.filter((x) => inside([x.lon, x.lat])) : [],
+    councilHousing: ui.showEx.council
+      ? d.councilHousing.filter((c) => c.lift === 'wahrscheinlich' && c.rings.some((r) => r.some((p) => inside(p))))
+      : [],
+  };
+}
+
+function renderInfoCard() {
+  const e = ui.extras, sh = ui.exShown;
+  const st = $('#infoStatus');
+  $('#cntNew').textContent = sh ? sh.newBuildings.length : '';
+  $('#cntDorm').textContent = sh ? sh.dorms.length : '';
+  $('#cntCouncil').textContent = sh ? sh.councilHousing.length : '';
+  st.className = `status ${e.error ? 'warn' : ''}`;
+  st.textContent = !selectedMap()?.affine ? 'Erst eine eingepasste Karte wählen.'
+    : e.loading ? 'Lade Neubauten, Gemeindebauten und Heime … (beim ersten Mal ca. 20 s)'
+      : e.error ? `Teilweise nicht geladen: ${e.error}` : '';
+  $('#btnInfoCopy').disabled = !sh;
+}
+
+async function loadExtras(force = false) {
+  const m = selectedMap();
+  if (!m?.affine) { ui.extras = { mapId: null, data: null }; ui.exShown = null; renderInfoCard(); redraw(); return; }
+  if (!force && ui.extras.mapId === m.id && (ui.extras.data || ui.extras.loading)) return;
+  const [x0, y0, x1, y1] = m.crop;
+  const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => toLonLat(applyAffine(m.affine, p)));
+  const lons = corners.map((c) => c[0]), lats = corners.map((c) => c[1]);
+  const bbox = [Math.min(...lons) - 0.001, Math.min(...lats) - 0.001, Math.max(...lons) + 0.001, Math.max(...lats) + 0.001];
+  ui.extras = { mapId: m.id, data: null, loading: true, error: null };
+  ui.exShown = null;
+  renderInfoCard();
+  try {
+    const r = await fm.areaLayers(bbox, { force });
+    if (selectedMap()?.id !== m.id) return;
+    ui.extras = { mapId: m.id, data: r, loading: false, error: r.errors?.length ? r.errors.join(' · ') : null };
+  } catch (err) {
+    ui.extras = { mapId: m.id, data: null, loading: false, error: err.message };
+  }
+  await loadMapImage(m).catch(() => {});
+  computeExShown();
+  renderInfoCard();
+  redraw();
+}
+
+for (const [id, key] of [['#exNew', 'new'], ['#exDorm', 'dorm'], ['#exCouncil', 'council']]) {
+  $(id).addEventListener('change', (e) => { ui.showEx[key] = e.target.checked; computeExShown(); renderInfoCard(); redraw(); });
+}
+$('#btnInfoReload').addEventListener('click', () => loadExtras(true));
+
+function extraLegendRows(sh) {
+  if (!sh) return [];
+  return [
+    sh.newBuildings.length ? { kind: 'new', text: `Neubauten seit 2011 · ${sh.newBuildings.length}` } : null,
+    sh.dorms.length ? { kind: 'dorm', text: `Studentenheime · ${sh.dorms.length}` } : null,
+    sh.councilHousing.length ? { kind: 'council', text: `Gemeindebauten mit Lift · ${sh.councilHousing.length}` } : null,
+  ].filter(Boolean);
+}
+
+/** Picture for the morning reply: the team leader's screenshot with the area info, without visits. */
+async function infoCardDataUrl() {
+  const m = selectedMap();
+  if (!m?.affine || !ui.exShown) throw new Error('Erst eine eingepasste Karte mit geladenen Gebietsinfos wählen.');
+  await loadMapImage(m);
+  const { canvas } = await renderExport({
+    tiles: new TileCache(state.assetBase, 'ortho'), maps: shownMaps(), visits: [], drawings: [],
+    frame: 'screenshot', title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [],
+    extras: ui.exShown, extraRows: extraLegendRows(ui.exShown),
+  });
+  return canvas.toDataURL('image/jpeg', 0.9);
+}
+$('#btnInfoCopy').addEventListener('click', async () => {
+  const btn = $('#btnInfoCopy');
+  btn.disabled = true;
+  try {
+    await fm.exportClipboard(await infoCardDataUrl());
+    toast('Infokarte in der Zwischenablage – in WhatsApp mit Strg+V einfügen.');
+  } catch (err) { toast(err.message, true); } finally { btn.disabled = !ui.exShown; }
+});
 
 async function addMapFromDataUrl(dataUrl) {
   const img = await loadImg(dataUrl);
@@ -523,6 +664,12 @@ async function patchMap(patch) {
   if (!m) return;
   const updated = await fm.updateMap(m.id, patch);
   Object.assign(m, updated);
+  if ('crop' in patch || 'affine' in patch) {
+    // the working area depends on crop and placement
+    areas.delete(m.id);
+    if ('affine' in patch) loadExtras(true); else computeExShown();
+    renderInfoCard();
+  }
   renderMapList();
   renderMapPanel();
   redraw();
@@ -679,6 +826,7 @@ async function exportCanvas() {
     tiles: exportTiles, maps, visits, drawings, labels: ui.labels, frame,
     title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
     mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
+    extras: ui.exShown, extraRows: extraLegendRows(ui.exShown),
   });
   // JPEG keeps the aerial photo at 1–2 MB instead of ~9 MB as PNG.
   return { dataUrl: canvas.toDataURL('image/jpeg', 0.9), name: `Karte-${newest}.jpg`, outside };
@@ -1167,6 +1315,7 @@ async function init() {
   resizeMap();
   const m = selectedMap();
   if (m) await loadMapImage(m).catch(() => {});
+  loadExtras();
   const ext = sceneExtent(shownMaps(), visibleVisits(), 40, visibleDrawings());
   if (ext) view = viewForExtent(ext, view.w, view.h);
   else {

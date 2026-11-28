@@ -119,6 +119,9 @@ export function drawScene(ctx, v, layers) {
     ctx.restore();
   }
 
+  // 2b) extra information for the area: council housing with lift, new buildings, student dorms
+  if (layers.extras) drawExtras(ctx, project, layers.extras, layers.extraScale || 1);
+
   // 3) visited houses: red lines along the street (like the team leader draws them) or points,
   //    plus lines drawn by hand (for streets nobody reported)
   const visits = layers.visits || [];
@@ -189,6 +192,53 @@ export function drawScene(ctx, v, layers) {
   return colors;
 }
 
+export const EXTRA_STYLE = {
+  council: { fill: 'rgba(255, 193, 7, 0.5)', stroke: '#ffa000', label: 'Gemeindebau mit Lift (geschätzt)' },
+  newBuilding: { fill: '#c13cff', label: 'Neubau seit 2011 (Wohnhaus)' },
+  dorm: { fill: '#1e88e5', label: 'Studentenheim' },
+};
+
+export function drawExtras(ctx, project, ex, s = 1) {
+  ctx.save();
+  for (const c of ex.councilHousing || []) {
+    ctx.beginPath();
+    for (const ring of c.rings) ring.forEach((p, i) => { const [x, y] = project(toMerc(p)); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.closePath();
+    ctx.fillStyle = EXTRA_STYLE.council.fill;
+    ctx.fill('evenodd');
+    ctx.lineWidth = 2.5 * s;
+    ctx.strokeStyle = EXTRA_STYLE.council.stroke;
+    ctx.stroke();
+  }
+  for (const b of ex.newBuildings || []) {
+    const [x, y] = project(toMerc([b.lon, b.lat]));
+    ctx.beginPath();
+    ctx.arc(x, y, 3.6 * s, 0, Math.PI * 2);
+    ctx.fillStyle = EXTRA_STYLE.newBuilding.fill;
+    ctx.fill();
+    ctx.lineWidth = 1.3 * s;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+  }
+  for (const d of ex.dorms || []) {
+    const [x, y] = project(toMerc([d.lon, d.lat]));
+    const r = 7.5 * s;
+    ctx.beginPath();
+    ctx.roundRect(x - r, y - r, 2 * r, 2 * r, 3 * s);
+    ctx.fillStyle = EXTRA_STYLE.dorm.fill;
+    ctx.fill();
+    ctx.lineWidth = 1.5 * s;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${Math.round(10 * s)}px "Segoe UI", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('S', x, y + 0.5 * s);
+  }
+  ctx.restore();
+}
+
 /** Bounding box (mercator) of maps (cropped) and visits, with a margin in metres. */
 export function sceneExtent(maps, visits, marginM = 60, drawings = []) {
   const xs = [], ys = [];
@@ -226,7 +276,7 @@ function fmtDate(iso) {
   return `${d}.${m}.${y}`;
 }
 
-function drawLegend(ctx, { rows, title, mode, s, x, bottom }) {
+function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
   const pad = 14 * s, lh = 28 * s;
   const font = (px, bold) => `${bold ? '600 ' : ''}${Math.round(px * s)}px "Segoe UI", system-ui, sans-serif`;
   const label = (r) => `${fmtDate(r.date)} · ${r.n} Häuser${r.drawn ? ` + ${r.drawn} von Hand` : ''}`;
@@ -234,9 +284,9 @@ function drawLegend(ctx, { rows, title, mode, s, x, bottom }) {
   ctx.font = font(20, true);
   const titleW = ctx.measureText(title || '').width;
   ctx.font = font(17);
-  const rowW = Math.max(0, ...rows.map((r) => ctx.measureText(label(r)).width + 28 * s));
+  const rowW = Math.max(0, ...rows.map((r) => ctx.measureText(label(r)).width + 28 * s), ...extraRows.map((r) => ctx.measureText(r.text).width + 28 * s));
   const boxW = Math.max(titleW, rowW) + pad * 2;
-  const boxH = pad * 2 + (title ? lh + 4 * s : 0) + rows.length * lh - 6 * s;
+  const boxH = pad * 2 + (title ? lh + 4 * s : 0) + (rows.length + extraRows.length) * lh - 6 * s;
   const by = bottom - boxH;
   ctx.fillStyle = 'rgba(20,23,26,0.85)';
   ctx.beginPath();
@@ -271,6 +321,24 @@ function drawLegend(ctx, { rows, title, mode, s, x, bottom }) {
     ctx.fillText(label(r), x + pad + 24 * s, y);
     y += lh;
   }
+  for (const r of extraRows) {
+    // the symbol as on the map, at the start of the row
+    const sym = { councilHousing: [], newBuildings: [], dorms: [] };
+    const at = [x + pad + 8 * s, y - 6 * s];
+    if (r.kind === 'council') {
+      ctx.fillStyle = EXTRA_STYLE.council.fill; ctx.strokeStyle = EXTRA_STYLE.council.stroke; ctx.lineWidth = 2 * s;
+      ctx.fillRect(at[0] - 8 * s, at[1] - 6 * s, 16 * s, 12 * s); ctx.strokeRect(at[0] - 8 * s, at[1] - 6 * s, 16 * s, 12 * s);
+    } else {
+      if (r.kind === 'new') sym.newBuildings.push({ lon: 0, lat: 0 }); else sym.dorms.push({ lon: 0, lat: 0 });
+      drawExtras(ctx, () => at, sym, s);
+    }
+    ctx.fillStyle = '#e8eaed';
+    ctx.font = `${Math.round(17 * s)}px "Segoe UI", system-ui, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(r.text, x + pad + 24 * s, y);
+    y += lh;
+  }
   ctx.restore();
 }
 
@@ -284,7 +352,7 @@ const legendRows = (colors, visits, drawings) => [...colors.entries()].map(([dat
  *   frame 'screenshot':   only the team leader's screenshot with the lines drawn on it (like he does by hand).
  * @returns {Promise<{canvas, outside}>} outside = visits that do not fit on the screenshot
  */
-export async function renderExport({ tiles, maps, visits, drawings = [], labels, title, mode, segments, unmatched, frame = 'surroundings', maxSide = 2000 }) {
+export async function renderExport({ tiles, maps, visits, drawings = [], labels, title, mode, segments, unmatched, frame = 'surroundings', maxSide = 2000, extras = null, extraRows = [] }) {
   if (frame === 'screenshot') {
     const m = maps[0];
     if (!m?.affine || !m.img) throw new Error('Für „nur Screenshot“ zuerst eine eingepasste Karte wählen.');
@@ -305,13 +373,14 @@ export async function renderExport({ tiles, maps, visits, drawings = [], labels,
     ctx.rect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
     ctx.clip();
     const v = { cx: 0, cy: 0, res: 1, w: canvas.width, h: canvas.height };
-    const colors = drawScene(ctx, v, { visits, drawings, labels, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s });
+    // symbols a bit larger than on screen: the picture is looked at on a phone
+    const colors = drawScene(ctx, v, { visits, drawings, labels, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s, extras, extraScale: s * 1.4 });
     ctx.restore();
     const outside = visits.filter((p) => {
       const [px, py] = project(toMerc([p.lon, p.lat]));
       return px < x0 * k || py < y0 * k || px > x1 * k || py > y1 * k;
     });
-    drawLegend(ctx, { rows: legendRows(colors, visits, drawings), title, mode, s: s * 0.8, x: x0 * k + 10 * s, bottom: y1 * k - 10 * s });
+    drawLegend(ctx, { rows: legendRows(colors, visits, drawings), extraRows, title, mode, s: s * 0.8, x: x0 * k + 10 * s, bottom: y1 * k - 10 * s });
     return { canvas, outside };
   }
 
@@ -333,8 +402,8 @@ export async function renderExport({ tiles, maps, visits, drawings = [], labels,
   const ctx = canvas.getContext('2d');
   // Sizes relative to the image so that points and legend stay readable after WhatsApp shrinks it.
   const s = Math.max(1, Math.max(w, h) / 1000);
-  const colors = drawScene(ctx, v, { tiles, maps, visits, drawings, labels, mode, segments, unmatched, pointRadius: 6 * s, lineWidth: 6 * s });
-  drawLegend(ctx, { rows: legendRows(colors, visits, drawings), title, mode, s, x: 16 * s, bottom: h - 16 * s });
+  const colors = drawScene(ctx, v, { tiles, maps, visits, drawings, labels, mode, segments, unmatched, pointRadius: 6 * s, lineWidth: 6 * s, extras, extraScale: s });
+  drawLegend(ctx, { rows: legendRows(colors, visits, drawings), extraRows, title, mode, s, x: 16 * s, bottom: h - 16 * s });
   ctx.save();
   ctx.font = `${Math.round(12 * s)}px "Segoe UI", system-ui, sans-serif`;
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
