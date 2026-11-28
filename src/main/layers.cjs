@@ -13,7 +13,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function getJson(fetchFn, url, tries = 3) {
   for (let i = 1; ; i++) {
     try {
-      const res = await fetchFn(url);
+      // a compressed answer is sometimes cut off on the way; later tries ask for it uncompressed
+      const res = await fetchFn(url, i > 1 ? { headers: { 'accept-encoding': 'identity' } } : undefined);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await res.json();
     } catch (err) {
@@ -112,22 +113,33 @@ function inRing([x, y], ring) {
 }
 
 /**
- * Lift estimate from construction year and floors (the data contain no lift information).
- * Wiener Bauordnung requires lifts in newer multi-storey buildings; council blocks of the 1950s–70s
- * usually got lifts only from about six floors up; older buildings mostly have none (some were retrofitted).
+ * Lift estimate from construction year and floors (the public data contain no lift information).
+ *   'wahrscheinlich' – built with a lift as a rule: from 1980 with 4+ floors, 1950–1979 with 6+ floors
+ *   'möglich'        – older/medium-height blocks where Wiener Wohnen has often retrofitted lifts:
+ *                      1950–1979 with 4–5 floors, before 1950 with 5+ floors
+ *   'unwahrscheinlich' – low buildings
+ * The user can correct single buildings (overrides), see applyLiftOverrides.
  */
 function liftEstimate(year, floors) {
-  if (!year) return floors >= 6 ? 'wahrscheinlich' : 'unsicher';
-  if (year >= 1980) return floors && floors <= 2 ? 'unwahrscheinlich' : floors === 3 ? 'unsicher' : 'wahrscheinlich';
-  if (year >= 1950) return floors >= 6 ? 'wahrscheinlich' : floors === 5 ? 'unsicher' : floors ? 'unwahrscheinlich' : 'unsicher';
-  return 'unwahrscheinlich';
+  if (!floors) return !year || year >= 1980 ? 'wahrscheinlich' : year >= 1950 ? 'möglich' : 'unwahrscheinlich';
+  if (!year || year >= 1980) return floors >= 4 ? 'wahrscheinlich' : floors === 3 ? 'möglich' : 'unwahrscheinlich';
+  if (year >= 1950) return floors >= 6 ? 'wahrscheinlich' : floors >= 4 ? 'möglich' : 'unwahrscheinlich';
+  return floors >= 5 ? 'möglich' : 'unwahrscheinlich';
 }
 
 async function councilHousing(fetchFn, bbox) {
-  const [blocks, infos] = await Promise.all([
-    wfs(fetchFn, 'GEMBAUTENFLOGD', 'OBJECTID,HOFNAME,ADRESSE,BAUJAHR,WOHNUNGSANZAHL,SHAPE', bbox),
-    wfs(fetchFn, 'GEBAEUDEINFOOGD', 'GESCH_ANZ,SHAPE', bbox),
-  ]);
+  const blocks = await wfs(fetchFn, 'GEMBAUTENFLOGD', 'OBJECTID,HOFNAME,ADRESSE,BAUJAHR,WOHNUNGSANZAHL,SHAPE', bbox);
+  // Floors only around the council blocks: all buildings of a whole district are too much for one request.
+  const infos = [];
+  const boxes = blocks.map((f) => {
+    const pts = JSON.stringify(f.geometry?.coordinates || []).match(/-?\d+\.\d+,-?\d+\.\d+/g) || [];
+    const xy = pts.map((t) => t.split(',').map(Number));
+    return xy.length ? [Math.min(...xy.map((q) => q[0])), Math.min(...xy.map((q) => q[1])), Math.max(...xy.map((q) => q[0])), Math.max(...xy.map((q) => q[1]))] : null;
+  }).filter(Boolean);
+  for (let i = 0; i < boxes.length; i += 4) {
+    const parts = await Promise.all(boxes.slice(i, i + 4).map((bb) => wfs(fetchFn, 'GEBAEUDEINFOOGD', 'GESCH_ANZ,SHAPE', bb)));
+    infos.push(...parts.flat());
+  }
   const points = infos.filter((f) => f.geometry?.type === 'Point' && f.properties.GESCH_ANZ).map((f) => ({ p: f.geometry.coordinates, floors: f.properties.GESCH_ANZ }));
   return blocks.map((f) => {
     const p = f.properties;
@@ -159,7 +171,9 @@ function dormsIn([minLon, minLat, maxLon, maxLat]) {
 async function areaLayers(fetchFn, bbox, cache = {}, { force = false } = {}) {
   const key = bbox.map((v) => v.toFixed(3)).join(',');
   const hit = cache[key];
-  if (!force && hit && Date.now() - hit.at < 30 * 24 * 3600 * 1000) return { ...hit.data, dorms: dormsIn(bbox), cached: true };
+  // the lift estimate is recomputed, so a changed rule also applies to cached areas
+  const withLift = (data) => ({ ...data, councilHousing: data.councilHousing.map((c) => ({ ...c, lift: liftEstimate(c.year, c.floors) })) });
+  if (!force && hit && Date.now() - hit.at < 30 * 24 * 3600 * 1000) return { ...withLift(hit.data), dorms: dormsIn(bbox), cached: true };
   const errors = [];
   const [nb, ch] = await Promise.all([
     newBuildings(fetchFn, bbox).catch((e) => { errors.push(`Neubauten: ${e.message}`); return null; }),

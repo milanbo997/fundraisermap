@@ -14,6 +14,8 @@ const areaNames = new Map(); // rounded centre -> street names around it
 const TILE_SOURCES = {
   ortho: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${x}.jpeg`,
   map: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/${z}/${y}/${x}.png`,
+  // street names and labels on a transparent background (for the detailed map)
+  overlay: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/bmapoverlay/normal/google3857/${z}/${y}/${x}.png`,
 };
 
 const APP_NAME = 'FundraisingKnecht';
@@ -164,7 +166,10 @@ function registerIpc() {
     if ('myName' in patch) clean.myName = String(patch.myName || 'Ich').trim() || 'Ich';
     if ('displayMode' in patch) clean.displayMode = patch.displayMode === 'points' ? 'points' : 'lines';
     if ('model' in patch) clean.model = modelOrDefault(patch.model);
-    if ('exportFrame' in patch) clean.exportFrame = patch.exportFrame === 'surroundings' ? 'surroundings' : 'screenshot';
+    if ('liftOverrides' in patch && patch.liftOverrides && typeof patch.liftOverrides === 'object') {
+      clean.liftOverrides = Object.fromEntries(Object.entries(patch.liftOverrides).filter(([, v]) => v === 'ja' || v === 'nein'));
+    }
+    if ('exportFrame' in patch) clean.exportFrame = ['surroundings', 'detail'].includes(patch.exportFrame) ? patch.exportFrame : 'screenshot';
     store.setSettings(clean);
     return publicState();
   });

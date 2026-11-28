@@ -1,7 +1,7 @@
 import { mergeMessages, resolveVisits, dayFromLabel, normalizeText } from '../core/addresses.mjs';
 import { toMerc, toLonLat, georeference, applyAffine, invertAffine } from '../core/geo.mjs';
 import { detectArea, pointInPolygon } from '../core/area.mjs';
-import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, dayColorMap, fmtDate } from './render.mjs';
+import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, renderDetailMap, dayColorMap, fmtDate } from './render.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
 import { streetSegments, streetKey, chainLines, snapToStreets, pathAlong } from '../core/streets.mjs';
 
@@ -38,7 +38,7 @@ const ui = {
   frame: 'screenshot', // export: 'screenshot' (like the team leader) or 'surroundings'
   extras: { mapId: null, data: null, loading: false, error: null }, // area info of the selected map
   exShown: null, // the part of it inside the drawn border, as shown
-  showEx: { new: true, dorm: true, council: true },
+  showEx: { new: true, dorm: true, council: true, maybe: true },
 };
 const areas = new Map(); // map id -> detected working area (blue border)
 const areaStreets = new Map(); // rounded centre -> [{ name, chains }] for drawing by hand
@@ -241,7 +241,7 @@ canvas.addEventListener('pointerup', (e) => {
   const r = canvas.getBoundingClientRect();
   const p = [e.clientX - r.left, e.clientY - r.top];
   if (ui.draw) addDrawPoint(p);
-  else select(hitTest(p));
+  else select(hitTest(p) || councilAt(p));
 });
 canvas.addEventListener('pointerleave', () => { $('#tooltip').hidden = true; if (ui.hoverId) { ui.hoverId = null; redraw(); } });
 
@@ -282,7 +282,7 @@ function extraTooltip(p) {
   const c = !d && !b && sh.councilHousing.find((x) => x.rings.some((r) => pointInPolygon(p, r.map((q) => toScreen(view, toMerc(q))))));
   if (d) lines = [d.name, d.address, d.places ? `${d.places} Plätze` : null];
   else if (b) lines = [`Neubau ${b.completed || ''}`.trim(), b.type, [b.floors && `${b.floors} Geschosse`, b.apartments && `${b.apartments} Wohnungen`].filter(Boolean).join(' · ')];
-  else if (c) lines = [`Gemeindebau: ${c.name}`, c.address !== c.name ? c.address : null, [c.year && `Baujahr ${c.year}`, c.floors && `${c.floors} Geschosse`, c.apartments && `${c.apartments} Wohnungen`].filter(Boolean).join(' · '), 'Lift: wahrscheinlich (Schätzung)'];
+  else if (c) lines = [`Gemeindebau: ${c.name}`, c.address !== c.name ? c.address : null, [c.year && `Baujahr ${c.year}`, c.floors && `${c.floors} Geschosse`, c.apartments && `${c.apartments} Wohnungen`].filter(Boolean).join(' · '), c.corrected ? `Lift: ${c.lift === 'wahrscheinlich' ? 'ja' : 'nein'} (von dir korrigiert)` : `Lift: ${c.lift} (Schätzung) – anklicken zum Korrigieren`];
   if (!lines) return false;
   tip.hidden = false;
   tip.innerHTML = '';
@@ -290,6 +290,23 @@ function extraTooltip(p) {
   tip.style.left = `${p[0] + 14}px`;
   tip.style.top = `${p[1] + 14}px`;
   return true;
+}
+
+/** Council housing under the mouse (also hidden ones, so a wrong estimate can be fixed). */
+function councilAt(p) {
+  const all = ui.exShown?.councilAll || [];
+  const c = all.find((x) => x.rings.some((r) => pointInPolygon(p, r.map((q) => toScreen(view, toMerc(q))))));
+  return c ? { kind: 'council', id: c.id } : null;
+}
+
+async function setLiftOverride(id, value) {
+  const ov = { ...(state.settings.liftOverrides || {}) };
+  if (value) ov[id] = value; else delete ov[id];
+  state = await fm.setSettings({ liftOverrides: ov });
+  computeExShown();
+  renderInfoCard();
+  renderSelCard();
+  redraw();
 }
 
 function distToSegment([px, py], [ax, ay], [bx, by]) {
@@ -311,6 +328,23 @@ function renderSelCard() {
   const sel = ui.selected;
   const v = sel?.kind === 'visit' ? state.visits.find((x) => x.id === sel.id) : null;
   const d = sel?.kind === 'drawing' ? (state.drawings || []).find((x) => x.id === sel.id) : null;
+  const c = sel?.kind === 'council' ? (ui.exShown?.councilAll || []).find((x) => x.id === sel.id) : null;
+  if (c) {
+    card.hidden = false;
+    const ov = (state.settings.liftOverrides || {})[c.id];
+    appendAll(card,
+      el('button', { class: 'close', title: 'Schließen', onclick: () => select(null) }, '✕'),
+      el('h4', {}, c.name),
+      el('div', { class: 'meta' }, [c.year && `Baujahr ${c.year}`, c.floors && `${c.floors} Geschosse`, c.apartments && `${c.apartments} Wohnungen`].filter(Boolean).join(' · ')),
+      el('div', { class: 'status' }, ov ? `Lift: ${ov} (von dir festgelegt)` : `Lift laut Schätzung: ${c.lift}`),
+      el('div', { class: 'row gap' },
+        el('button', { class: `btn small ${ov === 'ja' ? 'primary' : ''}`, onclick: () => setLiftOverride(c.id, 'ja') }, 'Lift ja'),
+        el('button', { class: `btn small ${ov === 'nein' ? 'primary' : ''}`, onclick: () => setLiftOverride(c.id, 'nein') }, 'Lift nein'),
+        ov ? el('button', { class: 'btn small ghost', onclick: () => setLiftOverride(c.id, null) }, 'Schätzung') : null,
+      ),
+    );
+    return;
+  }
   if (!v && !d) { card.hidden = true; ui.selected = null; return; }
   card.hidden = false;
   const dateInput = el('input', { type: 'date', value: (v || d).date });
@@ -562,12 +596,18 @@ function computeExShown() {
   if (!m?.affine || !d || ui.extras.mapId !== m.id) { ui.exShown = null; return; }
   const inv = invertAffine(m.affine);
   const inside = (ll) => inMapArea(m, ll, inv);
+  // corrections from the field ("Lift ja/nein") win over the estimate
+  const ov = state.settings.liftOverrides || {};
+  const lift = (c) => (ov[c.id] === 'ja' ? 'wahrscheinlich' : ov[c.id] === 'nein' ? 'unwahrscheinlich' : c.lift);
+  const council = d.councilHousing.map((c) => ({ ...c, lift: lift(c), corrected: !!ov[c.id] }))
+    .filter((c) => c.rings.some((r) => r.some((p) => inside(p))));
   ui.exShown = {
     newBuildings: ui.showEx.new ? d.newBuildings.filter((b) => inside([b.lon, b.lat])) : [],
     dorms: ui.showEx.dorm ? d.dorms.filter((x) => inside([x.lon, x.lat])) : [],
     councilHousing: ui.showEx.council
-      ? d.councilHousing.filter((c) => c.lift === 'wahrscheinlich' && c.rings.some((r) => r.some((p) => inside(p))))
+      ? council.filter((c) => c.lift === 'wahrscheinlich' || (ui.showEx.maybe && c.lift === 'möglich'))
       : [],
+    councilAll: council, // for clicking and correcting, also the hidden ones
   };
 }
 
@@ -576,7 +616,8 @@ function renderInfoCard() {
   const st = $('#infoStatus');
   $('#cntNew').textContent = sh ? sh.newBuildings.length : '';
   $('#cntDorm').textContent = sh ? sh.dorms.length : '';
-  $('#cntCouncil').textContent = sh ? sh.councilHousing.length : '';
+  $('#cntCouncil').textContent = sh ? sh.councilHousing.filter((c) => c.lift === 'wahrscheinlich').length : '';
+  $('#cntMaybe').textContent = sh ? sh.councilHousing.filter((c) => c.lift === 'möglich').length : '';
   st.className = `status ${e.error ? 'warn' : ''}`;
   st.textContent = !selectedMap()?.affine ? 'Erst eine eingepasste Karte wählen.'
     : e.loading ? 'Lade Neubauten, Gemeindebauten und Heime … (beim ersten Mal ca. 20 s)'
@@ -608,7 +649,7 @@ async function loadExtras(force = false) {
   redraw();
 }
 
-for (const [id, key] of [['#exNew', 'new'], ['#exDorm', 'dorm'], ['#exCouncil', 'council']]) {
+for (const [id, key] of [['#exNew', 'new'], ['#exDorm', 'dorm'], ['#exCouncil', 'council'], ['#exMaybe', 'maybe']]) {
   $(id).addEventListener('change', (e) => { ui.showEx[key] = e.target.checked; computeExShown(); renderInfoCard(); redraw(); });
 }
 $('#btnInfoReload').addEventListener('click', () => loadExtras(true));
@@ -618,7 +659,8 @@ function extraLegendRows(sh) {
   return [
     sh.newBuildings.length ? { kind: 'new', text: `Neubauten seit 2011 · ${sh.newBuildings.length}` } : null,
     sh.dorms.length ? { kind: 'dorm', text: `Studentenheime · ${sh.dorms.length}` } : null,
-    sh.councilHousing.length ? { kind: 'council', text: `Gemeindebauten mit Lift · ${sh.councilHousing.length}` } : null,
+    sh.councilHousing.some((c) => c.lift === 'wahrscheinlich') ? { kind: 'council', text: `Gemeindebau mit Lift · ${sh.councilHousing.filter((c) => c.lift === 'wahrscheinlich').length}` } : null,
+    sh.councilHousing.some((c) => c.lift === 'möglich') ? { kind: 'councilMaybe', text: `Gemeindebau, Lift möglich · ${sh.councilHousing.filter((c) => c.lift === 'möglich').length}` } : null,
   ].filter(Boolean);
 }
 
@@ -627,11 +669,10 @@ async function infoCardDataUrl() {
   const m = selectedMap();
   if (!m?.affine || !ui.exShown) throw new Error('Erst eine eingepasste Karte mit geladenen Gebietsinfos wählen.');
   await loadMapImage(m);
-  const { canvas } = await renderExport({
-    tiles: new TileCache(state.assetBase, 'ortho'), maps: shownMaps(), visits: [], drawings: [],
-    frame: 'screenshot', title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [],
-    extras: ui.exShown, extraRows: extraLegendRows(ui.exShown),
-  });
+  const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: extraLegendRows(ui.exShown) };
+  const { canvas } = ui.frame === 'detail'
+    ? await renderDetailMap({ ...common, ...detailTiles(), map: shownMaps()[0] })
+    : await renderExport({ ...common, tiles: new TileCache(state.assetBase, 'ortho'), maps: shownMaps(), frame: 'screenshot' });
   return canvas.toDataURL('image/jpeg', 0.9);
 }
 $('#btnInfoCopy').addEventListener('click', async () => {
@@ -813,6 +854,8 @@ function renderLegend() {
   if (!colors.size) box.append(el('div', { class: 'hint' }, 'Keine Besuche im gewählten Zeitraum.'));
 }
 
+const detailTiles = () => ({ ortho: new TileCache(state.assetBase, 'ortho'), overlay: new TileCache(state.assetBase, 'overlay') });
+
 async function exportCanvas() {
   const maps = shownMaps();
   const visits = visibleVisits();
@@ -820,14 +863,15 @@ async function exportCanvas() {
   if (!maps.length && !visits.length && !drawings.length) throw new Error('Nichts zum Exportieren.');
   const newest = [...visits, ...drawings].map((v) => v.date).sort().at(-1) || selectedMap()?.date || today();
   // "Only the screenshot" needs a placed screenshot; otherwise fall back to the aerial photo.
-  const frame = ui.frame === 'screenshot' && maps.length ? 'screenshot' : 'surroundings';
-  const exportTiles = new TileCache(state.assetBase, 'ortho');
-  const { canvas, outside } = await renderExport({
-    tiles: exportTiles, maps, visits, drawings, labels: ui.labels, frame,
-    title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
+  const frame = ui.frame !== 'surroundings' && maps.length ? ui.frame : 'surroundings';
+  const common = {
+    visits, drawings, labels: ui.labels, title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
     mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
     extras: ui.exShown, extraRows: extraLegendRows(ui.exShown),
-  });
+  };
+  const { canvas, outside } = frame === 'detail'
+    ? await renderDetailMap({ ...common, ...detailTiles(), map: maps[0] })
+    : await renderExport({ ...common, tiles: new TileCache(state.assetBase, 'ortho'), maps, frame });
   // JPEG keeps the aerial photo at 1–2 MB instead of ~9 MB as PNG.
   return { dataUrl: canvas.toDataURL('image/jpeg', 0.9), name: `Karte-${newest}.jpg`, outside };
 }
@@ -1300,7 +1344,7 @@ async function init() {
   ui.mode = state.settings.displayMode === 'points' ? 'points' : 'lines';
   $('#displayMode').value = ui.mode;
   document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('active', b.dataset.mode === ui.mode));
-  ui.frame = state.settings.exportFrame === 'surroundings' ? 'surroundings' : 'screenshot';
+  ui.frame = ['surroundings', 'detail'].includes(state.settings.exportFrame) ? state.settings.exportFrame : 'screenshot';
   $('#exportFrame').value = ui.frame;
   ui.tab = 'map';
   $('#msgDate').value = today();

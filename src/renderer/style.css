@@ -229,3 +229,5 @@ summary:hover { color: var(--text); }
 .sym.new::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #c13cff; border: 1.5px solid #fff; }
 .sym.dorm { background: #1e88e5; border: 1.5px solid #fff; border-radius: 4px; width: 15px; height: 15px; }
 .sym.council { background: rgba(255, 193, 7, .38); border: 2px solid #ffb300; border-radius: 2px; height: 12px; }
+.check.sub { margin-left: 22px; font-size: 12px; color: var(--muted); }
+.sym.council.maybe { background: rgba(255, 193, 7, .2); border-style: dashed; }

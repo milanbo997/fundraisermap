@@ -50,3 +50,15 @@ test('misspelt street names are matched to the working area', async () => {
   assert.equal(m('Ledergasse'), 'Lederergasse');
   assert.equal(m('Kochgasse'), undefined);
 });
+
+test('lift estimate for council housing', async () => {
+  const { createRequire } = await import('node:module');
+  const { liftEstimate } = createRequire(import.meta.url)('../src/main/layers.cjs');
+  assert.equal(liftEstimate(1985, 5), 'wahrscheinlich');
+  assert.equal(liftEstimate(1985, 2), 'unwahrscheinlich');
+  assert.equal(liftEstimate(1956, 8), 'wahrscheinlich');
+  assert.equal(liftEstimate(1956, 5), 'möglich');
+  assert.equal(liftEstimate(1956, 3), 'unwahrscheinlich');
+  assert.equal(liftEstimate(1928, 6), 'möglich');
+  assert.equal(liftEstimate(1928, 4), 'unwahrscheinlich');
+});

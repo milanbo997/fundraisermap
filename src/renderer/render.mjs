@@ -81,7 +81,7 @@ export function drawScene(ctx, v, layers) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // `project` (mercator -> pixel) draws onto another picture (the team leader's screenshot) instead of the map view.
   const project = layers.project || ((c) => toScreen(v, c));
-  if (!layers.project) {
+  if (!layers.project && !layers.labelsOnly) {
     ctx.fillStyle = '#1d2226';
     ctx.fillRect(0, 0, v.w, v.h);
   }
@@ -194,6 +194,7 @@ export function drawScene(ctx, v, layers) {
 
 export const EXTRA_STYLE = {
   council: { fill: 'rgba(255, 193, 7, 0.5)', stroke: '#ffa000', label: 'Gemeindebau mit Lift (geschätzt)' },
+  councilMaybe: { fill: 'rgba(255, 193, 7, 0.2)', stroke: '#ffa000', label: 'Gemeindebau, Lift möglich (Nachrüstung)' },
   newBuilding: { fill: '#c13cff', label: 'Neubau seit 2011 (Wohnhaus)' },
   dorm: { fill: '#1e88e5', label: 'Studentenheim' },
 };
@@ -201,14 +202,17 @@ export const EXTRA_STYLE = {
 export function drawExtras(ctx, project, ex, s = 1) {
   ctx.save();
   for (const c of ex.councilHousing || []) {
+    const st = c.lift === 'möglich' ? EXTRA_STYLE.councilMaybe : EXTRA_STYLE.council;
     ctx.beginPath();
     for (const ring of c.rings) ring.forEach((p, i) => { const [x, y] = project(toMerc(p)); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
     ctx.closePath();
-    ctx.fillStyle = EXTRA_STYLE.council.fill;
+    ctx.fillStyle = st.fill;
     ctx.fill('evenodd');
     ctx.lineWidth = 2.5 * s;
-    ctx.strokeStyle = EXTRA_STYLE.council.stroke;
+    ctx.strokeStyle = st.stroke;
+    ctx.setLineDash(c.lift === 'möglich' ? [5 * s, 4 * s] : []);
     ctx.stroke();
+    ctx.setLineDash([]);
   }
   for (const b of ex.newBuildings || []) {
     const [x, y] = project(toMerc([b.lon, b.lat]));
@@ -276,6 +280,100 @@ function fmtDate(iso) {
   return `${d}.${m}.${y}`;
 }
 
+/**
+ * Copies the team leader's own markings (blue/violet border, red/pink lines) out of his screenshot:
+ * a picture of the same size that is transparent everywhere else.
+ */
+export function markingsLayer(img, crop) {
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const cx = c.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0);
+  const id = cx.getImageData(0, 0, w, h);
+  const d = id.data;
+  const [x0, y0, x1, y1] = crop.map(Math.round);
+  const mark = new Uint8Array(w * h);
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      if (max - min < 90 || max < 120) continue;
+      const blue = b === max && b - g > 70 && b - r > 25;
+      const red = r === max && r - g > 90 && r - b > 20 && g < 0.4 * r; // not the orange pins
+      if (blue || red) mark[y * w + x] = 1;
+    }
+  }
+  // drop small pieces (Google's dashed district border, icons): keep only long strokes
+  const seen = new Uint8Array(w * h);
+  const keep = new Uint8Array(w * h);
+  const stack = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!mark[i] || seen[i]) continue;
+    const comp = [];
+    let minX = w, maxX = 0, minY = h, maxY = 0;
+    stack.push(i); seen[i] = 1;
+    while (stack.length) {
+      const p = stack.pop();
+      comp.push(p);
+      const x = p % w, y = (p / w) | 0;
+      if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+      for (const q of [p - 1, p + 1, p - w, p + w]) {
+        if (q >= 0 && q < w * h && mark[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
+      }
+    }
+    if (Math.max(maxX - minX, maxY - minY) > 0.06 * (x1 - x0)) for (const p of comp) keep[p] = 1;
+  }
+  for (let i = 0; i < w * h; i++) d[i * 4 + 3] = keep[i] ? 255 : 0;
+  cx.putImageData(id, 0, 0);
+  return c;
+}
+
+/**
+ * Detailed map of exactly the area of the team leader's screenshot: aerial photo, all street names
+ * (basemap.at), his own markings copied over, plus optional visits and area info. No phone buttons.
+ * The scale is chosen so that the street names are drawn at their natural size (zoom 17).
+ */
+export async function renderDetailMap({ ortho, overlay, map, visits = [], drawings = [], labels, mode, segments, unmatched, extras = null, extraRows = [], title, maxSide = 4000 }) {
+  const [x0, y0, x1, y1] = map.crop;
+  const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => applyAffine(map.affine, p));
+  const ext = { minX: Math.min(...pts.map((p) => p[0])), maxX: Math.max(...pts.map((p) => p[0])), minY: Math.min(...pts.map((p) => p[1])), maxY: Math.max(...pts.map((p) => p[1])) };
+  const res = Math.max(TILE_RES0 / 2 ** 17, (ext.maxX - ext.minX) / maxSide, (ext.maxY - ext.minY) / maxSide);
+  const w = Math.round((ext.maxX - ext.minX) / res), h = Math.round((ext.maxY - ext.minY) / res);
+  const v = viewForExtent(ext, w, h);
+  await Promise.all(tilesForView(v).map((t) => Promise.all([ortho.get(t.z, t.x, t.y).promise, overlay.get(t.z, t.x, t.y).promise])));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  drawScene(ctx, v, { tiles: ortho, maps: [] });
+  // his markings (area border, earlier days), warped into place
+  const marks = markingsLayer(map.img, map.crop);
+  const [a, b, c, d, e, f] = map.affine;
+  ctx.save();
+  ctx.setTransform(a / res, -d / res, b / res, -e / res, (c - v.cx) / res + w / 2, (v.cy - f) / res + h / 2);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(marks, 0, 0);
+  ctx.restore();
+  const s = Math.max(1, Math.max(w, h) / 1600);
+  const project = (q) => toScreen(v, q);
+  const colors = drawScene(ctx, v, { visits, drawings, labels, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s, extras, extraScale: s * 1.2 });
+  // street names on top of everything, so they stay readable
+  drawScene(ctx, v, { tiles: overlay, labelsOnly: true });
+  drawLegend(ctx, { rows: legendRows(colors, visits, drawings), extraRows, title, mode, s, x: 16 * s, bottom: h - 16 * s });
+  ctx.save();
+  ctx.font = `${Math.round(11 * s)}px "Segoe UI", system-ui, sans-serif`;
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.textAlign = 'right';
+  ctx.fillText('Karte: basemap.at · Gebietsgrenze: Teamleiter', w - 8 * s, h - 8 * s);
+  ctx.restore();
+  const outside = visits.filter((p) => {
+    const [px, py] = project(toMerc([p.lon, p.lat]));
+    return px < 0 || py < 0 || px > w || py > h;
+  });
+  return { canvas, outside };
+}
+
 function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
   const pad = 14 * s, lh = 28 * s;
   const font = (px, bold) => `${bold ? '600 ' : ''}${Math.round(px * s)}px "Segoe UI", system-ui, sans-serif`;
@@ -325,9 +423,12 @@ function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
     // the symbol as on the map, at the start of the row
     const sym = { councilHousing: [], newBuildings: [], dorms: [] };
     const at = [x + pad + 8 * s, y - 6 * s];
-    if (r.kind === 'council') {
-      ctx.fillStyle = EXTRA_STYLE.council.fill; ctx.strokeStyle = EXTRA_STYLE.council.stroke; ctx.lineWidth = 2 * s;
+    if (r.kind === 'council' || r.kind === 'councilMaybe') {
+      const st = EXTRA_STYLE[r.kind];
+      ctx.fillStyle = st.fill; ctx.strokeStyle = st.stroke; ctx.lineWidth = 2 * s;
+      ctx.setLineDash(r.kind === 'councilMaybe' ? [4 * s, 3 * s] : []);
       ctx.fillRect(at[0] - 8 * s, at[1] - 6 * s, 16 * s, 12 * s); ctx.strokeRect(at[0] - 8 * s, at[1] - 6 * s, 16 * s, 12 * s);
+      ctx.setLineDash([]);
     } else {
       if (r.kind === 'new') sym.newBuildings.push({ lon: 0, lat: 0 }); else sym.dorms.push({ lon: 0, lat: 0 });
       drawExtras(ctx, () => at, sym, s);

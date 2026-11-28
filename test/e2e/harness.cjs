@@ -25,7 +25,7 @@ const hash = (b64) => crypto.createHash('sha1').update(b64).digest('hex');
 const order = (process.env.SHOT_BATCHES || '').split(',').map(Number);
 waShots.forEach((f, i) => shotBatch.set(hash(fs.readFileSync(f).toString('base64')), fixture[order[i] ?? i]));
 
-const db = { settings: { myName: 'Ich' }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
+const db = { settings: { myName: 'Ich', ...(process.env.FRAME ? { exportFrame: process.env.FRAME } : {}) }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
 if (process.env.SEED) {
   // start from an earlier backup (e.g. the previous shift)
   const seed = JSON.parse(fs.readFileSync(process.env.SEED, 'utf8'));
@@ -120,7 +120,7 @@ async function route(r) {
       if (!fs.existsSync(cached)) {
         const up = layer === 'ortho'
           ? `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${xf}`
-          : `https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/${z}/${y}/${xf}`;
+          : `https://mapsneu.wien.gv.at/basemap/${layer === 'overlay' ? 'bmapoverlay' : 'geolandbasemap'}/normal/google3857/${z}/${y}/${xf}`;
         const res = await fetch(up);
         if (!res.ok) return reply('tile', 'text/plain', res.status);
         fs.mkdirSync(path.dirname(cached), { recursive: true });
@@ -174,7 +174,8 @@ async function route(r) {
     await page.waitForFunction(() => !/Lade/.test(document.querySelector('#infoStatus').textContent) && !document.querySelector('#btnInfoCopy').disabled, null, { timeout: 180000 });
     console.log('info:', 'neu', await page.textContent('#cntNew'), '| heime', await page.textContent('#cntDorm'), '| gemeindebau', await page.textContent('#cntCouncil'), '|', await page.textContent('#infoStatus'));
     await page.click('#btnInfoCopy');
-    await page.waitForFunction(() => /Infokarte/.test(document.querySelector('#toast').textContent), null, { timeout: 60000 });
+    await page.waitForFunction(() => /Infokarte/.test(document.querySelector('#toast').textContent), null, { timeout: 60000 })
+      .catch(async (err) => { console.log('toast:', await page.textContent('#toast')); throw err; });
     fs.renameSync(path.join(outDir, 'Karte-mit-Hausnummern.jpg'), path.join(outDir, 'Infokarte.jpg'));
     await page.screenshot({ path: path.join(outDir, 'app-info.png') });
   }
