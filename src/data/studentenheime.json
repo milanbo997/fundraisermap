@@ -1,0 +1,966 @@
+{
+ "source": "studium.at (Liste von Hand übernommen)",
+ "updated": "2026-11-28",
+ "dorms": [
+  {
+   "name": "District Living",
+   "address": "Donau-City-Straße 3, 1220 Wien",
+   "places": 832,
+   "lon": 16.414823656582282,
+   "lat": 48.23153041460409,
+   "found": "Donau-City-Straße 3",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "THE FIZZ Wien Brigittenau – Vollmöblierte Apartments!",
+   "address": "Dresdnerstraße 107, 1200 Wien",
+   "places": 632,
+   "lon": 16.385783912346497,
+   "lat": 48.231718572157504,
+   "found": "Dresdner Straße 107",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Haus Panorama",
+   "address": "Brigittenauer Lände 224, 1200 Wien",
+   "places": 578,
+   "lon": 16.36969365104047,
+   "lat": 48.2450976021851,
+   "found": "Brigittenauer Lände 224-228(STUDENTENHEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Viennabase19 - homes for students",
+   "address": "Gymnasiumstraße 85, 1190 Wien",
+   "places": 488,
+   "lon": 16.348228686954208,
+   "lat": 48.23620744022531,
+   "found": "Gymnasiumstraße 85/1",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Europahaus Dr. Bruno Buchwieser, Studierenden- und Jugendwohnheim",
+   "address": "Linzerstraße 429, 1140 Wien",
+   "places": 448,
+   "lon": 16.253165665384227,
+   "lat": 48.20371915813652,
+   "found": "Linzer Straße 429",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "MILESTONE Vienna Prater by Tribera Studentenwohnheim",
+   "address": "Nordportalstraße, 1020 Wien",
+   "places": 429,
+   "lon": 16.404387550809737,
+   "lat": 48.21694931148929,
+   "found": "Nordportalstraße",
+   "exact": false,
+   "approx": true
+  },
+  {
+   "name": "Dr. Hertha Firnberg Studentenwohnheim",
+   "address": "Forsthausgasse 2-8, 1200 Wien",
+   "places": 427,
+   "lon": 16.37039006308518,
+   "lat": 48.24557313505172,
+   "found": "Forsthausgasse 2-8(STUDENTENWOHNHEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "MILESTONE Vienna Erdberg by Tribera Studentenwohnheim",
+   "address": "Karl-Farkas-Gasse 14, 1030 Wien",
+   "places": 418,
+   "lon": 16.406289711141277,
+   "lat": 48.18989572734937,
+   "found": "Karl-Farkas-Gasse 14",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Pfeilgasse 3a Studentenheim",
+   "address": "Pfeilgasse 3a, 1080 Wien",
+   "places": 400,
+   "lon": 16.34750388623686,
+   "lat": 48.20817643554179,
+   "found": "Pfeilgasse 3A",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Viennabasedonau - homes for students",
+   "address": "Kaisermühlenstraße 14, 1220 Wien",
+   "places": 400,
+   "lon": 16.44217668550605,
+   "lat": 48.2135363419115,
+   "found": "Kaisermühlenstraße 14",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Dr. Paul Schärf Heim",
+   "address": "Lorenz Müller Gasse 1a, 1020 Wien",
+   "places": 389,
+   "lon": 16.36920928739446,
+   "lat": 48.244169917941356,
+   "found": "Lorenz-Müller-Gasse 1A(STUDENTENHEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Ullmannstraße, Wien",
+   "address": "Ullmannstraße 54, 1150 Wien",
+   "places": 388,
+   "lon": 16.329706960721143,
+   "lat": 48.185145585288176,
+   "found": "Ullmannstraße 54",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Viennabase22 - homes for students",
+   "address": "Adelheid-Popp-Gasse, 1220 Wien",
+   "places": 367,
+   "lon": 16.460655986668637,
+   "lat": 48.22951626701878,
+   "found": "Adelheid-Popp-Gasse",
+   "exact": false,
+   "approx": true
+  },
+  {
+   "name": "MILESTONE by Tribera Vienna Campus Studentenwohnheim",
+   "address": "Am grünen Prater 11, 1020 Wien",
+   "places": 350,
+   "lon": 16.412461620255183,
+   "lat": 48.21199194325748,
+   "found": "Am grünen Prater 11",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Dückegasse",
+   "address": "Dückegasse 3, 1220 Wien",
+   "places": 329,
+   "lon": 16.428293834375634,
+   "lat": 48.25090572201916,
+   "found": "Dückegasse 3/2 STUDENTENWOHNHEIM",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Pfeilgasse 4-6 Studentenheim",
+   "address": "Pfeilgasse 4-6, 1080 Wien",
+   "places": 320,
+   "lon": 16.34796366658932,
+   "lat": 48.20836101994595,
+   "found": "Pfeilgasse 4-6(STUDENTENHEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Donaufeld, Studierenden- und Jugendwohnheim",
+   "address": "Donaufelder Straße 54, 1210 Wien",
+   "places": 318,
+   "lon": 16.41624679301789,
+   "lat": 48.252967703476315,
+   "found": "Donaufelder Straße 54",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-GreenHouse, Studierenden- und Jugendwohnheim",
+   "address": "Sonnenallee 41 / Ecke Maria-Tusch-Straße, 1220 Wien",
+   "places": 313,
+   "lon": 16.501632504512543,
+   "lat": 48.225433567394894,
+   "found": "Sonnenallee 41",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Viennabase11 - homes for students",
+   "address": "Medwedweg 3, 1110 Wien",
+   "places": 306,
+   "lon": 16.417077945655357,
+   "lat": 48.18426272755136,
+   "found": "Medwedweg 3",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Studentenheim Muthgasse 23 | Wien",
+   "address": "Muthgasse 23, 1190 Wien",
+   "places": 303,
+   "lon": 16.36863253681445,
+   "lat": 48.24976032007105,
+   "found": "Muthgasse 23",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Spengergasse",
+   "address": "Spengergasse 27, 1050 Wien",
+   "places": 300,
+   "lon": 16.35635246224419,
+   "lat": 48.18561901041715,
+   "found": "Spengergasse 27",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Seestadt Aspern",
+   "address": "Sonnenallee 24, 1220 Wien",
+   "places": 295,
+   "lon": 16.504311054087175,
+   "lat": 48.22426739973686,
+   "found": "Sonnenallee 24/1",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Studentenheim Tendlergasse",
+   "address": "Tendlergasse 12, 1090 Wien",
+   "places": 286,
+   "lon": 16.35124109541745,
+   "lat": 48.22134575128191,
+   "found": "Tendlergasse 12",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Triester Straße",
+   "address": "Triester Straße 40, 1100 Wien",
+   "places": 286,
+   "lon": 16.35544843158193,
+   "lat": 48.17625672964198,
+   "found": "Triester Straße 40/1",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Kenyongasse",
+   "address": "Kenyongasse 23-25, 1070 Wien",
+   "places": 283,
+   "lon": 16.338895477327075,
+   "lat": 48.20074415354644,
+   "found": "Kenyongasse 23-25(STUDENTENHEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Strozzigasse",
+   "address": "Strozzigasse 6-8, 1080 Wien",
+   "places": 274,
+   "lon": 16.34937348275663,
+   "lat": 48.20701269248392,
+   "found": "Strozzigasse 6-8",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Starkfriedheim | Wien",
+   "address": "Starkfriedgasse 15, 1180 Wien",
+   "places": 271,
+   "lon": 16.314129159827335,
+   "lat": 48.242263772099584,
+   "found": "Starkfriedgasse 15",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Studierenden-Wohnheim Erdbergstraße",
+   "address": "Erdbergstraße 220-222, 1110 Wien",
+   "places": 270,
+   "lon": 16.42103890202431,
+   "lat": 48.18666448719449,
+   "found": "Erdbergstraße 220 STUDENTENHEIM",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Arsenal",
+   "address": "Gänsbachergasse 10, 1030 Wien",
+   "places": 264,
+   "lon": 16.39719948582916,
+   "lat": 48.17720315318748,
+   "found": "Gänsbachergasse 10",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Niederösterreich 1, Studierenden- und Jugendwohnheim",
+   "address": "Untere Augartenstraße 31, 1020 Wien",
+   "places": 256,
+   "lon": 16.37420062294989,
+   "lat": 48.22204640760486,
+   "found": "Untere Augartenstraße 31",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Studierenden-Wohnheim Gasometer",
+   "address": "Guglgasse 8, 1110 Wien",
+   "places": 253,
+   "lon": 16.41938840243166,
+   "lat": 48.185213913108285,
+   "found": "Guglgasse 8",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Burgenland 3, Studierenden- und Jugendwohnheim",
+   "address": "Bürgerspitalgasse 17-19, 1060 Wien",
+   "places": 234,
+   "lon": 16.341361028827148,
+   "lat": 48.19394302227514,
+   "found": "Bürgerspitalgasse 17-19(STUD.HEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Studentenheim Vindobona",
+   "address": "Skodagasse 20, 1080 Wien",
+   "places": 231,
+   "lon": 16.3467902516122,
+   "lat": 48.213306863831484,
+   "found": "Skodagasse 20",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Burgenland 2, Studierenden- und Jugendwohnheim",
+   "address": "Mittelgasse 18, 1060 Wien",
+   "places": 229,
+   "lon": 16.341317636898324,
+   "lat": 48.193143524938705,
+   "found": "Mittelgasse 18(STUD.HEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Haus Dr. Schärf",
+   "address": "Lorenz Müller Gasse 1, 1200 Wien",
+   "places": 228,
+   "lon": 16.369439330108598,
+   "lat": 48.24408558558883,
+   "found": "Lorenz-Müller-Gasse 1(STUDENTENHEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Donau Homes",
+   "address": "Kaisermühlenstraße 12 + 16, 1220 Wien",
+   "places": 225,
+   "lon": 16.441117042426377,
+   "lat": 48.21314332173595,
+   "found": "Kaisermühlenstraße 12",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Studentenheim Haus Handelskai | Wien",
+   "address": "Wehlistrasse 35-43, 1200 Wien",
+   "places": 225,
+   "lon": 16.382449410450015,
+   "lat": 48.24405005434746,
+   "found": "Wehlistraße 35-43",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "WIST Franz (Haus Oberösterreich)",
+   "address": "Hermanngasse 2a, 1070 Wien",
+   "places": 222,
+   "lon": 16.347151359550033,
+   "lat": 48.200553811527456,
+   "found": "Hermanngasse 2A",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Dr. Rudolf Kirchschläger, Studierenden- und Jugendwohnheim",
+   "address": "Schelleingasse 36, 1040 Wien",
+   "places": 216,
+   "lon": 16.370839750858885,
+   "lat": 48.1862173780345,
+   "found": "Schelleingasse 36(KIRCHSCHLAEGER-HEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Auf der Schmelz",
+   "address": "Auf der Schmelz 12, 1150 Wien",
+   "places": 206,
+   "lon": 16.320413968167045,
+   "lat": 48.20453987363731,
+   "found": "Auf der Schmelz 12",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Vorgartenstraße",
+   "address": "Vorgartenstraße 110A, 1020 Wien",
+   "places": 204,
+   "lon": 16.395163552622183,
+   "lat": 48.22939992268097,
+   "found": "Vorgartenstraße 110A",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Sensengasse, Wien",
+   "address": "Sensengasse 2b, 1090 Wien",
+   "places": 202,
+   "lon": 16.35442510709769,
+   "lat": 48.21986851529578,
+   "found": "Sensengasse 2B",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Liesing, Studierenden- und Jugendwohnheim",
+   "address": "Elisenstraße 1, 1230 Wien",
+   "places": 202,
+   "lon": 16.278485826927593,
+   "lat": 48.133863311748506,
+   "found": "Elisenstraße 1(JUNGWOHNH.LIESING)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Kolpinghaus Wien-Zentral",
+   "address": "Gumpendorfer Straße 39, 1060 Wien",
+   "places": 201,
+   "lon": 16.35763870504666,
+   "lat": 48.19853829331494,
+   "found": "Gumpendorfer Straße 39 HEIM",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "THE FIZZ Wien Hauptbahnhof - Vollmöblierte Studentenapartments",
+   "address": "Bloch-Bauer-Promenade 6, 1100 Wien",
+   "places": 195,
+   "lon": 16.383437037065487,
+   "lat": 48.181731633942015,
+   "found": "Bloch-Bauer-Promenade 6",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Wohnheim „HeimVorteil“ Ankerbrot(fabrik)",
+   "address": "Puchsbaumgasse 1, 1100 Wien",
+   "places": 187,
+   "lon": 16.391642432848652,
+   "lat": 48.17163787567543,
+   "found": "Puchsbaumgasse 1/1",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "CITY LIFE APARTMENTS",
+   "address": "Eichenstraße 5-23, 1120 Wien",
+   "places": 182,
+   "lon": 16.340342443000935,
+   "lat": 48.17631601212341,
+   "found": "Eichenstraße 5",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Albert Schweitzer Studentenheim",
+   "address": "Garnisonsgasse 14-16, 1090 Wien",
+   "places": 177,
+   "lon": 16.356651799966663,
+   "lat": 48.216878438698025,
+   "found": "Garnisongasse 14-16",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Porzellaneum",
+   "address": "Porzellangasse 30, 1090 Wien",
+   "places": 174,
+   "lon": 16.36097760968517,
+   "lat": 48.22163948602255,
+   "found": "Porzellangasse 30(HEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Wohnheim „HeimVorteil“ Laaer-Berg-Straße",
+   "address": "Laaer-Berg-Straße 47b/47c, 1100 Wien",
+   "places": 171,
+   "lon": 16.38940736089659,
+   "lat": 48.165929188351306,
+   "found": "Laaer-Berg-Straße 47B",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Haus Freudplatz 2 - Campus Studios",
+   "address": "Freudplatz 2, 1020 Wien",
+   "places": 165,
+   "lon": 16.404990972852396,
+   "lat": 48.215059298764096,
+   "found": "Freudplatz 2",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Don Bosco Studentenheim",
+   "address": "Hagenmüllergasse 27-33, 1030 Wien",
+   "places": 163,
+   "lon": 16.40434064916764,
+   "lat": 48.197744853811535,
+   "found": "Hagenmüllergasse 27-29(STUDENTENHEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Meidling & ÖJAB-WG, Studierenden- und Jugendwohnheim",
+   "address": "Eichenstraße 46, 1120 Wien",
+   "places": 162,
+   "lon": 16.33617738134321,
+   "lat": 48.17570445685633,
+   "found": "Eichenstraße 46",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Schäffergasse, Wien",
+   "address": "Schäffergasse 2, 1040 Wien",
+   "places": 154,
+   "lon": 16.365529674670373,
+   "lat": 48.194919735778726,
+   "found": "Schäffergasse 2",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Döblinger Hauptstraße II, Wien",
+   "address": "Döblinger Hauptstraße 55, 1190 Wien",
+   "places": 154,
+   "lon": 16.354665750699947,
+   "lat": 48.23931624227559,
+   "found": "Döblinger Hauptstraße 55",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Kolpinghaus Wien 9",
+   "address": "Althanstrasse 51, 1090 Wien",
+   "places": 150,
+   "lon": 16.356922152936054,
+   "lat": 48.229525702102144,
+   "found": "Althanstraße 51",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Pfeilgasse 1a Studentenheim",
+   "address": "Pfeilgasse 1a, 1080 Wien",
+   "places": 140,
+   "lon": 16.34832613734367,
+   "lat": 48.20782435662535,
+   "found": "Pfeilgasse 1A",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "BOKU Heim",
+   "address": "Pötzleinsdorfer Straße 40, 1180 Wien",
+   "places": 132,
+   "lon": 16.313782061018994,
+   "lat": 48.241057811321255,
+   "found": "Pötzleinsdorfer Straße 40",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Tiroler Studentenheim",
+   "address": "Neuwaldegger Straße 18, 1170 Wien",
+   "places": 125,
+   "lon": 16.288743350676885,
+   "lat": 48.23668007653048,
+   "found": "Neuwaldegger Straße 18 Studentenheim",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Niederösterreich 2, Studierenden- und Jugendwohnheim",
+   "address": "Brigittaplatz 14, 1200 Wien",
+   "places": 123,
+   "lon": 16.371883402683483,
+   "lat": 48.23304555267452,
+   "found": "Brigittaplatz 14 Jugendwohnheim",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Große Schiffgasse, Wien",
+   "address": "Große Schiffgasse 12, 1020 Wien",
+   "places": 122,
+   "lon": 16.375768541386556,
+   "lat": 48.21653799079044,
+   "found": "Große Schiffgasse 12",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Neustiftgasse Studentenheim",
+   "address": "Neustiftgasse 83, 1070 Wien",
+   "places": 122,
+   "lon": 16.3470364419874,
+   "lat": 48.20546520422264,
+   "found": "Neustiftgasse 83",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Johannesgasse, Studierenden- und Jugendwohnheim",
+   "address": "Johannesgasse 8, 1010 Wien",
+   "places": 120,
+   "lon": 16.37302981455149,
+   "lat": 48.2046889909518,
+   "found": "Johannesgasse 8 STUDENTENHEIM",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Salzburg, Studierenden- und Jugendwohnheim in Wien",
+   "address": "Mollardgasse 16, 1060 Wien",
+   "places": 120,
+   "lon": 16.352044115417357,
+   "lat": 48.192208232544836,
+   "found": "Mollardgasse 16 Studentenheim",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Simmering",
+   "address": "Rautenstrauchgasse 5, 1110 Wien",
+   "places": 116,
+   "lon": 16.410557628078223,
+   "lat": 48.17824344632878,
+   "found": "Rautenstrauchgasse 5",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Burgenland 1, Studierenden- und Jugendwohnheim",
+   "address": "Wilhelm Exner-Gasse 4, 1090 Wien",
+   "places": 116,
+   "lon": 16.350984129116842,
+   "lat": 48.22115431954902,
+   "found": "Wilhelm-Exner-Gasse 4 (HEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Haus Michaelerstraße 11 - Wiener Heim",
+   "address": "Michaelerstraße 11, 1180 Wien",
+   "places": 107,
+   "lon": 16.347602417304866,
+   "lat": 48.22825447365388,
+   "found": "Michaelerstraße 11 Heim",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Studierenden-Wohnheim Greenhouse",
+   "address": "Sonnenallee 41, 1220 Wien",
+   "places": 102,
+   "lon": 16.501632504512543,
+   "lat": 48.225433567394894,
+   "found": "Sonnenallee 41",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Haus Ebendorferstraße 8 - Edith-Stein-Haus | Wien",
+   "address": "Ebendorferstraße 8, 1010 Wien",
+   "places": 100,
+   "lon": 16.35808093150475,
+   "lat": 48.21285371348648,
+   "found": "Ebendorferstraße 8",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Rudolfinum",
+   "address": "Mayerhofgasse 3, 1040 Wien",
+   "places": 100,
+   "lon": 16.369896015252937,
+   "lat": 48.1927059288431,
+   "found": "Mayerhofgasse 3(STUD.HEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Haus Margareten",
+   "address": "Margaretenstraße 30, 1040 Wien",
+   "places": 99,
+   "lon": 16.364482388898093,
+   "lat": 48.1961493747074,
+   "found": "Margaretenstraße 30 Studentenheim",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Thomas Morus Studentenheim | Wien",
+   "address": "Zaunscherbgasse 4+6, 1210 Wien",
+   "places": 97,
+   "lon": 16.400656887235026,
+   "lat": 48.2582286066086,
+   "found": "Zaunscherbgasse 4",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Strudlhofgasse",
+   "address": "Strudlhofgasse 5, 1090 Wien",
+   "places": 96,
+   "lon": 16.35514541330367,
+   "lat": 48.22185076952263,
+   "found": "Strudlhofgasse 5",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Studierendenwohnheim Forsthausgasse",
+   "address": "Forsthausgasse 16-20, 1200 Wien",
+   "places": 94,
+   "lon": 16.371956634248647,
+   "lat": 48.245391085688205,
+   "found": "Forsthausgasse 16-20/1",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Studentenheim Canisiusgasse 16 | Wien",
+   "address": "Canisiusgasse 16, 1090 Wien",
+   "places": 90,
+   "lon": 16.35193467837694,
+   "lat": 48.22822329301666,
+   "found": "Canisiusgasse 16",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Remise, Studierenden- und Jugendwohnheim",
+   "address": "Hermi-Hirsch-Weg 4, 1120 Wien",
+   "places": 87,
+   "lon": 16.347712843065906,
+   "lat": 48.18016408464053,
+   "found": "Hermi-Hirsch-Weg 4",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Studierendenwohnheim Säulengasse",
+   "address": "Säulengasse 18, 1090 Wien",
+   "places": 85,
+   "lon": 16.352093517616375,
+   "lat": 48.22697303787027,
+   "found": "Säulengasse 18",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Döblinger Hauptstraße I, Wien",
+   "address": "Döblinger Hauptstraße 55 (I) \"Hinterhaus\", 1190 Wien",
+   "places": 84,
+   "lon": 16.354665750699947,
+   "lat": 48.23931624227559,
+   "found": "Döblinger Hauptstraße 55",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Erlachplatz, Wien",
+   "address": "Erlachplatz 5, 1100 Wien",
+   "places": 84,
+   "lon": 16.369037668048257,
+   "lat": 48.17745550356157,
+   "found": "Erlachplatz 5",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Boltzmanngasse, Wien",
+   "address": "Boltzmanngasse 10, 1090 Wien",
+   "places": 78,
+   "lon": 16.356521898883834,
+   "lat": 48.221851073232536,
+   "found": "Boltzmanngasse 10",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Neudeggergasse, Wien",
+   "address": "Neudeggergasse 21, 1080 Wien",
+   "places": 71,
+   "lon": 16.35144592192024,
+   "lat": 48.207800870807255,
+   "found": "Neudeggergasse 21",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Haus Fasangasse 46 - Franziska Lechner Wohnheim | Wien",
+   "address": "Fasangasse 46, 1030 Wien",
+   "places": 69,
+   "lon": 16.385172190467777,
+   "lat": 48.189226066131816,
+   "found": "Fasangasse 46(INTERNAT)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Studierendenwohnheim Hirschengasse",
+   "address": "Hirschengasse 23, 1060 Wien",
+   "places": 64,
+   "lon": 16.34701860282294,
+   "lat": 48.19492810515197,
+   "found": "Hirschengasse 23(STUDENTENHEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Wilhelm-Dantine-Haus",
+   "address": "Blumengasse 6, 1180 Wien",
+   "places": 60,
+   "lon": 16.33904830778861,
+   "lat": 48.219878926920615,
+   "found": "Blumengasse 6(HEIM)",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Studentinnenheim Hainburgerstraße",
+   "address": "Hainburgerstraße 24a, 1030 Wien",
+   "places": 47,
+   "lon": 16.394569634276436,
+   "lat": 48.200609454800116,
+   "found": "Hainburger Straße 24A Studentenheim",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students PopUp dorms Seestadt Aspern, Wien",
+   "address": "Sonnenallee 105, 1220 Wien",
+   "places": 44,
+   "lon": 16.50994656547065,
+   "lat": 48.23224803090338,
+   "found": "Sonnenallee 105 Haus 1",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Haus Jacquingasse 53",
+   "address": "Jacquingasse 53, 1030 Wien",
+   "places": 40,
+   "lon": 16.3845449375981,
+   "lat": 48.18925825803211,
+   "found": "Jacquingasse 53",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Studentenheim Pyrkergasse | Wien",
+   "address": "Döblinger Hauptstraße 83, 1190 Wien",
+   "places": 39,
+   "lon": 16.355364627301,
+   "lat": 48.24227838735252,
+   "found": "Döblinger Hauptstraße 83",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "EFFI Studios",
+   "address": "Am Kaisermühlendamm 128, 1220 Wien",
+   "places": 35,
+   "lon": 16.440828819081098,
+   "lat": 48.2126145137913,
+   "found": "Am Kaisermühlendamm 128",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "ÖJAB-Haus Peter Jordan, Studierenden- und Jugendwohnheim",
+   "address": "Peter Jordan-Straße 29, 1190 Wien",
+   "places": 33,
+   "lon": 16.34392830254477,
+   "lat": 48.23696260950601,
+   "found": "Peter-Jordan-Straße 29",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "STUWO Studentenheim Donaufelder Straße",
+   "address": "Donaufelderstraße 159, 1210 Wien",
+   "places": 32,
+   "lon": 16.429560070341605,
+   "lat": 48.25160517686517,
+   "found": "Donaufelder Straße 159",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Haus Linke Wienzeile 212",
+   "address": "Linke Wienzeile 212, 1150 Wien",
+   "places": 27,
+   "lon": 16.335260331037233,
+   "lat": 48.18585739787958,
+   "found": "Linke Wienzeile 212",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Anton Bruckner Studentenheim",
+   "address": "Albertgasse 51, 1080 Wien",
+   "places": 26,
+   "lon": 16.343726402665677,
+   "lat": 48.21351332140269,
+   "found": "Albertgasse 51",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Viennabase03 - Wohnen im Stadtregal",
+   "address": "Adolf-Blamauer-Gasse 11, 1030 Wien",
+   "places": 22,
+   "lon": 16.391995519224828,
+   "lat": 48.18948285785328,
+   "found": "Adolf-Blamauer-Gasse 11",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Akademikerhilfe | Haus Michaelerstraße 8",
+   "address": "Michaelerstraße 8, 1180 Wien",
+   "places": 15,
+   "lon": 16.348494204868604,
+   "lat": 48.228599269985445,
+   "found": "Michaelerstraße 8",
+   "exact": true,
+   "approx": false
+  },
+  {
+   "name": "Home4students Studentenheim Höfergasse, Wien",
+   "address": "Höfergasse 13, 1090 Wien",
+   "places": 12,
+   "lon": 16.349772903381403,
+   "lat": 48.217529309731,
+   "found": "Höfergasse 13",
+   "exact": true,
+   "approx": false
+  }
+ ]
+}
