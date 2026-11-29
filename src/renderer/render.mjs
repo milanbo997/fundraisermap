@@ -48,8 +48,7 @@ export function zoomForRes(res) {
   return Math.max(10, Math.min(TILE_MAX_ZOOM, Math.ceil(Math.log2(TILE_RES0 / res) - 0.25)));
 }
 
-export function tilesForView(v) {
-  const z = zoomForRes(v.res);
+export function tilesForView(v, z = zoomForRes(v.res)) {
   const tres = TILE_RES0 / 2 ** z;
   const b = viewBounds(v);
   const x0 = Math.floor((b.minX + ORIGIN) / (256 * tres));
@@ -88,7 +87,8 @@ export function drawScene(ctx, v, layers) {
 
   // 1) basemap tiles
   if (layers.tiles && !layers.project) {
-    for (const t of tilesForView(v)) {
+    ctx.imageSmoothingQuality = 'high';
+    for (const t of tilesForView(v, layers.tileZoom)) {
       const e = layers.tiles.get(t.z, t.x, t.y);
       if (!e.ready) continue;
       const mx = -ORIGIN + t.x * 256 * t.tres;
@@ -378,14 +378,20 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
   const res = Math.max(TILE_RES0 / 2 ** 17, (ext.maxX - ext.minX) / maxSide, (ext.maxY - ext.minY) / maxSide);
   const w = Math.round((ext.maxX - ext.minX) / res), h = Math.round((ext.maxY - ext.minY) / res);
   const v = viewForExtent(ext, w, h);
-  await Promise.all(tilesForView(v).map((t) => Promise.all([ortho.get(t.z, t.x, t.y).promise, overlay.get(t.z, t.x, t.y).promise])));
+  // Names from one zoom level lower: basemap.at shows street names there but no house numbers
+  // (all numbers would make the map hard to read; only visited ones are labelled, see below).
+  const labelZoom = Math.max(10, zoomForRes(res) - 1);
+  await Promise.all([
+    ...tilesForView(v).map((t) => ortho.get(t.z, t.x, t.y).promise),
+    ...tilesForView(v, labelZoom).map((t) => overlay.get(t.z, t.x, t.y).promise),
+  ]);
 
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
   drawScene(ctx, v, { tiles: ortho, maps: [] });
-  // street names and house numbers (their light road bands would pale everything drawn below)
-  drawScene(ctx, v, { tiles: overlay, labelsOnly: true });
+  // street and lane names
+  drawScene(ctx, v, { tiles: overlay, labelsOnly: true, tileZoom: labelZoom });
   // his markings (area border, earlier days), warped into place
   const marks = markingsLayer(map.img, map.crop);
   const [a, b, c, d, e, f] = map.affine;
@@ -397,7 +403,7 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
   const s = Math.max(1, Math.max(w, h) / 1600);
   const project = (q) => toScreen(v, q);
   const colors = drawScene(ctx, v, { visits, drawings, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s, extras, extraScale: s * 1.2 });
-  // the visited houses' numbers as coloured boxes over the printed ones
+  // house numbers only of the visited houses, as boxes in the colour of the day
   if (labels) drawVisitLabels(ctx, project, visits, colors, { size: 11 * s, pill: true });
   drawLegend(ctx, { rows: legendRows(colors, visits, drawings), extraRows, title, mode, s, x: 16 * s, bottom: h - 16 * s });
   ctx.save();
