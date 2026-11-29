@@ -168,20 +168,42 @@ function dormsIn([minLon, minLat, maxLon, maxLat]) {
  * Everything for a bounding box [minLon, minLat, maxLon, maxLat], cached for 30 days per box.
  * @returns {{ newBuildings, councilHousing, dorms, errors }}
  */
+// All council housing blocks of Vienna, downloaded once by tools/build-council.cjs (with floors).
+let COUNCIL;
+function councilBundle() {
+  if (COUNCIL === undefined) {
+    try { COUNCIL = require('../data/gemeindebauten.json'); } catch { COUNCIL = null; }
+  }
+  return COUNCIL;
+}
+
+/** Council housing from the bundled list (no internet needed), or null if the list is missing. */
+function councilFromBundle([minLon, minLat, maxLon, maxLat]) {
+  const d = councilBundle();
+  if (!d?.blocks?.length) return null;
+  return d.blocks
+    .filter((c) => c.bbox[0] <= maxLon && c.bbox[2] >= minLon && c.bbox[1] <= maxLat && c.bbox[3] >= minLat)
+    .map(({ bbox: _b, ...c }) => ({ ...c, lift: liftEstimate(c.year, c.floors) }));
+}
+
 async function areaLayers(fetchFn, bbox, cache = {}, { force = false } = {}) {
+  const bundled = councilFromBundle(bbox);
   const key = bbox.map((v) => v.toFixed(3)).join(',');
   const hit = cache[key];
   // the lift estimate is recomputed, so a changed rule also applies to cached areas
   const withLift = (data) => ({ ...data, councilHousing: data.councilHousing.map((c) => ({ ...c, lift: liftEstimate(c.year, c.floors) })) });
-  if (!force && hit && Date.now() - hit.at < 30 * 24 * 3600 * 1000) return { ...withLift(hit.data), dorms: dormsIn(bbox), cached: true };
+  if (!force && hit && Date.now() - hit.at < 30 * 24 * 3600 * 1000) {
+    const data = withLift(hit.data);
+    return { ...data, councilHousing: bundled || data.councilHousing, dorms: dormsIn(bbox), cached: true };
+  }
   const errors = [];
   const [nb, ch] = await Promise.all([
     newBuildings(fetchFn, bbox).catch((e) => { errors.push(`Neubauten: ${e.message}`); return null; }),
-    councilHousing(fetchFn, bbox).catch((e) => { errors.push(`Gemeindebauten: ${e.message}`); return null; }),
+    bundled || councilHousing(fetchFn, bbox).catch((e) => { errors.push(`Gemeindebauten: ${e.message}`); return null; }),
   ]);
   const data = { newBuildings: (nb || []).filter(isRelevantNewBuilding), councilHousing: ch || [] };
   if (nb && ch) cache[key] = { at: Date.now(), data };
   return { ...data, dorms: dormsIn(bbox), errors };
 }
 
-module.exports = { areaLayers, liftEstimate, dotsInPng, isRelevantNewBuilding };
+module.exports = { areaLayers, liftEstimate, dotsInPng, isRelevantNewBuilding, councilFromBundle };

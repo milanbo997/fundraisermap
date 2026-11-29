@@ -9,7 +9,8 @@ async function wfs(fetchFn, cql) {
   let lastErr;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const res = await fetchFn(`${WFS}?${params}`);
+      // a compressed answer is sometimes cut off on the way; later tries ask for it uncompressed
+      const res = await fetchFn(`${WFS}?${params}`, attempt > 1 ? { headers: { 'accept-encoding': 'identity' } } : undefined);
       if (!res.ok) throw new Error(`Straßengraph antwortet mit ${res.status}`);
       return (await res.json()).features || [];
     } catch (err) {

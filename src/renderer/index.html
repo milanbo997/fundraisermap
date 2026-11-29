@@ -220,6 +220,34 @@
         </label>
         <button id="btnSaveName" class="btn">Speichern</button>
       </div>
+      <div class="card wide" id="autoCard">
+        <h2>Automatik in WhatsApp Desktop</h2>
+        <p class="hint">Die App bedient WhatsApp Desktop auf diesem PC selbst: <b>Vormittags</b> schaut sie regelmäßig in die Gruppe; sobald der Teamleiter seine Karte postet, passt sie sie ein und antwortet mit der Infokarte (Neubauten, Studentenheime, Gemeindebauten mit Lift). <b>Abends</b> liest sie die Meldungen des Tages, trägt die Häuser ein und postet die Tageskarte. Jeder Beitrag endet mit „🤖 Automatisch erstellt vom FundraisingKnecht“.</p>
+        <label class="check"><input id="autoEnabled" type="checkbox" />Automatik einschalten</label>
+        <label class="field">Modus
+          <select id="autoMode">
+            <option value="probe">Probelauf – nichts senden, Bild und Text werden gespeichert</option>
+            <option value="send">Automatisch senden</option>
+          </select>
+        </label>
+        <div class="grid2">
+          <label class="field">Gruppe (wie in WhatsApp)<input id="autoGroup" placeholder="D2D AIWWF" /></label>
+          <label class="field">Teamleiter (wie in WhatsApp)<input id="autoLeader" placeholder="Faraz" /></label>
+        </div>
+        <label class="check"><input id="autoStartWin" type="checkbox" />Mit Windows starten (läuft im Hintergrund, Symbol neben der Uhr)</label>
+        <label class="check"><input id="autoMorning" type="checkbox" />Vormittags auf die Karte des Teamleiters warten</label>
+        <div class="row gap indent">von <input id="autoMorningFrom" type="time" /> bis <input id="autoMorningTo" type="time" /> alle <input id="autoInterval" type="number" min="2" max="60" class="mins" /> Minuten nachschauen</div>
+        <label class="check"><input id="autoEvening" type="checkbox" />Abendbericht mit Tageskarte</label>
+        <div class="row gap indent">um <input id="autoEveningAt" type="time" /> Uhr</div>
+        <div class="row gap">
+          <button id="btnAutoTest" class="btn">Fernsteuerung testen</button>
+          <button id="btnAutoMorning" class="btn ghost">Jetzt nach der Karte schauen</button>
+          <button id="btnAutoEvening" class="btn ghost">Abendbericht jetzt</button>
+          <span id="autoStatus" class="status"></span>
+        </div>
+        <ul id="autoLog" class="autolog"></ul>
+        <p class="hint">Voraussetzungen: PC eingeschaltet und entsperrt (nicht im Ruhezustand), WhatsApp Desktop installiert und angemeldet. Die App übernimmt dafür jeweils ungefähr eine Minute Maus und Tastatur – aber nur, wenn eine Minute niemand am PC gearbeitet hat (spätestens nach 20 Minuten mit Vorwarnung). Vor jedem Senden prüft sie auf einem Bildschirmfoto, dass wirklich die richtige Gruppe offen ist. Zuerst ein paar Tage im <b>Probelauf</b> laufen lassen und die gespeicherten Bilder ansehen. WhatsApp erlaubt solche Automatisierungen offiziell nicht; bei Senden in der eigenen Gruppe im normalen Tempo ist das Risiko gering, aber nicht null.</p>
+      </div>
       <div class="card">
         <h2>Updates</h2>
         <p class="hint" id="updateInfo">Die App sucht beim Start und alle 4 Stunden nach einer neuen Version, lädt sie im Hintergrund und bietet dann „Jetzt neu starten“ an.</p>

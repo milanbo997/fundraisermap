@@ -231,3 +231,19 @@ summary:hover { color: var(--text); }
 .sym.council { background: rgba(255, 193, 7, .38); border: 2px solid #ffb300; border-radius: 2px; height: 12px; }
 .check.sub { margin-left: 22px; font-size: 12px; color: var(--muted); }
 .sym.council.maybe { background: rgba(255, 193, 7, .2); border-style: dashed; }
+
+/* ---------- automation (settings) */
+.settings .check input, .settings .row input { width: auto; }
+.settings .row input[type="time"] { width: 110px; }
+.settings .row input.mins { width: 56px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; align-items: center; }
+.grid2 .field { margin: 8px 0; }
+.autolog { list-style: none; margin: 10px 0 0; padding: 8px 10px; max-height: 220px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; font-size: 12px; line-height: 1.5; }
+.autolog:empty { display: none; }
+.autolog li { color: var(--muted); }
+.autolog li time { color: var(--muted); opacity: .7; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.autolog li.ok { color: var(--accent-2); }
+.autolog li.bad { color: var(--bad); }
+.autolog li.warn { color: var(--warn); }
+.settings .row.indent { margin: 4px 0 6px 26px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.settings #autoCard > .row.gap:not(.indent) { flex-wrap: wrap; margin-top: 12px; }

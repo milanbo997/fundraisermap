@@ -25,4 +25,20 @@ contextBridge.exposeInMainWorld('fm', {
   exportClipboard: (dataUrl) => ipcRenderer.invoke('export:clipboard', dataUrl),
   exportBackup: () => ipcRenderer.invoke('backup:export'),
   importBackup: () => ipcRenderer.invoke('backup:import'),
+  // WhatsApp automation
+  autoStatus: () => ipcRenderer.invoke('auto:status'),
+  autoConfig: (patch) => ipcRenderer.invoke('auto:config', patch),
+  autoRun: (job) => ipcRenderer.invoke('auto:run', job),
+  autoTest: () => ipcRenderer.invoke('auto:test'),
+  onAutoStatus: (cb) => { ipcRenderer.on('auto:status', (_e, s) => cb(s)); },
+  /** The automation asks the window to do a step; `handler(fn, args)` returns the result. */
+  onAutoCall: (handler) => {
+    ipcRenderer.on('auto:call', async (_e, { id, fn, args }) => {
+      try {
+        ipcRenderer.send('auto:result', { id, ok: true, result: await handler(fn, args) });
+      } catch (err) {
+        ipcRenderer.send('auto:result', { id, ok: false, error: err?.message || String(err) });
+      }
+    });
+  },
 });

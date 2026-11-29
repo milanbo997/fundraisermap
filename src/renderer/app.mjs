@@ -582,6 +582,12 @@ function areaOf(m) {
 }
 
 /** Is a place inside the map's drawn working area (and on the screenshot at all)? */
+function inCrop(m, lonlat) {
+  const [px, py] = applyAffine(invertAffine(m.affine), toMerc(lonlat));
+  const [x0, y0, x1, y1] = m.crop;
+  return px >= x0 && py >= y0 && px <= x1 && py <= y1;
+}
+
 function inMapArea(m, lonlat, inv = invertAffine(m.affine)) {
   const [px, py] = applyAffine(inv, toMerc(lonlat));
   const [x0, y0, x1, y1] = m.crop;
@@ -864,8 +870,10 @@ async function exportCanvas() {
   const newest = [...visits, ...drawings].map((v) => v.date).sort().at(-1) || selectedMap()?.date || today();
   // "Only the screenshot" needs a placed screenshot; otherwise fall back to the aerial photo.
   const frame = ui.frame !== 'surroundings' && maps.length ? ui.frame : 'surroundings';
+  // On the team leader's section only the visits there count (the legend would list other areas' days).
+  const shown = frame === 'surroundings' ? visits : visits.filter((v) => v.date === newest || inCrop(maps[0], [v.lon, v.lat]));
   const common = {
-    visits, drawings, labels: ui.labels, title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
+    visits: shown, drawings, labels: ui.labels, title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
     mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
     extras: ui.exShown, extraRows: extraLegendRows(ui.exShown),
   };
@@ -1088,8 +1096,11 @@ $('#msgDate').addEventListener('change', () => {
   renderResults();
 });
 
-$('#btnCommit').addEventListener('click', async () => {
-  const visits = ui.rows.filter((r) => r.use && r.geo?.ok).map((r) => ({
+$('#btnCommit').addEventListener('click', () => commitRows(ui.rows));
+
+/** Enters the chosen rows as visits and shows them on the map. */
+async function commitRows(rows) {
+  const visits = rows.filter((r) => r.use && r.geo?.ok).map((r) => ({
     // If the register lacks the house number, keep the reported number; the position is the nearest house.
     date: r.date, time: r.time, person: r.person,
     label: r.geo.exact ? r.geo.label : `${r.geo.street} ${r.number}`,
@@ -1112,7 +1123,8 @@ $('#btnCommit').addEventListener('click', async () => {
   showTab('map');
   fitAll();
   toast(`${res.added} Häuser eingetragen${res.skipped ? ` (${res.skipped} waren schon drin)` : ''}.`);
-});
+  return res;
+}
 
 function renderSaved() {
   const box = $('#savedVisits');
@@ -1372,6 +1384,172 @@ async function init() {
   window.__fmScreenOf = (lon, lat) => toScreen(view, toMerc([lon, lat]));
   if (state.recoveredFile) toast(`Die Datendatei war beschädigt und wurde als Kopie aufbewahrt: ${state.recoveredFile}. Bitte eine Sicherung importieren.`, true);
   window.__fmReady = true;
+}
+
+// ---------------------------------------------------------------- WhatsApp automation
+const waitFor = async (cond, ms, what) => {
+  const end = Date.now() + ms;
+  while (!cond()) {
+    if (Date.now() > end) throw new Error(`Zeitüberschreitung: ${what}`);
+    await new Promise((r) => setTimeout(r, 300));
+  }
+};
+
+/** 16×16 grey thumbnail of the map part of a screenshot, to recognise a map that is already in the app. */
+function thumb(img, crop) {
+  const [x0, y0, x1, y1] = crop;
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 16;
+  const cx = c.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, x0, y0, x1 - x0, y1 - y0, 0, 0, 16, 16);
+  const d = cx.getImageData(0, 0, 16, 16).data;
+  const g = [];
+  for (let i = 0; i < d.length; i += 4) g.push((d[i] + d[i + 1] + d[i + 2]) / 3);
+  return g;
+}
+
+async function isKnownMap(img, crop) {
+  const t = thumb(img, crop);
+  const ratio = (crop[2] - crop[0]) / (crop[3] - crop[1]);
+  for (const m of state.maps.slice(-15)) {
+    const r = (m.crop[2] - m.crop[0]) / (m.crop[3] - m.crop[1]);
+    if (Math.abs(r - ratio) > 0.03) continue;
+    const other = await loadMapImage(m).catch(() => null);
+    if (!other) continue;
+    const u = thumb(other, m.crop);
+    const diff = t.reduce((sum, v, i) => sum + Math.abs(v - u[i]), 0) / t.length;
+    if (diff < 6) return true;
+  }
+  return false;
+}
+
+/** Morning: the team leader's map -> placed, area info loaded -> info picture. */
+async function autoMorning({ dataUrl, date }) {
+  const img = await loadImg(dataUrl);
+  const crop = guessCrop(img);
+  if (await isKnownMap(img, crop)) return { ok: true, duplicate: true };
+  const m = await fm.addMap({ date, dataUrl, width: img.naturalWidth, height: img.naturalHeight, crop });
+  state.maps.push(m);
+  showTab('map');
+  await selectMap(m.id);
+  await runAutoGeoref();
+  if (!selectedMap()?.affine) return { ok: false, error: 'Die Karte ließ sich nicht automatisch einpassen – bitte in der App von Hand einpassen und die Infokarte selbst senden.' };
+  await waitFor(() => ui.extras.mapId === m.id && !ui.extras.loading, 4 * 60000, 'Gebietsinfos');
+  if (!ui.exShown) return { ok: false, error: `Gebietsinfos nicht geladen: ${ui.extras.error || 'unbekannter Fehler'}` };
+  const sh = ui.exShown;
+  return {
+    ok: true,
+    image: await infoCardDataUrl(),
+    info: {
+      newBuildings: sh.newBuildings.length,
+      dorms: sh.dorms.length,
+      council: sh.councilHousing.filter((c) => c.lift === 'wahrscheinlich').length,
+      councilMaybe: sh.councilHousing.filter((c) => c.lift === 'möglich').length,
+    },
+  };
+}
+
+/** Evening: the day's messages -> houses entered -> day map with house numbers. */
+async function autoEvening({ batches, date }) {
+  $('#msgDate').value = date;
+  const dayMap = state.maps.filter((m) => m.affine && m.date === date).at(-1)
+    || state.maps.filter((m) => m.affine).sort((a, b) => (a.date < b.date ? -1 : 1)).at(-1);
+  if (dayMap && dayMap.id !== ui.selectedMapId) await selectMap(dayMap.id, { followDate: false });
+  const b = (batches || []).filter(Boolean).map((x) => x.map((msg) => ({ ...msg, day: dayFromLabel(msg.date_label, date) })));
+  const rows = b.length ? await buildRows(b) : [];
+  // no one checks the list: take every address that was found and lies in or near the area
+  rows.forEach((r) => { r.use = !!r.geo?.ok && !r.geo.far; });
+  const ofDay = rows.filter((r) => r.date === date);
+  const unsure = ofDay.filter((r) => r.use && statusOf(r).cls === 'warn').length;
+  const notFound = ofDay.filter((r) => !r.use).length;
+  if (rows.some((r) => r.use)) await commitRows(rows);
+  if (dayMap && dayMap.id !== ui.selectedMapId) await selectMap(dayMap.id, { followDate: false });
+  ui.dayFilter = 'all';
+  renderFilter();
+  await refreshSegments();
+  const todayCount = state.visits.filter((v) => v.date === date).length;
+  if (!todayCount) return { ok: true, info: { today: 0 } };
+  const labels = ui.labels;
+  ui.labels = true; // house numbers of the visited houses, as in the evening pictures so far
+  try {
+    const { dataUrl } = await exportCanvas();
+    const total = dayMap ? state.visits.filter((v) => Number.isFinite(v.lon) && inCrop(dayMap, [v.lon, v.lat])).length : 0;
+    return { ok: true, image: dataUrl, info: { today: todayCount, total, unsure, notFound, dateLabel: fmtDate(date) } };
+  } finally {
+    ui.labels = labels;
+    redraw();
+  }
+}
+
+if (fm.onAutoCall) {
+  fm.onAutoCall(async (fn, args) => {
+    if (fn === 'morning') return autoMorning(args);
+    if (fn === 'evening') return autoEvening(args);
+    throw new Error(`unbekannter Schritt ${fn}`);
+  });
+}
+
+const AUTO_FIELDS = {
+  enabled: ['#autoEnabled', 'checked'], mode: ['#autoMode', 'value'], group: ['#autoGroup', 'value'], leader: ['#autoLeader', 'value'],
+  morning: ['#autoMorning', 'checked'], morningFrom: ['#autoMorningFrom', 'value'], morningTo: ['#autoMorningTo', 'value'],
+  interval: ['#autoInterval', 'value'], evening: ['#autoEvening', 'checked'], eveningAt: ['#autoEveningAt', 'value'],
+};
+
+function renderAuto(st) {
+  if (!st) return;
+  for (const [k, [sel, prop]] of Object.entries(AUTO_FIELDS)) if (document.activeElement !== $(sel)) $(sel)[prop] = st.config[k];
+  $('#autoStartWin').checked = !!state.settings.startWithWindows;
+  const s = $('#autoStatus');
+  s.className = `status ${st.running ? '' : st.config.enabled ? 'ok' : ''}`;
+  s.textContent = !st.platformOk ? 'Nur unter Windows verfügbar.'
+    : st.running ? (st.running === 'morning' ? 'Schaut gerade nach der Karte …' : 'Abendbericht läuft …')
+      : st.config.enabled ? (st.config.mode === 'send' ? 'An – sendet selbstständig' : 'An – Probelauf') : 'Aus';
+  for (const id of ['#btnAutoTest', '#btnAutoMorning', '#btnAutoEvening']) $(id).disabled = !!st.running || !st.platformOk;
+  const log = $('#autoLog');
+  log.innerHTML = '';
+  for (const e of [...st.log].reverse()) {
+    const t = new Date(e.at);
+    log.append(el('li', { class: e.level }, el('time', {}, `${fmtDate(t.toLocaleDateString('sv-SE'))} ${t.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })}`), e.text));
+  }
+}
+
+async function saveAuto(extra = {}) {
+  const patch = { ...extra };
+  for (const [k, [sel, prop]] of Object.entries(AUTO_FIELDS)) patch[k] = $(sel)[prop];
+  renderAuto(await fm.autoConfig(patch));
+  state = await fm.state();
+}
+
+if (fm.autoStatus) {
+  fm.onAutoStatus(renderAuto);
+  fm.autoStatus().then(renderAuto).catch(() => {});
+  for (const [, [sel]] of Object.entries(AUTO_FIELDS)) {
+    if (sel === '#autoEnabled' || sel === '#autoMode') continue;
+    $(sel).addEventListener('change', () => saveAuto());
+  }
+  $('#autoEnabled').addEventListener('change', async (e) => {
+    if (e.target.checked && $('#autoMode').value === 'send'
+      && !window.confirm(`Ab jetzt postet die App selbstständig in „${$('#autoGroup').value}“. Einschalten?`)) { e.target.checked = false; return; }
+    await saveAuto();
+  });
+  $('#autoMode').addEventListener('change', async (e) => {
+    if (e.target.value === 'send' && $('#autoEnabled').checked
+      && !window.confirm(`Ab jetzt sendet die App Infokarte und Tageskarte selbstständig in „${$('#autoGroup').value}“. Sicher?`)) { e.target.value = 'probe'; return; }
+    await saveAuto();
+  });
+  $('#autoStartWin').addEventListener('change', (e) => saveAuto({ startWithWindows: e.target.checked }));
+  const runBtn = (id, call) => $(id).addEventListener('click', async () => {
+    try {
+      const r = await call();
+      if (r?.text) toast(r.text, !r.ok);
+      else if (r && r.ok === false) toast(r.error, true);
+    } catch (err) { toast(err.message, true); }
+  });
+  runBtn('#btnAutoTest', () => fm.autoTest());
+  runBtn('#btnAutoMorning', () => fm.autoRun('morning'));
+  runBtn('#btnAutoEvening', () => fm.autoRun('evening'));
+} else {
+  $('#autoCard').hidden = true;
 }
 
 // ---------------------------------------------------------------- automatic updates

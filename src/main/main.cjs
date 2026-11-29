@@ -6,6 +6,7 @@ const { transcribeScreenshot, describeError, MODELS, modelOrDefault } = require(
 const { geocodeAll } = require('./geocode.cjs');
 const { streetLines, streetNamesAround, streetsAround } = require('./streets.cjs');
 const { areaLayers } = require('./layers.cjs');
+const { setupAutomation } = require('./auto-setup.cjs');
 
 const fetchNet = (url, init) => net.fetch(url, init);
 const areaNames = new Map(); // rounded centre -> street names around it
@@ -20,6 +21,7 @@ const TILE_SOURCES = {
 
 const APP_NAME = 'FundraisingKnecht';
 const SMOKE = process.argv.includes('--smoke-test');
+const HIDDEN = process.argv.includes('--hidden'); // started with Windows: run in the background
 
 // Data folder: %APPDATA%\FundraisingKnecht. Until version 0.1 the app was called "FundraiserMap";
 // its folder (maps, visits, encrypted API key) is moved over on the first start.
@@ -43,6 +45,8 @@ protocol.registerSchemesAsPrivileged([
 
 let store;
 let win;
+let auto = null; // WhatsApp automation
+let quitting = false;
 
 const MIME = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
@@ -128,6 +132,16 @@ function setupUpdates() {
   autoUpdater.on('error', (err) => { update.state = 'error'; update.error = String(err?.message || err).split('\n')[0].slice(0, 200); sendUpdate(); });
   setTimeout(checkForUpdates, 5000);
   setInterval(checkForUpdates, 4 * 60 * 60 * 1000);
+  // Running in the tray, the app is hardly ever closed: install a ready update when nobody uses the PC
+  // and the automation is not working.
+  setInterval(() => {
+    if (update.state !== 'ready' || !auto?.keepRunning() || auto.automation.running) return;
+    let idle = 'unknown';
+    try { idle = require('electron').powerMonitor.getSystemIdleState(600); } catch { /* ignore */ }
+    if (idle !== 'idle' && idle !== 'locked') return;
+    quitting = true;
+    autoUpdater.quitAndInstall(true, true);
+  }, 10 * 60 * 1000);
 }
 
 function publicState() {
@@ -158,7 +172,7 @@ function registerIpc() {
   ipcMain.handle('update:status', () => ({ ...update, current: app.getVersion() }));
   ipcMain.handle('update:check', async () => { await checkForUpdates(); return { ...update, current: app.getVersion() }; });
   ipcMain.handle('update:install', () => {
-    if (update.state === 'ready' && autoUpdater) setImmediate(() => autoUpdater.quitAndInstall(false, true));
+    if (update.state === 'ready' && autoUpdater) setImmediate(() => { quitting = true; autoUpdater.quitAndInstall(false, true); });
   });
 
   ipcMain.handle('settings:set', (_e, patch) => {
@@ -301,6 +315,7 @@ function createWindow() {
     minHeight: 650,
     title: `${APP_NAME} ${app.getVersion()}`,
     backgroundColor: '#14171a',
+    show: !(HIDDEN && store.data.settings.auto?.enabled),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -312,6 +327,10 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('fm://app/')) e.preventDefault(); });
   win.loadURL('fm://app/renderer/index.html');
+  // With the WhatsApp automation on, closing the window keeps the app running in the tray.
+  win.on('close', (e) => {
+    if (!quitting && auto?.keepRunning()) { e.preventDefault(); win.hide(); }
+  });
 }
 
 // `FundraisingKnecht --smoke-test`: start, check that the UI and the image matcher load, exit (used by CI).
@@ -339,6 +358,7 @@ async function smokeTest() {
 if (!SMOKE && !app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => {
   if (!win) return;
+  if (!win.isVisible()) win.show();
   if (win.isMinimized()) win.restore();
   win.focus();
 });
@@ -349,7 +369,9 @@ app.whenReady().then(() => {
   registerIpc();
   createWindow();
   setupUpdates();
+  if (!SMOKE) auto = setupAutomation({ store, getWin: () => win, onQuitRequest: () => { quitting = true; app.quit(); } });
   if (SMOKE) win.webContents.once('did-finish-load', smokeTest);
 });
 
+app.on('before-quit', () => { quitting = true; auto?.stop(); });
 app.on('window-all-closed', () => app.quit());

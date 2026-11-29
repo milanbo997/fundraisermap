@@ -104,4 +104,58 @@ function describeError(err) {
   return err?.message || String(err);
 }
 
-module.exports = { transcribeScreenshot, describeError, MODEL, MODELS, DEFAULT_MODEL, costOf, modelOrDefault };
+// ---------------------------------------------------------------- looking at the WhatsApp Desktop window
+const Point = z.object({ x: z.number().describe('x in Pixeln dieses Bildes'), y: z.number().describe('y in Pixeln dieses Bildes') });
+const Box = z.object({ x0: z.number(), y0: z.number(), x1: z.number(), y1: z.number() });
+
+const ScreenState = z.object({
+  view: z.enum(['chat', 'chat_list_only', 'image_viewer', 'context_menu', 'media_preview', 'not_whatsapp', 'other'])
+    .describe('chat = ein Chat ist offen; chat_list_only = nur die Chatliste, kein Chat offen; image_viewer = ein Bild ist groß geöffnet; context_menu = ein Kontextmenü ist offen; media_preview = Vorschau vor dem Senden eines Bildes (mit Feld für die Bildunterschrift); not_whatsapp = gar nicht WhatsApp'),
+  open_chat_title: z.string().nullable().describe('Name des offenen Chats in der Kopfzeile über den Nachrichten, exakt abgeschrieben; sonst null'),
+  target_in_chat_list: Point.nullable().describe('Mitte des Eintrags der gesuchten Gruppe in der Chatliste links, falls sichtbar; sonst null'),
+  search_box: Point.nullable().describe('Mitte des Suchfelds über der Chatliste; sonst null'),
+  message_input: Point.nullable().describe('Mitte des Eingabefelds "Nachricht eingeben" unten im offenen Chat; sonst null'),
+  chat_area: Box.nullable().describe('Bereich mit den Nachrichtenblasen des offenen Chats (ohne Kopfzeile und ohne Eingabefeld); sonst null'),
+  copy_menu_item: Point.nullable().describe('Im offenen Kontextmenü: Mitte des Eintrags zum Kopieren des Bildes ("Kopieren", "Bild kopieren", "Copy"); sonst null'),
+  caption_input: Point.nullable().describe('In der Sende-Vorschau: Mitte des Felds für die Bildunterschrift; sonst null'),
+  viewer_image: Box.nullable().describe('Im großen Bildbetrachter: Rand des angezeigten Bildes; sonst null'),
+  scroll_to_bottom_button: Point.nullable().describe('Runder Knopf mit Pfeil nach unten über dem Eingabefeld (springt zur neuesten Nachricht); sonst null'),
+  images: z.array(z.object({
+    sender: z.string().describe('Absendername der Bildnachricht ("Du" bei eigenen)'),
+    time: z.string().nullable().describe('Uhrzeit HH:MM der Bildnachricht'),
+    date_label: z.string().nullable().describe('letzter Datumstrenner darüber ("Heute", "Gestern", "12.11.2026"), sonst null'),
+    is_map: z.boolean().describe('true, wenn das Bild ein Kartenausschnitt (Google Maps, Luftbild mit Straßen) ist'),
+    center: Point,
+  })).describe('Alle Bildnachrichten, die im offenen Chat ganz sichtbar sind, von oben nach unten'),
+});
+
+const SCREEN_SYSTEM = `Du siehst ein Bildschirmfoto des Programms WhatsApp Desktop unter Windows (Deutsch oder Englisch, hell oder dunkel).
+Beschreibe genau, was zu sehen ist, und gib Klickpositionen als Pixelkoordinaten dieses Bildes an (0,0 = links oben).
+Rate keine Positionen: was nicht eindeutig zu sehen ist, ist null.`;
+
+/**
+ * Describes a picture of the WhatsApp window: which view is open and where to click.
+ * @param image { mediaType, base64, width, height }
+ */
+async function lookAtScreen(apiKey, image, { group, leader } = {}, model = DEFAULT_MODEL) {
+  const client = clientFor(apiKey);
+  const m = modelOrDefault(model);
+  const response = await client.beta.messages.parse({
+    model: m,
+    max_tokens: 4000,
+    ...(MODELS[m].fallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
+    output_config: { format: betaZodOutputFormat(ScreenState), effort: 'low' },
+    system: SCREEN_SYSTEM,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.base64 } },
+        { type: 'text', text: `Das Bild ist ${image.width} × ${image.height} Pixel groß. Gesuchte Gruppe: "${group || ''}". Teamleiter: "${leader || ''}".` },
+      ],
+    }],
+  });
+  if (!response.parsed_output) throw new Error('Bildschirm konnte nicht erkannt werden.');
+  return { state: response.parsed_output, cost: costOf(m, response.usage) };
+}
+
+module.exports = { transcribeScreenshot, lookAtScreen, ScreenState, describeError, MODEL, MODELS, DEFAULT_MODEL, costOf, modelOrDefault };

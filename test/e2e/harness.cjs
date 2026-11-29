@@ -87,6 +87,9 @@ const api = {
     fs.writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'));
     return { ok: true, filePath: file };
   },
+  autoStatus: () => ({ config: { enabled: false, mode: 'probe', group: 'D2D AIWWF', leader: 'Teamleiter', morning: true, morningFrom: '07:00', morningTo: '13:00', interval: 5, evening: true, eveningAt: '20:30' }, running: null, log: [], state: {}, platformOk: false }),
+  onAutoStatus: () => null,
+  onAutoCall: () => null,
   exportClipboard: (dataUrl) => {
     fs.writeFileSync(path.join(outDir, 'Karte-mit-Hausnummern.jpg'), Buffer.from(dataUrl.split(',')[1], 'base64'));
     return { ok: true };
@@ -151,6 +154,7 @@ async function route(r) {
     await page.screenshot({ path: path.join(outDir, 'start.png') });
     await page.click('nav button[data-tab="settings"]');
     await page.screenshot({ path: path.join(outDir, 'settings.png') });
+    await page.locator('#autoCard').screenshot({ path: path.join(outDir, 'settings-auto.png') });
     await page.click('nav button[data-tab="msgs"]');
     await page.screenshot({ path: path.join(outDir, 'msgs-empty.png') });
     await browser.close();
@@ -223,6 +227,7 @@ async function route(r) {
   await exportAs('lines', false, 'surroundings', 'Karte-Linien.jpg');
   await exportAs('lines', true, 'surroundings', 'Karte-Linien-Hausnummern.jpg');
   await exportAs('points', true, 'surroundings', 'Karte-Punkte-Hausnummern.jpg');
+  await exportAs('lines', true, 'detail', 'Karte-Detail-Hausnummern.jpg');
   await page.click('.seg button[data-mode="lines"]');
 
   // correcting mistakes: draw a forgotten street by hand, select a visit and delete it

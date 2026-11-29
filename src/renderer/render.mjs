@@ -175,21 +175,58 @@ export function drawScene(ctx, v, layers) {
     }
   }
 
-  if (layers.labels) {
-    ctx.font = `600 ${Math.round(radius * 1.6)}px "Segoe UI", system-ui, sans-serif`;
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-    ctx.fillStyle = '#ffffff';
-    for (const p of visits) {
-      const sp = project(toMerc([p.lon, p.lat]));
-      if (!inView(sp)) continue;
-      const dx = lines ? 2 : radius + 2;
-      ctx.strokeText(p.number, sp[0] + dx, sp[1] + radius * 0.6);
-      ctx.fillText(p.number, sp[0] + dx, sp[1] + radius * 0.6);
+  if (layers.labels) drawVisitLabels(ctx, project, visits.filter((p) => inView(project(toMerc([p.lon, p.lat])))), colors, { size: radius * 1.6, dx: lines ? 2 : radius + 2 });
+  ctx.restore();
+  return colors;
+}
+
+/** Is a colour light (then dark text on it)? */
+function isLight(color) {
+  const c = document.createElement('canvas').getContext('2d');
+  c.fillStyle = color;
+  const hex = c.fillStyle; // normalised to #rrggbb
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return 0.299 * r + 0.587 * g + 0.114 * b > 165;
+}
+
+/**
+ * House numbers of the visited houses.
+ *   plain: white text with dark outline next to the point (on the team leader's screenshot);
+ *   pill:  number in a box in the colour of the day, centred on the house – on the detailed map,
+ *          where every house number is printed anyway, this shows which ones were visited.
+ */
+export function drawVisitLabels(ctx, project, visits, colors, { size, dx = 2, pill = false }) {
+  ctx.save();
+  ctx.font = `${pill ? 700 : 600} ${Math.round(size)}px "Segoe UI", system-ui, sans-serif`;
+  ctx.textBaseline = 'middle';
+  for (const p of [...visits].sort((a, b) => (a.date < b.date ? -1 : 1))) {
+    if (!p.number) continue;
+    const [x, y] = project(toMerc([p.lon, p.lat]));
+    const text = String(p.number);
+    if (pill) {
+      const w = ctx.measureText(text).width + size * 0.6, h = size * 1.3;
+      const color = colors.get(p.date) || '#d7191c';
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - h / 2, w, h, h * 0.3);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.5, size * 0.12);
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.fillStyle = isLight(color) ? '#3a1010' : '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, x, y + size * 0.04);
+    } else {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.strokeText(text, x + dx, y);
+      ctx.fillText(text, x + dx, y);
     }
   }
   ctx.restore();
-  return colors;
 }
 
 export const EXTRA_STYLE = {
@@ -347,6 +384,8 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
   drawScene(ctx, v, { tiles: ortho, maps: [] });
+  // street names and house numbers (their light road bands would pale everything drawn below)
+  drawScene(ctx, v, { tiles: overlay, labelsOnly: true });
   // his markings (area border, earlier days), warped into place
   const marks = markingsLayer(map.img, map.crop);
   const [a, b, c, d, e, f] = map.affine;
@@ -357,9 +396,9 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
   ctx.restore();
   const s = Math.max(1, Math.max(w, h) / 1600);
   const project = (q) => toScreen(v, q);
-  const colors = drawScene(ctx, v, { visits, drawings, labels, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s, extras, extraScale: s * 1.2 });
-  // street names on top of everything, so they stay readable
-  drawScene(ctx, v, { tiles: overlay, labelsOnly: true });
+  const colors = drawScene(ctx, v, { visits, drawings, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s, extras, extraScale: s * 1.2 });
+  // the visited houses' numbers as coloured boxes over the printed ones
+  if (labels) drawVisitLabels(ctx, project, visits, colors, { size: 11 * s, pill: true });
   drawLegend(ctx, { rows: legendRows(colors, visits, drawings), extraRows, title, mode, s, x: 16 * s, bottom: h - 16 * s });
   ctx.save();
   ctx.font = `${Math.round(11 * s)}px "Segoe UI", system-ui, sans-serif`;
