@@ -8,8 +8,8 @@ const NOTE = '🤖 Automatisch erstellt vom FundraisingKnecht';
 const DEFAULTS = {
   enabled: false,
   mode: 'probe', // 'probe' = do everything except posting (picture is saved instead), 'send' = post
-  group: 'D2D AIWWF',
-  leader: 'Faraz',
+  group: '', // name of the WhatsApp group, entered in the settings
+  leader: '', // name of the team leader as shown in WhatsApp
   morning: true,
   morningFrom: '07:00',
   morningTo: '13:00',
@@ -33,8 +33,8 @@ function cleanConfig(c = {}) {
   out.morning = !!out.morning;
   out.evening = !!out.evening;
   out.maximize = !!out.maximize;
-  out.group = String(out.group || '').trim() || DEFAULTS.group;
-  out.leader = String(out.leader || '').trim() || DEFAULTS.leader;
+  out.group = String(out.group || '').trim();
+  out.leader = String(out.leader || '').trim();
   for (const k of ['morningFrom', 'morningTo', 'eveningAt']) if (!/^\d{1,2}:\d{2}$/.test(out[k])) out[k] = DEFAULTS[k];
   out.interval = Math.min(60, Math.max(2, Number(out.interval) || DEFAULTS.interval));
   out.idleSeconds = Math.min(600, Math.max(0, Number(out.idleSeconds) || 0));
@@ -150,6 +150,10 @@ class Automation {
     if (this.running) throw new Error('Die Automatik läuft gerade schon.');
     const cfg = cleanConfig(this.d.getConfig());
     if (!manual && !cfg.enabled) return null;
+    if (!cfg.group || !cfg.leader) {
+      this.addLog('Bitte unter Einstellungen den Namen der Gruppe und des Teamleiters eintragen.', 'bad');
+      return { ok: false, error: 'Gruppe und Teamleiter fehlen.' };
+    }
     this.running = job;
     this.d.onChange?.();
     const wa = this.d.makeWhatsApp(cfg, (t) => this.addLog(t));

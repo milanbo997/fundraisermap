@@ -153,6 +153,7 @@ function setupAutomation({ store, getWin, onQuitRequest }) {
   /** Test of the remote control without changing anything: open the group and describe the screen. */
   ipcMain.handle('auto:test', async () => {
     const cfg = cleanConfig(store.data.settings.auto);
+    if (!cfg.group || !cfg.leader) return { ok: false, text: 'Bitte zuerst Gruppe und Teamleiter eintragen.' };
     const wa = automation.d.makeWhatsApp(cfg, (t) => automation.addLog(t));
     try {
       const v = await wa.openGroup();

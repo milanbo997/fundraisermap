@@ -10,13 +10,13 @@ const { parseKeys } = require('../src/main/desktop.cjs');
 const at = (hhmm, day = 28) => { const [h, m] = hhmm.split(':').map(Number); return new Date(2026, 10, day, h, m); };
 
 test('names of chat and team leader are matched loosely', () => {
-  assert.ok(sameChat('D2D AIWWF', 'D2D AIWWF'));
-  assert.ok(sameChat('d2d aiwwf 🏠', 'D2D AIWWF'));
-  assert.ok(!sameChat('D2D Team Graz', 'D2D AIWWF'));
-  assert.ok(!sameChat(null, 'D2D AIWWF'));
-  assert.ok(sameName('~ Faraz', 'Faraz'));
-  assert.ok(sameName('Faraz Teamleiter', 'Faraz'));
-  assert.ok(!sameName('Anna', 'Faraz'));
+  assert.ok(sameChat('Team Wien', 'Team Wien'));
+  assert.ok(sameChat('team wien 🏠', 'Team Wien'));
+  assert.ok(!sameChat('Team Graz', 'Team Wien'));
+  assert.ok(!sameChat(null, 'Team Wien'));
+  assert.ok(sameName('~ Teamleiter', 'Teamleiter'));
+  assert.ok(sameName('Teamleiter Huber', 'Teamleiter'));
+  assert.ok(!sameName('Anna', 'Teamleiter'));
 });
 
 test('key combinations for the remote control', () => {
@@ -26,7 +26,7 @@ test('key combinations for the remote control', () => {
 });
 
 test('schedule: morning looks every few minutes, evening once', () => {
-  const cfg = cleanConfig({ enabled: true });
+  const cfg = cleanConfig({ enabled: true, group: 'Team Wien', leader: 'Teamleiter' });
   assert.equal(dueJob(at('06:59'), cfg, {}), null);
   assert.equal(dueJob(at('07:00'), cfg, {}), 'morning');
   assert.equal(dueJob(at('07:03'), cfg, { lastMorningLook: at('07:00').getTime() }), null);
@@ -70,7 +70,7 @@ function fakeWorld({ startView = 'chat_list_only', title = null, leaderImages = 
     capture: async () => Buffer.from(`${w.view}|${w.title}|${w.actions.length}`),
     click: async (x, y, o = {}) => {
       w.actions.push(`${o.right ? 'right' : 'click'} ${Math.round(x)},${Math.round(y)}`);
-      if (w.view === 'chat_list_only' && Math.round(x) === 300 && Math.round(y) === 250) { w.view = 'chat'; w.title = 'D2D AIWWF'; }
+      if (w.view === 'chat_list_only' && Math.round(x) === 300 && Math.round(y) === 250) { w.view = 'chat'; w.title = 'Team Wien'; }
       else if (o.right && w.view === 'chat') w.view = 'context_menu';
       else if (w.view === 'context_menu' && Math.round(y) === 520) { w.clipboard.image = Buffer.alloc(9000, 1); w.view = 'chat'; }
       else if (w.view === 'chat' && Math.round(y) === 500 && !o.right) w.view = 'image_viewer';
@@ -96,8 +96,8 @@ function fakeWorld({ startView = 'chat_list_only', title = null, leaderImages = 
     viewer_image: w.view === 'image_viewer' ? { x0: S(400, 0).x, y0: S(0, 100).y, x1: S(800, 0).x, y1: S(0, 840).y } : null,
     scroll_to_bottom_button: null,
     images: w.view === 'chat' && leaderImages ? [
-      { sender: 'Faraz', time: '09:10', date_label: 'Gestern', is_map: true, center: S(600, 300) },
-      { sender: 'Faraz', time: '09:48', date_label: 'Heute', is_map: true, center: S(600, 500) },
+      { sender: 'Teamleiter', time: '09:10', date_label: 'Gestern', is_map: true, center: S(600, 300) },
+      { sender: 'Teamleiter', time: '09:48', date_label: 'Heute', is_map: true, center: S(600, 500) },
       { sender: 'Anna', time: '09:50', date_label: 'Heute', is_map: false, center: S(600, 650) },
     ] : [],
   });
@@ -111,7 +111,7 @@ function fakeWorld({ startView = 'chat_list_only', title = null, leaderImages = 
     desktop: w.desktop, look: w.look, clipboard: w.clip,
     shrink: () => ({ base64: '', width: 500, height: 400, scale: 0.5 }),
     crop: (png, box) => Buffer.from(`crop ${box.x},${box.y},${box.w},${box.h}`),
-    sleep: async () => {}, group: cfg.group || 'D2D AIWWF', leader: cfg.leader || 'Faraz',
+    sleep: async () => {}, group: cfg.group || 'Team Wien', leader: cfg.leader || 'Teamleiter',
   });
   return w;
 }
@@ -120,7 +120,7 @@ test('WhatsApp: opens the group, never a browser window, copies today\'s map of 
   const w = fakeWorld();
   const wa = w.make();
   const v = await wa.openGroup();
-  assert.equal(v.title, 'D2D AIWWF');
+  assert.equal(v.title, 'Team Wien');
   assert.ok(w.actions.includes('activate 42'), 'the WhatsApp app, not the browser tab');
   const maps = wa.leaderMaps(v, (l) => labelIsToday(l, at('10:00')));
   assert.equal(maps.length, 1);
@@ -132,7 +132,7 @@ test('WhatsApp: opens the group, never a browser window, copies today\'s map of 
 });
 
 test('WhatsApp: without "Kopieren" the picture is cut out of the viewer', async () => {
-  const w = fakeWorld({ startView: 'chat', title: 'D2D AIWWF', menuHasCopy: false });
+  const w = fakeWorld({ startView: 'chat', title: 'Team Wien', menuHasCopy: false });
   const wa = w.make();
   await wa.openGroup();
   const { png, via } = await wa.copyImage({ x: 600, y: 500 });
@@ -142,7 +142,7 @@ test('WhatsApp: without "Kopieren" the picture is cut out of the viewer', async 
 });
 
 test('WhatsApp: posting checks the group, pastes picture and caption, sends once', async () => {
-  const w = fakeWorld({ startView: 'chat', title: 'D2D AIWWF' });
+  const w = fakeWorld({ startView: 'chat', title: 'Team Wien' });
   const r = await w.make().post(Buffer.from('bild'), `Hallo\n\n${NOTE}`);
   assert.deepEqual(r, { sent: true });
   assert.equal(w.sent.length, 1);
@@ -150,7 +150,7 @@ test('WhatsApp: posting checks the group, pastes picture and caption, sends once
 });
 
 test('WhatsApp: a probe run does not touch the chat', async () => {
-  const w = fakeWorld({ startView: 'chat', title: 'D2D AIWWF' });
+  const w = fakeWorld({ startView: 'chat', title: 'Team Wien' });
   const r = await w.make().post(Buffer.from('bild'), 'x', { dryRun: true });
   assert.deepEqual(r, { sent: false, dryRun: true });
   assert.equal(w.sent.length, 0);
@@ -165,7 +165,7 @@ test('WhatsApp: refuses to post into another chat', async () => {
 });
 
 test('WhatsApp: reading the chat scrolls back until an earlier day shows up', async () => {
-  const w = fakeWorld({ startView: 'chat', title: 'D2D AIWWF' });
+  const w = fakeWorld({ startView: 'chat', title: 'Team Wien' });
   let n = 0;
   const batches = await w.make().readChat({
     read: async () => { n++; return n < 3 ? [{ time: `1${n}:00`, date_label: 'Heute' }] : [{ time: '18:00', date_label: 'Gestern' }, { time: '09:00', date_label: 'Heute' }]; },
@@ -181,7 +181,7 @@ function fakeAutomation(world, cfg, rendererResult) {
   const notes = [];
   const probes = [];
   const auto = new Automation({
-    getConfig: () => cfg,
+    getConfig: () => ({ group: 'Team Wien', leader: 'Teamleiter', ...cfg }),
     getState: () => st,
     saveState: () => {},
     makeWhatsApp: () => world.make(cfg),
@@ -209,7 +209,7 @@ test('morning job: finds the map, lets the app place it and posts the info pictu
   assert.equal(w.sent.length, 1);
   assert.ok(w.sent[0].caption.endsWith(NOTE));
   assert.equal(st.morningDone, '2026-11-28');
-  assert.ok(st.handled.includes('2026-11-28|09:48|Faraz'));
+  assert.ok(st.handled.includes('2026-11-28|09:48|Teamleiter'));
   // the same map is not handled twice
   st.morningDone = null;
   const again = await auto.run('morning', { now: at('10:05') });
@@ -228,7 +228,7 @@ test('morning job in probe mode saves the picture instead of sending', async () 
 });
 
 test('evening job: reads, enters and posts the day map; nothing to post without visits', async () => {
-  const w = fakeWorld({ startView: 'chat', title: 'D2D AIWWF' });
+  const w = fakeWorld({ startView: 'chat', title: 'Team Wien' });
   const { auto, st } = fakeAutomation(w, { enabled: true, mode: 'send' }, (fn, args) => {
     assert.equal(fn, 'evening');
     assert.equal(args.batches.length, 1);
@@ -239,11 +239,19 @@ test('evening job: reads, enters and posts the day map; nothing to post without 
   assert.match(w.sent[0].caption, /34 Häuser heute/);
   assert.equal(st.eveningDone, '2026-11-28');
 
-  const w2 = fakeWorld({ startView: 'chat', title: 'D2D AIWWF' });
+  const w2 = fakeWorld({ startView: 'chat', title: 'Team Wien' });
   const quiet = fakeAutomation(w2, { enabled: true, mode: 'send' }, () => ({ ok: true, info: { today: 0 } }));
   const r = await quiet.auto.run('evening', { now: at('20:30') });
   assert.equal(r.posted, false);
   assert.equal(w2.sent.length, 0);
+});
+
+test('without group and team leader nothing runs', async () => {
+  const w = fakeWorld();
+  const { auto } = fakeAutomation(w, { enabled: true, group: '', leader: '' }, () => ({ ok: true }));
+  const r = await auto.run('morning', { now: at('10:00') });
+  assert.equal(r.ok, false);
+  assert.ok(!w.actions.length, 'WhatsApp was not touched');
 });
 
 test('a failing step is logged and reported, nothing is sent', async () => {

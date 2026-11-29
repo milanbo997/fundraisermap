@@ -2,7 +2,7 @@
 // Serves the renderer at https://fm.test/app/..., replaces window.fm with a stub backed by this
 // Node process (real geocoding, real basemap.at tiles, fixture data instead of the Claude API).
 //
-//   NODE_USE_ENV_PROXY=1 node test/e2e/harness.cjs <faraz-screenshot> <outdir> [whatsapp screenshots...]
+//   NODE_USE_ENV_PROXY=1 node test/e2e/harness.cjs <teamleiter-screenshot> <outdir> [whatsapp screenshots...]
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -13,7 +13,7 @@ const { areaLayers } = require('../../src/main/layers.cjs');
 const layerCache = {};
 
 const ROOT = path.join(__dirname, '..', '..');
-const [farazShot, outDir, ...waShots] = process.argv.slice(2);
+const [leaderShot, outDir, ...waShots] = process.argv.slice(2);
 fs.mkdirSync(outDir, { recursive: true });
 const TILE_CACHE = path.join(outDir, '.tiles');
 
@@ -87,7 +87,7 @@ const api = {
     fs.writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'));
     return { ok: true, filePath: file };
   },
-  autoStatus: () => ({ config: { enabled: false, mode: 'probe', group: 'D2D AIWWF', leader: 'Teamleiter', morning: true, morningFrom: '07:00', morningTo: '13:00', interval: 5, evening: true, eveningAt: '20:30' }, running: null, log: [], state: {}, platformOk: false }),
+  autoStatus: () => ({ config: { enabled: false, mode: 'probe', group: 'Team Wien', leader: 'Teamleiter', morning: true, morningFrom: '07:00', morningTo: '13:00', interval: 5, evening: true, eveningAt: '20:30' }, running: null, log: [], state: {}, platformOk: false }),
   onAutoStatus: () => null,
   onAutoCall: () => null,
   exportClipboard: (dataUrl) => {
@@ -164,7 +164,7 @@ async function route(r) {
   // 1) the team leader's screenshot -> automatic georeferencing
   const t0 = Date.now();
   const mapsBefore = db.maps.length;
-  await page.setInputFiles('#mapFile', farazShot);
+  await page.setInputFiles('#mapFile', leaderShot);
   await page.waitForFunction((n) => {
     const s = document.querySelector('#georefStatus');
     const items = document.querySelectorAll('#mapList li img').length;

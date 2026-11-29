@@ -5,7 +5,7 @@
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 
-/** Is the open chat the group we want? ("D2D AIWWF" vs "D2D AIWWF 🏠" or "d2d aiwwf") */
+/** Is the open chat the group we want? ("Team Wien" vs "Team Wien 🏠" or "team wien") */
 function sameChat(title, group) {
   const a = norm(title), b = norm(group);
   if (!a || !b) return false;
