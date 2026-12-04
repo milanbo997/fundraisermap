@@ -1,7 +1,7 @@
 {
   "name": "fundraisingknecht",
   "productName": "FundraisingKnecht",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Besuchte Adressen aus WhatsApp-Screenshots auf die Einsatzkarte eintragen",
   "main": "src/main/main.cjs",
   "private": true,
@@ -40,12 +40,12 @@
     "@anthropic-ai/sdk": "^1.11.0",
     "@techstark/opencv-js": "^5.0.0-release.1",
     "electron-updater": "^6.8.11",
+    "pngjs": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",
-    "jpeg-js": "^0.4.4",
-    "pngjs": "^7.0.0"
+    "jpeg-js": "^0.4.4"
   }
 }
