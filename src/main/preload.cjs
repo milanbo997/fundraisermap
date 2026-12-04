@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('fm', {
   deleteDrawings: (ids) => ipcRenderer.invoke('drawings:delete', ids),
   exportSave: (dataUrl, name) => ipcRenderer.invoke('export:save', dataUrl, name),
   exportClipboard: (dataUrl) => ipcRenderer.invoke('export:clipboard', dataUrl),
+  readClipboardImage: () => ipcRenderer.invoke('clipboard:image'),
+  copyText: (text) => ipcRenderer.invoke('clipboard:text', text),
   exportBackup: () => ipcRenderer.invoke('backup:export'),
   importBackup: () => ipcRenderer.invoke('backup:import'),
   // WhatsApp automation

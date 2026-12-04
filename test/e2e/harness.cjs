@@ -87,6 +87,8 @@ const api = {
     fs.writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'));
     return { ok: true, filePath: file };
   },
+  readClipboardImage: () => (process.env.ENRICH ? `data:image/jpeg;base64,${fs.readFileSync(leaderShot).toString('base64')}` : null),
+  copyText: (text) => { fs.writeFileSync(path.join(outDir, 'Text.txt'), text); return { ok: true }; },
   autoStatus: () => ({ config: { enabled: false, mode: 'probe', group: 'Team Wien', leader: 'Teamleiter', morning: true, morningFrom: '07:00', morningTo: '13:00', interval: 5, evening: true, eveningAt: '20:30' }, running: null, log: [], state: {}, platformOk: false }),
   onAutoStatus: () => null,
   onAutoCall: () => null,
@@ -157,6 +159,25 @@ async function route(r) {
     await page.locator('#autoCard').screenshot({ path: path.join(outDir, 'settings-auto.png') });
     await page.click('nav button[data-tab="msgs"]');
     await page.screenshot({ path: path.join(outDir, 'msgs-empty.png') });
+    await browser.close();
+    return;
+  }
+
+  // the "Anreichern" button: team leader's map from the clipboard -> picture to send back
+  if (process.env.ENRICH) {
+    await page.click('#btnEnrich');
+    await page.screenshot({ path: path.join(outDir, 'enrich-1-start.png') });
+    const t0 = Date.now();
+    await page.click('#btnEnrichPaste');
+    await page.waitForFunction(() => /busy|done/.test(document.querySelector('#enrichSteps li[data-step="info"]').className), null, { timeout: 180000 });
+    await page.screenshot({ path: path.join(outDir, 'enrich-2-progress.png') });
+    await page.waitForFunction(() => !document.querySelector('#enrichResult').hidden || /bad/.test(document.querySelector('#enrichSteps').innerHTML), null, { timeout: 300000 });
+    console.log('enrich:', ((Date.now() - t0) / 1000).toFixed(0), 's |', (await page.textContent('#enrichSteps')).replace(/\s+/g, ' ').trim());
+    await page.screenshot({ path: path.join(outDir, 'enrich-3-result.png') });
+    await page.click('#btnEnrichCopyImg');
+    await page.click('#btnEnrichCopyText');
+    console.log('text:', JSON.stringify(await page.inputValue('#enrichText')));
+    fs.renameSync(path.join(outDir, 'Karte-mit-Hausnummern.jpg'), path.join(outDir, 'Angereichert.jpg'));
     await browser.close();
     return;
   }

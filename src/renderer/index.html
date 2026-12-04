@@ -54,8 +54,9 @@
           <h2>Einsatzkarten</h2>
           <label class="btn small primary"><svg class="ic"><use href="#i-plus" /></svg>Screenshot<input id="mapFile" type="file" accept="image/*" hidden /></label>
         </div>
+        <button id="btnEnrich" class="btn primary block"><svg class="ic"><use href="#i-spark" /></svg>Teamleiter-Karte anreichern</button>
         <ul id="mapList" class="list"></ul>
-        <p class="hint">Karten-Screenshot vom Teamleiter mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen. Die App findet selbst, wo er in Wien liegt.</p>
+        <p class="hint">Karten-Screenshot vom Teamleiter mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen. Die App findet selbst, wo er in Wien liegt. <b>Anreichern</b> macht daraus in einem Schritt das Bild zum Zurückschicken: Detailkarte mit allen Gassennamen, Neubauten, Studentenheimen und Gemeindebauten mit Lift.</p>
       </div>
 
       <div class="card" id="mapPanel" hidden>
@@ -266,6 +267,41 @@
       </div>
     </div>
   </section>
+
+  <!-- Teamleiter-Karte anreichern (von Hand, ohne Automatik) -->
+  <div id="enrichModal" class="modal" hidden>
+    <div class="modal-box enrich">
+      <div class="card-head">
+        <h2>Teamleiter-Karte anreichern</h2>
+        <button id="btnEnrichClose" class="btn ghost small"><svg class="ic"><use href="#i-x" /></svg>Schließen</button>
+      </div>
+      <div id="enrichInput" class="dropzone">
+        <svg class="ic big"><use href="#i-image" /></svg>
+        <p>Den Karten-Screenshot des Teamleiters hier mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen<br />(in WhatsApp: Bild öffnen → Rechtsklick → Kopieren)</p>
+        <div class="row gap center">
+          <button id="btnEnrichPaste" class="btn primary"><svg class="ic"><use href="#i-copy" /></svg>Aus der Zwischenablage</button>
+          <label class="btn"><svg class="ic"><use href="#i-plus" /></svg>Datei wählen<input id="enrichFile" type="file" accept="image/*" hidden /></label>
+          <label class="row">Einsatztag <input id="enrichDate" type="date" /></label>
+        </div>
+      </div>
+      <ol id="enrichSteps" class="esteps" hidden>
+        <li data-step="place"><span class="dot"></span><b>Karte einpassen</b><span class="msg"></span></li>
+        <li data-step="info"><span class="dot"></span><b>Gebietsinfos</b> – Neubauten, Studentenheime, Gemeindebauten mit Lift<span class="msg"></span></li>
+        <li data-step="image"><span class="dot"></span><b>Detailkarte zeichnen</b> – gleicher Ausschnitt, alle Gassen- und Straßennamen<span class="msg"></span></li>
+      </ol>
+      <div id="enrichResult" class="enrich-result" hidden>
+        <img id="enrichImg" alt="Angereicherte Karte" />
+        <div class="enrich-side">
+          <label class="field">Text zum Bild<textarea id="enrichText" rows="6"></textarea></label>
+          <button id="btnEnrichCopyImg" class="btn primary"><svg class="ic"><use href="#i-copy" /></svg>Bild kopieren</button>
+          <button id="btnEnrichCopyText" class="btn"><svg class="ic"><use href="#i-copy" /></svg>Text kopieren</button>
+          <button id="btnEnrichSave" class="btn ghost"><svg class="ic"><use href="#i-save" /></svg>Bild speichern</button>
+          <button id="btnEnrichAgain" class="btn ghost">Andere Karte</button>
+          <p class="hint">In WhatsApp: Bild mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen, am besten als <b>HD</b> senden, dann den Text als Bildunterschrift einfügen. Auf der Karte kannst du vorher noch Gemeindebauten anklicken und „Lift ja/nein“ korrigieren und dann neu anreichern.</p>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Einpassen von Hand -->
   <div id="manualModal" class="modal" hidden>

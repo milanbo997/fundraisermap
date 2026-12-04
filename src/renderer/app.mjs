@@ -390,6 +390,7 @@ async function reloadState() {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (!$('#enrichModal').hidden) { if (e.key === 'Escape') $('#enrichModal').hidden = true; return; }
   if (e.target.closest?.('input, select, textarea')) return;
   if (ui.tab !== 'map' && ui.tab !== undefined) return;
   if (e.key === 'Escape') { if (ui.draw) stopDrawing(); else select(null); }
@@ -671,12 +672,12 @@ function extraLegendRows(sh) {
 }
 
 /** Picture for the morning reply: the team leader's screenshot with the area info, without visits. */
-async function infoCardDataUrl() {
+async function infoCardDataUrl(frame = ui.frame) {
   const m = selectedMap();
   if (!m?.affine || !ui.exShown) throw new Error('Erst eine eingepasste Karte mit geladenen Gebietsinfos wählen.');
   await loadMapImage(m);
   const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: extraLegendRows(ui.exShown) };
-  const { canvas } = ui.frame === 'detail'
+  const { canvas } = frame === 'detail'
     ? await renderDetailMap({ ...common, ...detailTiles(), map: shownMaps()[0] })
     : await renderExport({ ...common, tiles: new TileCache(state.assetBase, 'ortho'), maps: shownMaps(), frame: 'screenshot' });
   return canvas.toDataURL('image/jpeg', 0.9);
@@ -937,6 +938,7 @@ document.addEventListener('paste', async (e) => {
   const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
   if (!files.length) return;
   e.preventDefault();
+  if (!$('#enrichModal').hidden) { if (!enrich.busy) await runEnrich(await readFileAsDataUrl(files[0])); return; }
   if (!$('#manualModal').hidden) return;
   if (ui.tab === 'msgs') await addShotFiles(files);
   else if (ui.tab === 'map') await addMapFromDataUrl(await readFileAsDataUrl(files[0]));
@@ -1408,7 +1410,7 @@ function thumb(img, crop) {
   return g;
 }
 
-async function isKnownMap(img, crop) {
+async function knownMap(img, crop) {
   const t = thumb(img, crop);
   const ratio = (crop[2] - crop[0]) / (crop[3] - crop[1]);
   for (const m of state.maps.slice(-15)) {
@@ -1418,36 +1420,154 @@ async function isKnownMap(img, crop) {
     if (!other) continue;
     const u = thumb(other, m.crop);
     const diff = t.reduce((sum, v, i) => sum + Math.abs(v - u[i]), 0) / t.length;
-    if (diff < 6) return true;
+    if (diff < 6) return m;
   }
-  return false;
+  return null;
 }
 
 /** Morning: the team leader's map -> placed, area info loaded -> info picture. */
-async function autoMorning({ dataUrl, date }) {
+/**
+ * The team leader's map -> placed, area info loaded -> info picture.
+ * Used by the morning automation and by the "Anreichern" button.
+ *   reuse: a map that is already in the app is used again (button) instead of skipped (automation)
+ *   onStep(step, state, message): progress for 'place', 'info', 'image'
+ */
+async function enrichLeaderMap({ dataUrl, date, frame = ui.frame, reuse = false, onStep = () => {} }) {
   const img = await loadImg(dataUrl);
   const crop = guessCrop(img);
-  if (await isKnownMap(img, crop)) return { ok: true, duplicate: true };
-  const m = await fm.addMap({ date, dataUrl, width: img.naturalWidth, height: img.naturalHeight, crop });
-  state.maps.push(m);
+  let m = await knownMap(img, crop);
+  if (m && !reuse) return { ok: true, duplicate: true };
   showTab('map');
-  await selectMap(m.id);
-  await runAutoGeoref();
-  if (!selectedMap()?.affine) return { ok: false, error: 'Die Karte ließ sich nicht automatisch einpassen – bitte in der App von Hand einpassen und die Infokarte selbst senden.' };
+  if (m) {
+    await selectMap(m.id);
+    if (!m.affine) {
+      onStep('place', 'bad', 'noch nicht eingepasst');
+      return { ok: false, error: 'Diese Karte ist schon in der App, aber noch nicht eingepasst. Bitte unter „Ausgewählte Karte → Von Hand“ einpassen und dann erneut anreichern.' };
+    }
+    onStep('place', 'done', 'schon in der App');
+  } else {
+    onStep('place', 'busy', 'sucht, wo der Ausschnitt in Wien liegt …');
+    m = await fm.addMap({ date, dataUrl, width: img.naturalWidth, height: img.naturalHeight, crop });
+    state.maps.push(m);
+    await selectMap(m.id);
+    await runAutoGeoref();
+    if (!selectedMap()?.affine) {
+      onStep('place', 'bad', 'nicht gefunden');
+      return { ok: false, error: 'Die Karte ließ sich nicht automatisch einpassen. Bitte unter „Ausgewählte Karte → Von Hand“ einpassen (3–4 Kreuzungen anklicken) und dann erneut anreichern – die Karte wird wiedererkannt.' };
+    }
+    onStep('place', 'done', 'eingepasst');
+  }
+  onStep('info', 'busy', 'wird geladen …');
+  if (ui.extras.mapId !== m.id || (!ui.extras.loading && !ui.extras.data)) loadExtras();
   await waitFor(() => ui.extras.mapId === m.id && !ui.extras.loading, 4 * 60000, 'Gebietsinfos');
-  if (!ui.exShown) return { ok: false, error: `Gebietsinfos nicht geladen: ${ui.extras.error || 'unbekannter Fehler'}` };
+  if (!ui.exShown) {
+    onStep('info', 'bad', ui.extras.error || 'nicht geladen');
+    return { ok: false, error: `Gebietsinfos nicht geladen: ${ui.extras.error || 'unbekannter Fehler'}` };
+  }
   const sh = ui.exShown;
-  return {
-    ok: true,
-    image: await infoCardDataUrl(),
-    info: {
-      newBuildings: sh.newBuildings.length,
-      dorms: sh.dorms.length,
-      council: sh.councilHousing.filter((c) => c.lift === 'wahrscheinlich').length,
-      councilMaybe: sh.councilHousing.filter((c) => c.lift === 'möglich').length,
-    },
+  const info = {
+    newBuildings: sh.newBuildings.length,
+    dorms: sh.dorms.length,
+    council: sh.councilHousing.filter((c) => c.lift === 'wahrscheinlich').length,
+    councilMaybe: sh.councilHousing.filter((c) => c.lift === 'möglich').length,
   };
+  onStep('info', 'done', `${info.newBuildings} Neubauten · ${info.dorms} Heime · ${info.council} + ${info.councilMaybe} Gemeindebauten`);
+  onStep('image', 'busy', 'wird gezeichnet …');
+  const image = await infoCardDataUrl(frame);
+  onStep('image', 'done', 'fertig');
+  return { ok: true, image, info, mapId: m.id };
 }
+
+/** Morning automation: like the button, but a map that is already in the app is skipped. */
+function autoMorning({ dataUrl, date }) {
+  return enrichLeaderMap({ dataUrl, date });
+}
+
+// ---------------------------------------------------------------- "Anreichern" by hand
+const enrich = { busy: false, result: null };
+
+function enrichText(info, date) {
+  const parts = [];
+  if (info.newBuildings) parts.push(`${info.newBuildings} ${info.newBuildings === 1 ? 'Neubau' : 'Neubauten'} seit 2011`);
+  if (info.dorms) parts.push(`${info.dorms} ${info.dorms === 1 ? 'Studentenheim' : 'Studentenheime'}`);
+  if (info.council) parts.push(`${info.council} ${info.council === 1 ? 'Gemeindebau' : 'Gemeindebauten'} mit Lift`);
+  if (info.councilMaybe) parts.push(`${info.councilMaybe} mit Lift möglich`);
+  return `Gebietsinfos für ${fmtDate(date)} 📍\n${parts.length ? `Im Gebiet: ${parts.join(', ')}.` : 'Keine Neubauten, Studentenheime oder Gemeindebauten mit Lift im Gebiet gefunden.'}`;
+}
+
+function enrichShow(stage) {
+  $('#enrichInput').hidden = stage !== 'input';
+  $('#enrichSteps').hidden = stage === 'input';
+  $('#enrichResult').hidden = stage !== 'result';
+}
+
+function openEnrich() {
+  if (!$('#enrichDate').value) $('#enrichDate').value = today();
+  if (!enrich.busy) enrichShow(enrich.result ? 'result' : 'input');
+  $('#enrichModal').hidden = false;
+}
+
+async function runEnrich(dataUrl) {
+  if (enrich.busy) return;
+  enrich.busy = true;
+  enrich.result = null;
+  const date = $('#enrichDate').value || today();
+  for (const li of document.querySelectorAll('#enrichSteps li')) { li.className = ''; li.querySelector('.msg').textContent = ''; }
+  enrichShow('steps');
+  const onStep = (step, st, msg) => {
+    const li = document.querySelector(`#enrichSteps li[data-step="${step}"]`);
+    li.className = st;
+    li.querySelector('.msg').textContent = msg || '';
+  };
+  try {
+    const r = await enrichLeaderMap({ dataUrl, date, frame: 'detail', reuse: true, onStep });
+    if (!r.ok) { toast(r.error, true); $('#enrichInput').hidden = false; return; } // steps stay visible, a new try is possible
+    enrich.result = { ...r, date };
+    $('#enrichImg').src = r.image;
+    $('#enrichText').value = enrichText(r.info, date);
+    enrichShow('result');
+  } catch (err) {
+    toast(err.message, true);
+    enrichShow('input');
+  } finally {
+    enrich.busy = false;
+  }
+}
+
+$('#btnEnrich').addEventListener('click', openEnrich);
+$('#btnEnrichClose').addEventListener('click', () => { $('#enrichModal').hidden = true; });
+$('#btnEnrichAgain').addEventListener('click', () => { enrich.result = null; enrichShow('input'); });
+$('#btnEnrichPaste').addEventListener('click', async () => {
+  const dataUrl = await fm.readClipboardImage();
+  if (!dataUrl) { toast('In der Zwischenablage ist kein Bild. In WhatsApp das Bild öffnen, Rechtsklick → Kopieren.', true); return; }
+  await runEnrich(dataUrl);
+});
+$('#enrichFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) await runEnrich(await readFileAsDataUrl(f));
+});
+const enrichDrop = $('#enrichInput');
+enrichDrop.addEventListener('dragover', (e) => { e.preventDefault(); enrichDrop.classList.add('drag'); });
+enrichDrop.addEventListener('dragleave', () => enrichDrop.classList.remove('drag'));
+enrichDrop.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  enrichDrop.classList.remove('drag');
+  const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/'));
+  if (f) await runEnrich(await readFileAsDataUrl(f));
+});
+$('#btnEnrichCopyImg').addEventListener('click', async () => {
+  await fm.exportClipboard(enrich.result.image);
+  toast('Bild in der Zwischenablage – in WhatsApp mit Strg+V einfügen.');
+});
+$('#btnEnrichCopyText').addEventListener('click', async () => {
+  await fm.copyText($('#enrichText').value);
+  toast('Text in der Zwischenablage.');
+});
+$('#btnEnrichSave').addEventListener('click', async () => {
+  const r = await fm.exportSave(enrich.result.image, `Gebietsinfos-${enrich.result.date}.jpg`);
+  if (r.ok) toast(`Gespeichert: ${r.filePath}`);
+});
 
 /** Evening: the day's messages -> houses entered -> day map with house numbers. */
 async function autoEvening({ batches, date }) {

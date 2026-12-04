@@ -50,7 +50,7 @@ test('date separators: only today counts', () => {
 
 test('every automatic post carries the note', () => {
   assert.ok(morningCaption({ newBuildings: 3, dorms: 1, council: 2, councilMaybe: 4 }).endsWith(NOTE));
-  assert.match(morningCaption({ newBuildings: 3, dorms: 1, council: 2, councilMaybe: 0 }), /3 Neubauten seit 2011, 1 Studentenheime, 2 Gemeindebauten mit Lift/);
+  assert.match(morningCaption({ newBuildings: 3, dorms: 1, council: 2, councilMaybe: 0 }), /3 Neubauten seit 2011, 1 Studentenheim, 2 Gemeindebauten mit Lift/);
   assert.ok(eveningCaption({ today: 34, total: 117, unsure: 1, notFound: 2, dateLabel: '28.11.2026' }).endsWith(NOTE));
   assert.ok(NOTE.includes('Automatisch erstellt vom FundraisingKnecht'));
 });

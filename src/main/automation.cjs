@@ -68,9 +68,9 @@ function labelIsToday(label, now = new Date()) {
 
 function morningCaption(info) {
   const parts = [];
-  if (info.newBuildings) parts.push(`${info.newBuildings} Neubauten seit 2011`);
-  if (info.dorms) parts.push(`${info.dorms} Studentenheime`);
-  if (info.council) parts.push(`${info.council} Gemeindebauten mit Lift`);
+  if (info.newBuildings) parts.push(`${info.newBuildings} ${info.newBuildings === 1 ? 'Neubau' : 'Neubauten'} seit 2011`);
+  if (info.dorms) parts.push(`${info.dorms} ${info.dorms === 1 ? 'Studentenheim' : 'Studentenheime'}`);
+  if (info.council) parts.push(`${info.council} ${info.council === 1 ? 'Gemeindebau' : 'Gemeindebauten'} mit Lift`);
   if (info.councilMaybe) parts.push(`${info.councilMaybe} mit Lift möglich`);
   const what = parts.length ? `Im Gebiet: ${parts.join(', ')}.` : 'Keine Neubauten, Studentenheime oder Gemeindebauten mit Lift im Gebiet gefunden.';
   return `Gebietsinfos für heute 📍\n${what}\n\n${NOTE}`;

@@ -1,7 +1,7 @@
 {
   "name": "fundraisingknecht",
   "productName": "FundraisingKnecht",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Besuchte Adressen aus WhatsApp-Screenshots auf die Einsatzkarte eintragen",
   "main": "src/main/main.cjs",
   "private": true,

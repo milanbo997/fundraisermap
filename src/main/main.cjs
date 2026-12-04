@@ -305,6 +305,11 @@ function registerIpc() {
     clipboard.writeImage(nativeImage.createFromDataURL(dataUrl));
     return { ok: true };
   });
+  ipcMain.handle('clipboard:image', () => {
+    const img = clipboard.readImage();
+    return img.isEmpty() ? null : img.toDataURL();
+  });
+  ipcMain.handle('clipboard:text', (_e, text) => { clipboard.writeText(String(text || '')); return { ok: true }; });
 }
 
 function createWindow() {
