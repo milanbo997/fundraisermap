@@ -4,7 +4,8 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { WhatsApp, sameChat, sameName } = require('../src/main/whatsapp.cjs');
-const { Automation, dueJob, cleanConfig, labelIsToday, morningCaption, eveningCaption, NOTE } = require('../src/main/automation.cjs');
+const { Automation, dueJob, cleanConfig, labelIsToday, morningCaption, eveningCaption, NOTE, EVENING_TRIES } = require('../src/main/automation.cjs');
+const { areaSummary } = await import('../src/core/summary.mjs');
 const { parseKeys } = require('../src/main/desktop.cjs');
 
 const at = (hhmm, day = 28) => { const [h, m] = hhmm.split(':').map(Number); return new Date(2026, 10, day, h, m); };
@@ -38,6 +39,15 @@ test('schedule: morning looks every few minutes, evening once', () => {
   assert.equal(dueJob(at('20:30'), cleanConfig({ enabled: false }), {}), null);
 });
 
+test('schedule: a failed evening report is retried after a pause, at most three times', () => {
+  const cfg = cleanConfig({ enabled: true, group: 'Team Wien', leader: 'Teamleiter' });
+  const tried = (n, time) => ({ eveningTries: { date: '2026-11-28', n, at: at(time).getTime() } });
+  assert.equal(dueJob(at('20:35'), cfg, tried(1, '20:30')), null); // pause
+  assert.equal(dueJob(at('20:41'), cfg, tried(1, '20:30')), 'evening');
+  assert.equal(dueJob(at('21:30'), cfg, tried(EVENING_TRIES, '20:55')), null); // gives up for today
+  assert.equal(dueJob(at('20:30'), cfg, { eveningTries: { date: '2026-11-27', n: EVENING_TRIES, at: 0 } }), 'evening'); // yesterday's failures do not count
+});
+
 test('date separators: only today counts', () => {
   const now = at('10:00');
   assert.ok(labelIsToday('Heute', now));
@@ -49,8 +59,12 @@ test('date separators: only today counts', () => {
 });
 
 test('every automatic post carries the note', () => {
-  assert.ok(morningCaption({ newBuildings: 3, dorms: 1, council: 2, councilMaybe: 4 }).endsWith(NOTE));
-  assert.match(morningCaption({ newBuildings: 3, dorms: 1, council: 2, councilMaybe: 0 }), /3 Neubauten seit 2011, 1 Studentenheim, 2 Gemeindebauten mit Lift/);
+  const summary = areaSummary({ newBuildings: 3, dorms: 1, council: 2, councilMaybe: 0 });
+  assert.equal(summary, 'Im Gebiet: 3 Neubauten seit 2011, 1 Studentenheim, 2 Gemeindebauten mit Lift.');
+  assert.equal(areaSummary({ newBuildings: 1, dorms: 0, council: 1, councilMaybe: 4 }), 'Im Gebiet: 1 Neubau seit 2011, 1 Gemeindebau mit Lift, 4 mit Lift möglich.');
+  assert.match(areaSummary({ newBuildings: 0, dorms: 0, council: 0, councilMaybe: 0 }), /^Keine Neubauten/);
+  assert.ok(morningCaption({ summary }).includes(summary));
+  assert.ok(morningCaption({ summary }).endsWith(NOTE));
   assert.ok(eveningCaption({ today: 34, total: 117, unsure: 1, notFound: 2, dateLabel: '28.11.2026' }).endsWith(NOTE));
   assert.ok(NOTE.includes('Automatisch erstellt vom FundraisingKnecht'));
 });
@@ -201,7 +215,7 @@ test('morning job: finds the map, lets the app place it and posts the info pictu
   const { auto, st } = fakeAutomation(w, { enabled: true, mode: 'send' }, (fn, args) => {
     calls.push(fn);
     assert.match(args.dataUrl, /^data:image\/png;base64,/);
-    return { ok: true, image: `data:image/jpeg;base64,${Buffer.from('karte').toString('base64')}`, info: { newBuildings: 3, dorms: 1, council: 1, councilMaybe: 5 } };
+    return { ok: true, image: `data:image/jpeg;base64,${Buffer.from('karte').toString('base64')}`, info: { newBuildings: 3, dorms: 1, council: 1, councilMaybe: 5, summary: 'Im Gebiet: 3 Neubauten seit 2011.' } };
   });
   const r = await auto.run('morning', { now: at('10:00') });
   assert.equal(r.ok, true);
@@ -261,7 +275,7 @@ test('a failing step is logged and reported, nothing is sent', async () => {
   assert.equal(r.ok, false);
   assert.equal(w.sent.length, 0);
   assert.match(auto.log.at(-1).text, /nicht eingepasst/);
-  assert.equal(notes.length, 0);
+  assert.match(notes.at(-1), /nicht eingepasst/); // the user is told that the map needs a hand
 });
 
 test('the scheduler waits while someone works at the PC or the screen is locked', async () => {
@@ -277,4 +291,38 @@ test('the scheduler waits while someone works at the PC or the screen is locked'
   auto.d.idleState = async () => 'idle';
   await auto.tick(at('10:02'));
   assert.equal(ran, 1);
+});
+
+test('evening job: a failure is counted, so the scheduler does not retry without end', async () => {
+  const w = fakeWorld();
+  const { auto, st, notes } = fakeAutomation(w, { enabled: true }, () => ({ ok: false, error: 'Eintragen fehlgeschlagen.' }));
+  for (let i = 1; i <= EVENING_TRIES; i++) {
+    const r = await auto.run('evening', { now: at('20:30') });
+    assert.equal(r.ok, false);
+    assert.equal(st.eveningTries.n, i);
+  }
+  assert.equal(st.eveningDone, undefined);
+  assert.match(notes.at(-1), /gebe ich auf/);
+  assert.equal(dueJob(at('21:00'), cleanConfig({ enabled: true }), st), null);
+});
+
+test('morning job: a map that is already in the app ends the morning looks for today', async () => {
+  const w = fakeWorld();
+  const { auto, st } = fakeAutomation(w, { enabled: true }, () => ({ ok: true, duplicate: true }));
+  const r = await auto.run('morning', { now: at('10:00') });
+  assert.equal(r.duplicate, true);
+  assert.equal(st.morningDone, '2026-11-28');
+  assert.equal(w.sent.length, 0);
+});
+
+test('the picture for Claude is sent with its real type (JPEG after shrinking)', async () => {
+  const w = fakeWorld();
+  const seen = [];
+  const wa = w.make({});
+  wa.shrink = () => ({ mediaType: 'image/jpeg', base64: '', width: 500, height: 400, scale: 0.5 });
+  const look = wa.look;
+  wa.look = async (image) => { seen.push(image.mediaType); return look(image); };
+  await wa.activate();
+  await wa.see();
+  assert.deepEqual(seen, ['image/jpeg']);
 });

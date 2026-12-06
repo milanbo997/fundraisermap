@@ -200,16 +200,23 @@ class Desktop {
     const file = path.join(this.workDir, 'fernsteuerung.ps1');
     fs.mkdirSync(this.workDir, { recursive: true });
     fs.writeFileSync(file, `﻿${SCRIPT}`, 'utf8');
-    this.proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
-    this.proc.stdout.setEncoding('utf8');
-    this.proc.stdout.on('data', (d) => this.onData(d));
+    const proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
+    this.proc = proc;
+    this.buf = '';
+    proc.stdout.setEncoding('utf8');
+    proc.stdout.on('data', (d) => this.onData(d));
     let errText = '';
-    this.proc.stderr.on('data', (d) => { errText = `${errText}${d}`.slice(-2000); });
-    this.proc.on('exit', () => {
-      for (const p of this.pending.values()) p.reject(new Error(`Fernsteuerung beendet${errText ? `: ${errText.trim()}` : ''}`));
-      this.pending.clear();
+    proc.stderr.on('data', (d) => { errText = `${errText}${d}`.slice(-2000); });
+    const ended = (why) => {
+      if (this.proc !== proc) return; // an older process; a new one is already running
       this.proc = null;
-    });
+      for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error(`Fernsteuerung beendet${why ? `: ${why}` : ''}`)); }
+      this.pending.clear();
+    };
+    proc.on('exit', () => ended(errText.trim()));
+    // e.g. PowerShell is missing or blocked: report it instead of crashing the app
+    proc.on('error', (err) => ended(err.message));
+    proc.stdin.on('error', () => {}); // the process went away while we were writing
   }
 
   onData(chunk) {
@@ -238,6 +245,7 @@ class Desktop {
         reject(new Error(`Fernsteuerung antwortet nicht (${cmd})`));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
+      if (!this.proc) { clearTimeout(timer); this.pending.delete(id); reject(new Error('Fernsteuerung konnte nicht gestartet werden.')); return; }
       this.proc.stdin.write(`${JSON.stringify({ id, cmd, args })}\n`);
     });
   }
@@ -264,8 +272,11 @@ class Desktop {
   launch(target) { return this.call('launch', { target }); }
 
   stop() {
-    if (this.proc) { try { this.proc.stdin.end(); this.proc.kill(); } catch { /* already gone */ } }
+    const proc = this.proc;
     this.proc = null;
+    if (proc) { try { proc.stdin.end(); proc.kill(); } catch { /* already gone */ } }
+    for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error('Fernsteuerung beendet')); }
+    this.pending.clear();
   }
 }
 

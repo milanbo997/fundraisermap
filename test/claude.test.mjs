@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { transcribeScreenshot, describeError, MODEL } = require('../src/main/claude.cjs');
+const { transcribeScreenshot, describeError, DEFAULT_MODEL: MODEL } = require('../src/main/claude.cjs');
 
 test('transcribeScreenshot sends the image and parses the structured answer', async () => {
   const sent = [];

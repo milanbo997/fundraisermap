@@ -25,7 +25,7 @@ const hash = (b64) => crypto.createHash('sha1').update(b64).digest('hex');
 const order = (process.env.SHOT_BATCHES || '').split(',').map(Number);
 waShots.forEach((f, i) => shotBatch.set(hash(fs.readFileSync(f).toString('base64')), fixture[order[i] ?? i]));
 
-const db = { settings: { myName: 'Ich', ...(process.env.FRAME ? { exportFrame: process.env.FRAME } : {}) }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
+const db = { settings: { myName: 'Ich', theme: process.env.THEME || 'dark', ...(process.env.FRAME ? { exportFrame: process.env.FRAME } : {}) }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
 if (process.env.SEED) {
   // start from an earlier backup (e.g. the previous shift)
   const seed = JSON.parse(fs.readFileSync(process.env.SEED, 'utf8'));
@@ -33,7 +33,7 @@ if (process.env.SEED) {
   db.visits.push(...seed.visits);
 }
 const areaNames = new Map();
-const state = () => ({ appName: 'FundraisingKnecht', version: '0.3.0', settings: db.settings, maps: db.maps, visits: db.visits, drawings: db.drawings, hasApiKey: true, model: 'claude-haiku-5-5', models: [{ id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }], assetBase: 'https://fm.test/' });
+const state = () => ({ appName: 'FundraisingKnecht', version: '0.3.0', settings: db.settings, maps: db.maps, visits: db.visits, drawings: db.drawings, hasApiKey: true, platform: process.env.PLATFORM || 'linux', model: 'claude-haiku-5-5', models: [{ id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }], assetBase: 'https://fm.test/' });
 
 const api = {
   state: () => state(),
@@ -89,7 +89,7 @@ const api = {
   },
   readClipboardImage: () => (process.env.ENRICH ? `data:image/jpeg;base64,${fs.readFileSync(leaderShot).toString('base64')}` : null),
   copyText: (text) => { fs.writeFileSync(path.join(outDir, 'Text.txt'), text); return { ok: true }; },
-  autoStatus: () => ({ config: { enabled: false, mode: 'probe', group: 'Team Wien', leader: 'Teamleiter', morning: true, morningFrom: '07:00', morningTo: '13:00', interval: 5, evening: true, eveningAt: '20:30' }, running: null, log: [], state: {}, platformOk: false }),
+  autoStatus: () => ({ config: { enabled: false, mode: 'probe', group: 'Team Wien', leader: 'Teamleiter', morning: true, morningFrom: '07:00', morningTo: '13:00', interval: 5, evening: true, eveningAt: '20:30' }, running: null, log: [], state: {}, platformOk: false, startWithWindows: false }),
   onAutoStatus: () => null,
   onAutoCall: () => null,
   exportClipboard: (dataUrl) => {

@@ -10,7 +10,8 @@ function isLineColor(r, g, b) {
   return b - g > 70 && b - r > 25; // blue (r low) to violet (r medium), not cyan (g high)
 }
 
-function components(mask, w, h) {
+/** Connected groups of set pixels: { label: Int32Array (group per pixel, -1 = none), comps: [{ id, n, minX, maxX, minY, maxY }] } */
+export function components(mask, w, h) {
   const label = new Int32Array(w * h).fill(-1);
   const comps = [];
   const stack = [];

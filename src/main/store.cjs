@@ -21,6 +21,8 @@ class Store {
     try {
       const data = { ...EMPTY(), ...JSON.parse(fs.readFileSync(this.file, 'utf8')) };
       data.settings = { ...EMPTY().settings, ...data.settings };
+      // until 0.6 the area cache also held the council housing polygons; they ship with the app now
+      for (const entry of Object.values(data.layercache || {})) delete entry?.data?.councilHousing;
       return data;
     } catch {
       // Keep the damaged file instead of overwriting it with an empty one on the next save.
@@ -49,7 +51,12 @@ class Store {
   getApiKey() {
     if (!this.hasApiKey()) return null;
     const buf = fs.readFileSync(this.keyFile);
-    return this.safeStorage.isEncryptionAvailable() ? this.safeStorage.decryptString(buf) : buf.toString('utf8');
+    try {
+      return this.safeStorage.isEncryptionAvailable() ? this.safeStorage.decryptString(buf) : buf.toString('utf8');
+    } catch {
+      // e.g. the data folder was copied from another PC or Windows user: the key cannot be decrypted there
+      throw new Error('Der gespeicherte API-Schlüssel lässt sich auf diesem PC nicht lesen. Bitte unter Einstellungen neu eintragen.');
+    }
   }
 
   setApiKey(key) {
@@ -142,7 +149,10 @@ class Store {
       version: 1,
       exportedAt: new Date().toISOString(),
       settings: this.data.settings,
-      maps: this.data.maps.map((m) => ({ ...m, image: fs.readFileSync(path.join(this.mapsDir, m.file)).toString('base64') })),
+      // a map whose picture file is gone is left out instead of failing the whole backup
+      maps: this.data.maps.flatMap((m) => {
+        try { return [{ ...m, image: fs.readFileSync(path.join(this.mapsDir, m.file)).toString('base64') }]; } catch { return []; }
+      }),
       visits: this.data.visits,
       drawings: this.data.drawings,
     };
@@ -153,7 +163,7 @@ class Store {
     if (!['FundraisingKnecht', 'FundraiserMap'].includes(backup?.app)) throw new Error('Das ist keine FundraisingKnecht-Sicherung.');
     let maps = 0;
     for (const m of backup.maps || []) {
-      if (this.data.maps.some((x) => x.id === m.id)) continue;
+      if (!m?.id || !m.file || typeof m.image !== 'string' || this.data.maps.some((x) => x.id === m.id)) continue;
       const { image, ...meta } = m;
       fs.writeFileSync(path.join(this.mapsDir, path.basename(meta.file)), Buffer.from(image, 'base64'));
       this.data.maps.push({ ...meta, file: path.basename(meta.file) });
@@ -161,12 +171,12 @@ class Store {
     }
     let drawings = 0;
     for (const d of backup.drawings || []) {
-      if (this.data.drawings.some((x) => x.id === d.id)) continue;
+      if (!d?.id || !Array.isArray(d.coords) || this.data.drawings.some((x) => x.id === d.id)) continue;
       this.data.drawings.push(d);
       drawings++;
     }
     this.save();
-    const { added } = this.addVisits(backup.visits || []);
+    const { added } = this.addVisits((backup.visits || []).filter((v) => v?.date && v.label));
     return { maps, visits: added, drawings };
   }
 

@@ -1,6 +1,7 @@
 // Extra information for the working area:
 //   - new residential buildings since 2011 (Statistik Austria, GWR-Neuerrichtungen atlas: WMS map + feature info)
-//   - council housing (Gemeindebauten, Stadt Wien OGD) with an estimate whether there is a lift
+//   - council housing (Gemeindebauten, Stadt Wien OGD; src/data/gemeindebauten.json) with an estimate
+//     whether there is a lift
 //   - student dorms (list taken over by hand from studium.at, src/data/studentenheime.json)
 const { PNG } = require('pngjs');
 const DORMS = require('../data/studentenheime.json');
@@ -97,20 +98,8 @@ async function newBuildings(fetchFn, [minLon, minLat, maxLon, maxLat]) {
 const isRelevantNewBuilding = (b) => b.status === 'fertiggestellt' && /^Wohngebäude/i.test(b.type);
 
 // ---------------------------------------------------------------- council housing (Stadt Wien)
-const WFS = 'https://data.wien.gv.at/daten/geo';
-const wfs = (fetchFn, layer, props, [minLon, minLat, maxLon, maxLat]) => getJson(fetchFn, `${WFS}?${new URLSearchParams({
-  service: 'WFS', request: 'GetFeature', version: '1.0.0', typeName: `ogdwien:${layer}`, srsName: 'EPSG:4326',
-  outputFormat: 'json', propertyName: props, CQL_FILTER: `BBOX(SHAPE,${minLon},${minLat},${maxLon},${maxLat},'EPSG:4326')`,
-})}`).then((d) => d.features || []);
-
-function inRing([x, y], ring) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
+// All council housing blocks of Vienna with year and floors, downloaded once by tools/build-council.cjs.
+const COUNCIL = require('../data/gemeindebauten.json');
 
 /**
  * Lift estimate from construction year and floors (the public data contain no lift information).
@@ -118,7 +107,7 @@ function inRing([x, y], ring) {
  *   'möglich'        – older/medium-height blocks where Wiener Wohnen has often retrofitted lifts:
  *                      1950–1979 with 4–5 floors, before 1950 with 5+ floors
  *   'unwahrscheinlich' – low buildings
- * The user can correct single buildings (overrides), see applyLiftOverrides.
+ * The user can correct single buildings (settings.liftOverrides, applied in the app window).
  */
 function liftEstimate(year, floors) {
   if (!floors) return !year || year >= 1980 ? 'wahrscheinlich' : year >= 1950 ? 'möglich' : 'unwahrscheinlich';
@@ -127,36 +116,11 @@ function liftEstimate(year, floors) {
   return floors >= 5 ? 'möglich' : 'unwahrscheinlich';
 }
 
-async function councilHousing(fetchFn, bbox) {
-  const blocks = await wfs(fetchFn, 'GEMBAUTENFLOGD', 'OBJECTID,HOFNAME,ADRESSE,BAUJAHR,WOHNUNGSANZAHL,SHAPE', bbox);
-  // Floors only around the council blocks: all buildings of a whole district are too much for one request.
-  const infos = [];
-  const boxes = blocks.map((f) => {
-    const pts = JSON.stringify(f.geometry?.coordinates || []).match(/-?\d+\.\d+,-?\d+\.\d+/g) || [];
-    const xy = pts.map((t) => t.split(',').map(Number));
-    return xy.length ? [Math.min(...xy.map((q) => q[0])), Math.min(...xy.map((q) => q[1])), Math.max(...xy.map((q) => q[0])), Math.max(...xy.map((q) => q[1]))] : null;
-  }).filter(Boolean);
-  for (let i = 0; i < boxes.length; i += 4) {
-    const parts = await Promise.all(boxes.slice(i, i + 4).map((bb) => wfs(fetchFn, 'GEBAEUDEINFOOGD', 'GESCH_ANZ,SHAPE', bb)));
-    infos.push(...parts.flat());
-  }
-  const points = infos.filter((f) => f.geometry?.type === 'Point' && f.properties.GESCH_ANZ).map((f) => ({ p: f.geometry.coordinates, floors: f.properties.GESCH_ANZ }));
-  return blocks.map((f) => {
-    const p = f.properties;
-    const polys = f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates : f.geometry?.type === 'Polygon' ? [f.geometry.coordinates] : [];
-    const floors = Math.max(0, ...points.filter((pt) => polys.some((poly) => inRing(pt.p, poly[0]))).map((pt) => pt.floors)) || null;
-    const year = Number((String(p.BAUJAHR || '').match(/\d{4}/) || [])[0]) || null;
-    return {
-      id: String(p.OBJECTID),
-      name: p.HOFNAME || p.ADRESSE,
-      address: p.ADRESSE,
-      year,
-      apartments: p.WOHNUNGSANZAHL || null,
-      floors,
-      lift: liftEstimate(year, floors),
-      rings: polys.map((poly) => poly[0]),
-    };
-  });
+/** Council housing blocks that touch the bounding box, with the lift estimate. */
+function councilFromBundle([minLon, minLat, maxLon, maxLat]) {
+  return COUNCIL.blocks
+    .filter((c) => c.bbox[0] <= maxLon && c.bbox[2] >= minLon && c.bbox[1] <= maxLat && c.bbox[3] >= minLat)
+    .map(({ bbox: _b, ...c }) => ({ ...c, lift: liftEstimate(c.year, c.floors) }));
 }
 
 // ---------------------------------------------------------------- student dorms
@@ -164,46 +128,26 @@ function dormsIn([minLon, minLat, maxLon, maxLat]) {
   return DORMS.dorms.filter((d) => d.lon >= minLon && d.lon <= maxLon && d.lat >= minLat && d.lat <= maxLat);
 }
 
+const CACHE_DAYS = 30;
+
 /**
- * Everything for a bounding box [minLon, minLat, maxLon, maxLat], cached for 30 days per box.
- * @returns {{ newBuildings, councilHousing, dorms, errors }}
+ * Everything for a bounding box [minLon, minLat, maxLon, maxLat]. Council housing and dorms come from
+ * the lists shipped with the app; only the new buildings are fetched (and cached per box for 30 days).
+ * @returns {Promise<{ newBuildings, councilHousing, dorms, errors, cached? }>}
  */
-// All council housing blocks of Vienna, downloaded once by tools/build-council.cjs (with floors).
-let COUNCIL;
-function councilBundle() {
-  if (COUNCIL === undefined) {
-    try { COUNCIL = require('../data/gemeindebauten.json'); } catch { COUNCIL = null; }
-  }
-  return COUNCIL;
-}
-
-/** Council housing from the bundled list (no internet needed), or null if the list is missing. */
-function councilFromBundle([minLon, minLat, maxLon, maxLat]) {
-  const d = councilBundle();
-  if (!d?.blocks?.length) return null;
-  return d.blocks
-    .filter((c) => c.bbox[0] <= maxLon && c.bbox[2] >= minLon && c.bbox[1] <= maxLat && c.bbox[3] >= minLat)
-    .map(({ bbox: _b, ...c }) => ({ ...c, lift: liftEstimate(c.year, c.floors) }));
-}
-
 async function areaLayers(fetchFn, bbox, cache = {}, { force = false } = {}) {
-  const bundled = councilFromBundle(bbox);
+  const local = { councilHousing: councilFromBundle(bbox), dorms: dormsIn(bbox) };
   const key = bbox.map((v) => v.toFixed(3)).join(',');
   const hit = cache[key];
-  // the lift estimate is recomputed, so a changed rule also applies to cached areas
-  const withLift = (data) => ({ ...data, councilHousing: data.councilHousing.map((c) => ({ ...c, lift: liftEstimate(c.year, c.floors) })) });
-  if (!force && hit && Date.now() - hit.at < 30 * 24 * 3600 * 1000) {
-    const data = withLift(hit.data);
-    return { ...data, councilHousing: bundled || data.councilHousing, dorms: dormsIn(bbox), cached: true };
+  if (!force && hit?.data?.newBuildings && Date.now() - hit.at < CACHE_DAYS * 24 * 3600 * 1000) {
+    return { newBuildings: hit.data.newBuildings, ...local, errors: [], cached: true };
   }
   const errors = [];
-  const [nb, ch] = await Promise.all([
-    newBuildings(fetchFn, bbox).catch((e) => { errors.push(`Neubauten: ${e.message}`); return null; }),
-    bundled || councilHousing(fetchFn, bbox).catch((e) => { errors.push(`Gemeindebauten: ${e.message}`); return null; }),
-  ]);
-  const data = { newBuildings: (nb || []).filter(isRelevantNewBuilding), councilHousing: ch || [] };
-  if (nb && ch) cache[key] = { at: Date.now(), data };
-  return { ...data, dorms: dormsIn(bbox), errors };
+  const found = await newBuildings(fetchFn, bbox).catch((e) => { errors.push(`Neubauten: ${e.message}`); return null; });
+  const relevant = (found || []).filter(isRelevantNewBuilding);
+  if (found) cache[key] = { at: Date.now(), data: { newBuildings: relevant } };
+  // offline: better last month's new buildings than none
+  return { newBuildings: found ? relevant : hit?.data?.newBuildings || [], ...local, errors };
 }
 
 module.exports = { areaLayers, liftEstimate, dotsInPng, isRelevantNewBuilding, councilFromBundle };

@@ -1,5 +1,7 @@
 // Canvas map rendering shared by the live view and the PNG export.
 import { toMerc, applyAffine, invertAffine, TILE_RES0, ORIGIN, groundScale, toLonLat } from '../core/geo.mjs';
+import { components } from '../core/area.mjs';
+import { fmtDate } from './dom.mjs';
 
 export const TILE_MAX_ZOOM = 19;
 
@@ -312,11 +314,6 @@ export function viewForExtent(ext, w, h) {
   return { cx: (ext.minX + ext.maxX) / 2, cy: (ext.minY + ext.maxY) / 2, res, w, h };
 }
 
-function fmtDate(iso) {
-  const [y, m, d] = iso.split('-');
-  return `${d}.${m}.${y}`;
-}
-
 /**
  * Copies the team leader's own markings (blue/violet border, red/pink lines) out of his screenshot:
  * a picture of the same size that is transparent everywhere else.
@@ -342,26 +339,9 @@ export function markingsLayer(img, crop) {
     }
   }
   // drop small pieces (Google's dashed district border, icons): keep only long strokes
-  const seen = new Uint8Array(w * h);
-  const keep = new Uint8Array(w * h);
-  const stack = [];
-  for (let i = 0; i < w * h; i++) {
-    if (!mark[i] || seen[i]) continue;
-    const comp = [];
-    let minX = w, maxX = 0, minY = h, maxY = 0;
-    stack.push(i); seen[i] = 1;
-    while (stack.length) {
-      const p = stack.pop();
-      comp.push(p);
-      const x = p % w, y = (p / w) | 0;
-      if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
-      for (const q of [p - 1, p + 1, p - w, p + w]) {
-        if (q >= 0 && q < w * h && mark[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
-      }
-    }
-    if (Math.max(maxX - minX, maxY - minY) > 0.06 * (x1 - x0)) for (const p of comp) keep[p] = 1;
-  }
-  for (let i = 0; i < w * h; i++) d[i * 4 + 3] = keep[i] ? 255 : 0;
+  const { label, comps } = components(mark, w, h);
+  const long = new Set(comps.filter((c) => Math.max(c.maxX - c.minX, c.maxY - c.minY) > 0.06 * (x1 - x0)).map((c) => c.id));
+  for (let i = 0; i < w * h; i++) d[i * 4 + 3] = long.has(label[i]) ? 255 : 0;
   cx.putImageData(id, 0, 0);
   return c;
 }
@@ -466,7 +446,6 @@ function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
   }
   for (const r of extraRows) {
     // the symbol as on the map, at the start of the row
-    const sym = { councilHousing: [], newBuildings: [], dorms: [] };
     const at = [x + pad + 8 * s, y - 6 * s];
     if (r.kind === 'council' || r.kind === 'councilMaybe') {
       const st = EXTRA_STYLE[r.kind];
@@ -475,8 +454,7 @@ function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
       ctx.fillRect(at[0] - 8 * s, at[1] - 6 * s, 16 * s, 12 * s); ctx.strokeRect(at[0] - 8 * s, at[1] - 6 * s, 16 * s, 12 * s);
       ctx.setLineDash([]);
     } else {
-      if (r.kind === 'new') sym.newBuildings.push({ lon: 0, lat: 0 }); else sym.dorms.push({ lon: 0, lat: 0 });
-      drawExtras(ctx, () => at, sym, s);
+      drawExtras(ctx, () => at, { [r.kind === 'new' ? 'newBuildings' : 'dorms']: [{ lon: 0, lat: 0 }] }, s);
     }
     ctx.fillStyle = '#e8eaed';
     ctx.font = `${Math.round(17 * s)}px "Segoe UI", system-ui, sans-serif`;
@@ -558,5 +536,3 @@ export async function renderExport({ tiles, maps, visits, drawings = [], labels,
   ctx.restore();
   return { canvas, outside: [] };
 }
-
-export { fmtDate };

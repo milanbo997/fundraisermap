@@ -26,7 +26,7 @@ class WhatsApp {
    * @param deps.desktop    Desktop (find, activate, rect, capture, click, wheel, keys, foreground, minimize, launch)
    * @param deps.look       async (image {mediaType, base64, width, height}) -> screen state (see claude.cjs ScreenState)
    * @param deps.clipboard  { readImagePng(), writeImagePng(buf), writeText(s), clear() }
-   * @param deps.shrink     (pngBuffer, maxSide) -> { base64, width, height, scale }  (scale = sent px / screen px)
+   * @param deps.shrink     (pngBuffer, maxSide) -> { mediaType, base64, width, height, scale }  (scale = sent px / screen px)
    * @param deps.crop       (pngBuffer, {x, y, w, h}) -> pngBuffer
    */
   constructor({ desktop, look, clipboard, shrink, crop, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, group, leader, maximize = true }) {
@@ -66,7 +66,7 @@ class WhatsApp {
   async see() {
     const png = await this.desktop.capture(this.rect);
     const img = this.shrink(png, 1560);
-    const st = await this.look({ mediaType: 'image/png', base64: img.base64, width: img.width, height: img.height });
+    const st = await this.look({ mediaType: img.mediaType || 'image/png', base64: img.base64, width: img.width, height: img.height });
     const k = img.scale;
     const pt = (p) => (p ? { x: this.rect.x + p.x / k, y: this.rect.y + p.y / k } : null);
     const box = (b) => (b ? { x0: this.rect.x + b.x0 / k, y0: this.rect.y + b.y0 / k, x1: this.rect.x + b.x1 / k, y1: this.rect.y + b.y1 / k } : null);

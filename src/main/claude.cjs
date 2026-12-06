@@ -10,7 +10,6 @@ const MODELS = {
   'claude-opus-5-5': { label: 'Claude Opus 5.5 – am genauesten', input: 4, output: 20, fallback: true },
 };
 const DEFAULT_MODEL = 'claude-haiku-5-5';
-const MODEL = DEFAULT_MODEL;
 const modelOrDefault = (m) => (MODELS[m] ? m : DEFAULT_MODEL);
 
 /** Estimated cost in US$ of a response's token usage. */
@@ -158,4 +157,4 @@ async function lookAtScreen(apiKey, image, { group, leader } = {}, model = DEFAU
   return { state: response.parsed_output, cost: costOf(m, response.usage) };
 }
 
-module.exports = { transcribeScreenshot, lookAtScreen, ScreenState, describeError, MODEL, MODELS, DEFAULT_MODEL, costOf, modelOrDefault };
+module.exports = { transcribeScreenshot, lookAtScreen, ScreenState, describeError, MODELS, DEFAULT_MODEL, costOf, modelOrDefault };

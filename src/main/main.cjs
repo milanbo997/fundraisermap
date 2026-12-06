@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, net, safeStorage, dialog, clipboard, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, safeStorage, dialog, clipboard, nativeImage, nativeTheme, powerMonitor, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { Store } = require('./store.cjs');
@@ -47,6 +47,7 @@ let store;
 let win;
 let auto = null; // WhatsApp automation
 let quitting = false;
+const TITLEBAR_HEIGHT = 48; // px, the height of the header in style.css
 
 const MIME = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
@@ -98,6 +99,8 @@ async function serveAsset(request) {
     const res = await net.fetch(TILE_SOURCES[layer](z, y, x));
     if (!res.ok) return new Response('tile error', { status: res.status });
     const buf = Buffer.from(await res.arrayBuffer());
+    // never keep an error page or an empty answer as a map tile
+    if (!buf.length || !String(res.headers.get('content-type') || '').startsWith('image/')) return new Response('tile error', { status: 502 });
     fs.mkdirSync(path.dirname(cached), { recursive: true });
     fs.writeFileSync(cached, buf);
     return fileResponse(cached);
@@ -137,7 +140,7 @@ function setupUpdates() {
   setInterval(() => {
     if (update.state !== 'ready' || !auto?.keepRunning() || auto.automation.running) return;
     let idle = 'unknown';
-    try { idle = require('electron').powerMonitor.getSystemIdleState(600); } catch { /* ignore */ }
+    try { idle = powerMonitor.getSystemIdleState(600); } catch { /* ignore */ }
     if (idle !== 'idle' && idle !== 'locked') return;
     quitting = true;
     autoUpdater.quitAndInstall(true, true);
@@ -153,11 +156,39 @@ function publicState() {
     hasApiKey: store.hasApiKey(),
     appName: APP_NAME,
     version: app.getVersion(),
+    platform: process.platform,
     recoveredFile: store.recovered || null,
     model: modelOrDefault(store.data.settings.model),
     models: Object.entries(MODELS).map(([id, m]) => ({ id, label: m.label })),
     assetBase: 'fm://',
   };
+}
+
+const THEMES = ['system', 'light', 'dark'];
+const themeOrDefault = (t) => (THEMES.includes(t) ? t : 'system');
+// Window colours per theme: must match --bg in style.css (title bar buttons are drawn by Windows).
+const CHROME = { dark: { bg: '#0d0f12', symbols: '#e8eaed' }, light: { bg: '#f4f5f7', symbols: '#1c1f23' } };
+const chrome = () => CHROME[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'];
+
+function applyTheme() {
+  nativeTheme.themeSource = themeOrDefault(store.data.settings.theme);
+  if (!win || win.isDestroyed()) return;
+  win.setBackgroundColor(chrome().bg);
+  if (process.platform === 'win32') win.setTitleBarOverlay({ color: chrome().bg, symbolColor: chrome().symbols, height: TITLEBAR_HEIGHT });
+}
+
+/** Runs `fn` over `items`, at most `limit` at a time; results like Promise.allSettled. */
+async function settledPool(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      try { results[i] = { status: 'fulfilled', value: await fn(items[i]) }; } catch (reason) { results[i] = { status: 'rejected', reason }; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }
 
 function dataUrlToBuffer(dataUrl) {
@@ -175,8 +206,9 @@ function registerIpc() {
     if (update.state === 'ready' && autoUpdater) setImmediate(() => { quitting = true; autoUpdater.quitAndInstall(false, true); });
   });
 
-  ipcMain.handle('settings:set', (_e, patch) => {
+  ipcMain.handle('settings:set', (_e, patch = {}) => {
     const clean = {};
+    if ('theme' in patch) clean.theme = themeOrDefault(patch.theme);
     if ('myName' in patch) clean.myName = String(patch.myName || 'Ich').trim() || 'Ich';
     if ('displayMode' in patch) clean.displayMode = patch.displayMode === 'points' ? 'points' : 'lines';
     if ('model' in patch) clean.model = modelOrDefault(patch.model);
@@ -185,6 +217,7 @@ function registerIpc() {
     }
     if ('exportFrame' in patch) clean.exportFrame = ['surroundings', 'detail'].includes(patch.exportFrame) ? patch.exportFrame : 'screenshot';
     store.setSettings(clean);
+    if ('theme' in clean) applyTheme();
     return publicState();
   });
 
@@ -202,14 +235,14 @@ function registerIpc() {
   ipcMain.handle('map:delete', (_e, id) => store.deleteMap(id));
 
   ipcMain.handle('transcribe', async (_e, images) => {
-    const apiKey = store.getApiKey();
+    let apiKey;
+    try { apiKey = store.getApiKey(); } catch (err) { return { ok: false, error: err.message }; }
     if (!apiKey) return { ok: false, error: 'Bitte zuerst unter „Einstellungen“ den Claude-API-Schlüssel eintragen.' };
-    const results = await Promise.allSettled(
-      images.map((dataUrl) => {
-        const { mediaType, bytes } = dataUrlToBuffer(dataUrl);
-        return transcribeScreenshot(apiKey, { mediaType, base64: bytes.toString('base64') }, store.data.settings.model, { withUsage: true });
-      }),
-    );
+    // a few at a time: twenty screenshots at once would run into the API's rate limit
+    const results = await settledPool(images, 4, (dataUrl) => {
+      const { mediaType, bytes } = dataUrlToBuffer(dataUrl);
+      return transcribeScreenshot(apiKey, { mediaType, base64: bytes.toString('base64') }, store.data.settings.model, { withUsage: true });
+    });
     return {
       ok: true,
       cost: results.reduce((sum, r) => sum + (r.status === 'fulfilled' ? r.value.cost : 0), 0),
@@ -265,7 +298,7 @@ function registerIpc() {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Karte speichern',
       defaultPath: path.join(app.getPath('pictures'), suggestedName),
-      filters: [{ name: 'Bild', extensions: ['jpg', 'png'] }],
+      filters: [{ name: 'Bild', extensions: [path.extname(suggestedName).slice(1) || 'jpg'] }],
     });
     if (canceled || !filePath) return { ok: false };
     fs.writeFileSync(filePath, dataUrlToBuffer(dataUrl).bytes);
@@ -319,7 +352,11 @@ function createWindow() {
     minWidth: 1000,
     minHeight: 650,
     title: `${APP_NAME} ${app.getVersion()}`,
-    backgroundColor: '#14171a',
+    backgroundColor: chrome().bg,
+    // Windows: no separate title bar; the app's own header carries the window buttons
+    ...(process.platform === 'win32'
+      ? { titleBarStyle: 'hidden', titleBarOverlay: { color: chrome().bg, symbolColor: chrome().symbols, height: TITLEBAR_HEIGHT } }
+      : {}),
     show: !(HIDDEN && store.data.settings.auto?.enabled),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -372,6 +409,8 @@ app.whenReady().then(() => {
   store = new Store(app.getPath('userData'), safeStorage);
   protocol.handle('fm', handleAsset);
   registerIpc();
+  nativeTheme.themeSource = themeOrDefault(store.data.settings.theme);
+  nativeTheme.on('updated', applyTheme);
   createWindow();
   setupUpdates();
   if (!SMOKE) auto = setupAutomation({ store, getWin: () => win, onQuitRequest: () => { quitting = true; app.quit(); } });

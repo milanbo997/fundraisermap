@@ -99,19 +99,20 @@ function setupAutomation({ store, getWin, onQuitRequest }) {
     },
     idleState: async (s) => { try { return powerMonitor.getSystemIdleState(Math.max(1, s)); } catch { return 'unknown'; } },
     notify: (title, body) => { try { if (Notification.isSupported()) new Notification({ title, body }).show(); } catch { /* no notifications */ } },
-    saveProbe: (what, png, caption) => {
+    saveProbe: (what, image, caption) => {
       const dir = path.join(userData, 'Probelauf');
       fs.mkdirSync(dir, { recursive: true });
       const base = path.join(dir, `${localDate(new Date())}-${what}`);
-      fs.writeFileSync(`${base}.png`, png);
+      const file = `${base}.${image[0] === 0xff && image[1] === 0xd8 ? 'jpg' : 'png'}`;
+      fs.writeFileSync(file, image);
       fs.writeFileSync(`${base}.txt`, caption, 'utf8');
-      return `${base}.png`;
+      return file;
     },
     keepClipboard,
     appendLog: (e) => { try { fs.appendFileSync(logFile, `${e.at} [${e.level}] ${e.text}\n`, 'utf8'); } catch { /* disk full etc. */ } },
     onChange: () => {
       const win = getWin();
-      if (win && !win.isDestroyed()) win.webContents.send('auto:status', automation.status());
+      if (win && !win.isDestroyed()) win.webContents.send('auto:status', status());
       refreshTray();
     },
   });
@@ -135,7 +136,12 @@ function setupAutomation({ store, getWin, onQuitRequest }) {
     ]));
   }
 
-  ipcMain.handle('auto:status', () => automation.status());
+  /** What the settings page shows: the automation's state plus the Windows autostart switch. */
+  function status() {
+    return { ...automation.status(), startWithWindows: !!store.data.settings.startWithWindows };
+  }
+
+  ipcMain.handle('auto:status', () => status());
   ipcMain.handle('auto:config', (_e, patch) => {
     const cfg = cleanConfig({ ...(store.data.settings.auto || {}), ...(patch || {}) });
     store.setSettings({ auto: cfg });
@@ -144,7 +150,7 @@ function setupAutomation({ store, getWin, onQuitRequest }) {
       if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!patch.startWithWindows, args: ['--hidden'] });
     }
     refreshTray();
-    return automation.status();
+    return status();
   });
   ipcMain.handle('auto:run', async (_e, job) => {
     if (!['morning', 'evening'].includes(job)) throw new Error('unbekannter Ablauf');

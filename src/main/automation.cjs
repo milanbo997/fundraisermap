@@ -21,6 +21,10 @@ const DEFAULTS = {
   forceAfterMinutes: 20, // ... or after waiting this long (with a warning beforehand)
 };
 
+// A failed evening report is tried again a few times (each try reads the chat with Claude and costs money).
+const EVENING_TRIES = 3;
+const EVENING_RETRY_MINUTES = 10;
+
 const pad = (n) => String(n).padStart(2, '0');
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const minutesOf = (hhmm) => { const [h, m] = String(hhmm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
@@ -42,12 +46,17 @@ function cleanConfig(c = {}) {
   return out;
 }
 
-/** Which job is due now? `st` = { morningDone, eveningDone, lastMorningLook } (dates YYYY-MM-DD, time ms). */
+/**
+ * Which job is due now?
+ * `st` = { morningDone, eveningDone, lastMorningLook, eveningTries: { date, n, at } } (dates YYYY-MM-DD, times ms).
+ */
 function dueJob(now, cfg, st) {
   if (!cfg.enabled) return null;
   const today = localDate(now);
   const min = now.getHours() * 60 + now.getMinutes();
-  if (cfg.evening && st.eveningDone !== today && min >= minutesOf(cfg.eveningAt) && min < minutesOf(cfg.eveningAt) + 180) return 'evening';
+  const tries = st.eveningTries?.date === today ? st.eveningTries : { n: 0, at: 0 };
+  const eveningOpen = st.eveningDone !== today && tries.n < EVENING_TRIES && now - tries.at >= EVENING_RETRY_MINUTES * 60000;
+  if (cfg.evening && eveningOpen && min >= minutesOf(cfg.eveningAt) && min < minutesOf(cfg.eveningAt) + 180) return 'evening';
   if (cfg.morning && st.morningDone !== today && min >= minutesOf(cfg.morningFrom) && min < minutesOf(cfg.morningTo)
     && (!st.lastMorningLook || now - st.lastMorningLook >= cfg.interval * 60000)) return 'morning';
   return null;
@@ -66,14 +75,9 @@ function labelIsToday(label, now = new Date()) {
   return false; // "Gestern", a weekday, ...
 }
 
+/** `info.summary` is the sentence about the area written by the app window (core/summary.mjs). */
 function morningCaption(info) {
-  const parts = [];
-  if (info.newBuildings) parts.push(`${info.newBuildings} ${info.newBuildings === 1 ? 'Neubau' : 'Neubauten'} seit 2011`);
-  if (info.dorms) parts.push(`${info.dorms} ${info.dorms === 1 ? 'Studentenheim' : 'Studentenheime'}`);
-  if (info.council) parts.push(`${info.council} ${info.council === 1 ? 'Gemeindebau' : 'Gemeindebauten'} mit Lift`);
-  if (info.councilMaybe) parts.push(`${info.councilMaybe} mit Lift möglich`);
-  const what = parts.length ? `Im Gebiet: ${parts.join(', ')}.` : 'Keine Neubauten, Studentenheime oder Gemeindebauten mit Lift im Gebiet gefunden.';
-  return `Gebietsinfos für heute 📍\n${what}\n\n${NOTE}`;
+  return `Gebietsinfos für heute 📍\n${info.summary}\n\n${NOTE}`;
 }
 
 function eveningCaption(info) {
@@ -161,7 +165,16 @@ class Automation {
       return await this.d.keepClipboard(() => (job === 'morning' ? this.morning(wa, cfg, now, manual) : this.evening(wa, cfg, now)));
     } catch (err) {
       this.addLog(`${job === 'morning' ? 'Morgen' : 'Abend'}: ${err.message}`, 'bad');
-      if (job === 'evening') this.d.notify('FundraisingKnecht', `Abendbericht fehlgeschlagen: ${err.message}`);
+      if (job === 'evening') {
+        const st = this.d.getState();
+        const today = localDate(now);
+        const n = (st.eveningTries?.date === today ? st.eveningTries.n : 0) + 1;
+        st.eveningTries = { date: today, n, at: now.getTime() };
+        this.d.saveState(st);
+        const more = !manual && n < EVENING_TRIES ? ` Neuer Versuch in ${EVENING_RETRY_MINUTES} Minuten.` : !manual ? ' Für heute gebe ich auf – bitte von Hand posten.' : '';
+        if (more) this.addLog(more.trim(), 'warn');
+        this.d.notify('FundraisingKnecht', `Abendbericht fehlgeschlagen: ${err.message}${more}`);
+      }
       return { ok: false, error: err.message };
     } finally {
       await wa.restore().catch(() => {});
@@ -196,8 +209,17 @@ class Automation {
     const res = await this.d.askRenderer('morning', { dataUrl: `data:image/png;base64,${png.toString('base64')}`, date: localDate(now) });
     st.handled = [...handled, key].slice(-60);
     this.d.saveState(st);
-    if (res.duplicate) { this.addLog('Diese Karte ist schon in der App – nichts zu tun.'); return { ok: true, found: true, duplicate: true }; }
-    if (!res.ok) throw new Error(res.error || 'Karte konnte nicht verarbeitet werden.');
+    if (res.duplicate) {
+      // someone already put this map into the app (e.g. with "Anreichern"): the reply is theirs to post
+      this.addLog('Diese Karte ist schon in der App – für heute ist nichts mehr zu tun.');
+      st.morningDone = localDate(now);
+      this.d.saveState(st);
+      return { ok: true, found: true, duplicate: true };
+    }
+    if (!res.ok) {
+      this.d.notify('FundraisingKnecht', `Die Karte von ${pick.sender} konnte nicht verarbeitet werden: ${res.error || 'unbekannter Fehler'}`);
+      throw new Error(res.error || 'Karte konnte nicht verarbeitet werden.');
+    }
     const caption = morningCaption(res.info);
     const image = Buffer.from(res.image.split(',')[1], 'base64');
     await this.publish(wa, cfg, image, caption, 'Infokarte');
@@ -248,4 +270,4 @@ class Automation {
   }
 }
 
-module.exports = { Automation, DEFAULTS, NOTE, cleanConfig, dueJob, labelIsToday, morningCaption, eveningCaption, localDate };
+module.exports = { Automation, DEFAULTS, NOTE, EVENING_TRIES, cleanConfig, dueJob, labelIsToday, morningCaption, eveningCaption, localDate };
