@@ -88,9 +88,19 @@ self.onmessage = async (ev) => {
       const inliers = keep(new cv.Mat());
       const A = keep(cv.estimateAffine2D(from, to, inliers, cv.RANSAC, 5, 30000, 0.999, 10));
       if (A.empty()) continue;
+      // How much of the screenshot do the agreeing points cover? (4 x 4 cells of the crop.)
+      // Google Maps' own buttons look the same in every screenshot and match in a few spots only.
+      const [cx0, cy0, cx1, cy1] = crop;
+      const cells = new Set();
       let count = 0;
-      for (let i = 0; i < inliers.rows; i++) if (inliers.data[i]) count++;
-      results.push({ scale: f, affine: Array.from(A.data64F), inliers: count });
+      for (let i = 0; i < inliers.rows; i++) {
+        if (!inliers.data[i]) continue;
+        count++;
+        const gx = Math.min(3, Math.max(0, Math.floor(((src[2 * i] - cx0) / (cx1 - cx0)) * 4)));
+        const gy = Math.min(3, Math.max(0, Math.floor(((src[2 * i + 1] - cy0) / (cy1 - cy0)) * 4)));
+        cells.add(gy * 4 + gx);
+      }
+      results.push({ scale: f, affine: Array.from(A.data64F), inliers: count, cells: cells.size });
       self.postMessage({ progress: true });
       if (count >= 60) break; // clearly found
     }

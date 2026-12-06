@@ -152,12 +152,14 @@ async function route(r) {
   await page.goto('https://fm.test/app/renderer/index.html');
   await page.waitForFunction(() => window.__fmReady === true);
   if (process.env.SNAP_ONLY) {
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(Number(process.env.SNAP_WAIT || 1500));
     await page.screenshot({ path: path.join(outDir, 'start.png') });
     await page.click('nav button[data-tab="settings"]');
+    await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, 'settings.png') });
     await page.locator('#autoCard').screenshot({ path: path.join(outDir, 'settings-auto.png') });
     await page.click('nav button[data-tab="msgs"]');
+    await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, 'msgs-empty.png') });
     await browser.close();
     return;

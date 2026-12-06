@@ -76,6 +76,9 @@ function plausible([a, b, , d, e], minScale = 0.2, maxScale = 5) {
 
 const GOOD_ENOUGH = 40; // inliers at which we stop trying further references
 const MIN_INLIERS = 15;
+// Two screenshots of different areas still share Google Maps' buttons and match there. A real
+// overlap agrees all over the picture: at least this many of 4 x 4 cells.
+const MIN_CELLS_EARLIER = 7;
 
 /**
  * Finds where the screenshot lies. Tries, in this order, until one match is clearly good:
@@ -88,10 +91,10 @@ export async function autoGeoref({ img, crop, center, assetBase, refs = [], radi
   const shot = imageData(img);
   const worker = new Worker(new URL('./georef-worker.js', import.meta.url));
   /** Best plausible match of the screenshot (tried at several sizes) inside `ref`, or null. */
-  const match = (ref, refCrop, scales, minScale, maxScale) => new Promise((resolve) => {
+  const match = (ref, refCrop, scales, minScale, maxScale, minCells = 0) => new Promise((resolve) => {
     worker.onmessage = (ev) => {
       if (ev.data.progress) return;
-      const ok = (ev.data.results || []).filter((r) => r.inliers >= MIN_INLIERS && plausible(r.affine, minScale, maxScale));
+      const ok = (ev.data.results || []).filter((r) => r.inliers >= MIN_INLIERS && r.cells >= minCells && plausible(r.affine, minScale, maxScale));
       resolve(ok.reduce((x, y) => (!x || y.inliers > x.inliers ? y : x), null));
     };
     worker.onerror = () => resolve(null);
@@ -109,7 +112,7 @@ export async function autoGeoref({ img, crop, center, assetBase, refs = [], radi
   try {
     for (const [i, ref] of refs.slice(0, 3).entries()) {
       onProgress(`Vergleich mit früherer Karte ${i + 1} …`);
-      const r = await match(imageData(ref.img), ref.crop, [1, 2, 0.5], 0.2, 5);
+      const r = await match(imageData(ref.img), ref.crop, [1, 2, 0.5], 0.2, 5, MIN_CELLS_EARLIER);
       if (!r) continue;
       found.push({ affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' });
       if (r.inliers >= GOOD_ENOUGH) break;

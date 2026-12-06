@@ -25,6 +25,7 @@ const ui = {
   tab: 'map',
   selectedMapId: null,
   dayFilter: 'all', // 'all' | 'last7' | 'last30' | YYYY-MM-DD
+  areaOnly: true, // show only what lies in the area of the selected map
   labels: false, // house numbers next to the visits
   mode: 'lines', // 'lines' = red lines along the street, 'points'
   frame: 'screenshot', // picture for sharing: 'screenshot' | 'detail' | 'surroundings'
@@ -98,8 +99,29 @@ function inDayFilter(date) {
   return date === ui.dayFilter;
 }
 
-const visibleVisits = () => state.visits.filter((v) => Number.isFinite(v.lon) && inDayFilter(v.date));
-const visibleDrawings = () => state.drawings.filter((d) => inDayFilter(d.date));
+/**
+ * The area a placed map stands for: its screenshot plus a margin (houses just outside still belong
+ * to the shift). Returns a test for [lon, lat]; without a placed map everything belongs.
+ * This keeps the districts apart: the visits of an earlier area never show up on a new map.
+ */
+function areaTest(m = selectedMap()) {
+  if (!ui.areaOnly || !m?.affine) return () => true;
+  const [x0, y0, x1, y1] = m.crop;
+  const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => applyAffine(m.affine, p));
+  const xs = corners.map((c) => c[0]);
+  const ys = corners.map((c) => c[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const margin = Math.max(400, 0.2 * Math.max(maxX - minX, maxY - minY)); // mercator units, 400 is about 270 m
+  return (lonlat) => {
+    const [x, y] = toMerc(lonlat);
+    return x >= minX - margin && x <= maxX + margin && y >= minY - margin && y <= maxY + margin;
+  };
+}
+const placedVisits = () => state.visits.filter((v) => Number.isFinite(v.lon));
+const areaVisits = (inArea = areaTest()) => placedVisits().filter((v) => inArea([v.lon, v.lat]));
+const areaDrawings = (inArea = areaTest()) => state.drawings.filter((d) => d.coords?.length && inArea(d.coords[0]));
+const visibleVisits = () => areaVisits().filter((v) => inDayFilter(v.date));
+const visibleDrawings = () => areaDrawings().filter((d) => inDayFilter(d.date));
 
 /** The selected map, if it is placed, with its picture (for drawing). */
 function shownMaps() {
@@ -505,10 +527,10 @@ function renderMapPanel() {
   $('#opacity').value = m.opacity ?? 1;
 }
 
-/** A map belongs to one day: selecting it shows that day's visits (other days: "Alle Tage"). */
+/** Selecting a map shows everything visited in its area, all days (earlier days in lighter red). */
 function followMapDate(m) {
-  if (!m?.date) return;
-  ui.dayFilter = m.date;
+  if (!m) return;
+  ui.dayFilter = 'all';
   renderFilter();
 }
 
@@ -778,7 +800,7 @@ onClick($('#btnInfoCopy'), async () => {
 
 // ---------------------------------------------------------------- sidebar: visits (filter, legend) and sharing
 function renderFilter() {
-  const dates = [...new Set([...state.visits, ...state.drawings, ...state.maps].map((v) => v.date).filter(Boolean))].sort().reverse();
+  const dates = [...new Set([...areaVisits(), ...areaDrawings()].map((v) => v.date).filter(Boolean))].sort().reverse();
   const opts = [['all', 'Alle Tage'], ['last7', 'Letzte 7 Tage'], ['last30', 'Letzte 30 Tage'], ...dates.map((d) => [d, `Nur ${fmtDate(d)}`])];
   if (!opts.some(([v]) => v === ui.dayFilter)) ui.dayFilter = 'all';
   setChildren($('#dayFilter'), opts.map(([v, t]) => el('option', { value: v, selected: v === ui.dayFilter }, t)));
@@ -797,7 +819,12 @@ function renderLegend() {
     mark.style.background = color;
     return el('div', {}, mark, el('span', {}, fmtDate(date)), el('span', { class: 'count' }, `${n} Häuser${k ? ` + ${k} von Hand` : ''}`));
   });
-  setChildren($('#legend'), rows.length ? rows : el('div', { class: 'none' }, 'Keine Besuche im gewählten Zeitraum.'));
+  const m = selectedMap();
+  const elsewhere = placedVisits().length - areaVisits().length;
+  $('#areaOnlyRow').hidden = !m?.affine || (ui.areaOnly && !elsewhere);
+  setChildren($('#legend'),
+    rows.length ? rows : el('div', { class: 'none' }, m?.affine && ui.areaOnly ? 'Noch keine Besuche in diesem Gebiet.' : 'Keine Besuche im gewählten Zeitraum.'),
+    elsewhere > 0 && ui.areaOnly && m?.affine ? el('div', { class: 'none' }, `${elsewhere} Häuser aus anderen Gebieten sind ausgeblendet.`) : null);
 }
 
 /** Loads street centre lines for the shown visits and turns them into marked street sections. */
@@ -833,6 +860,7 @@ async function setMode(mode) {
 $('#dayFilter').addEventListener('change', (e) => { ui.dayFilter = e.target.value; renderLegend(); refreshSegments(); });
 for (const b of $$('.seg button[data-mode]')) b.addEventListener('click', () => setMode(b.dataset.mode));
 $('#showLabels').addEventListener('change', (e) => { ui.labels = e.target.checked; redraw(); });
+$('#areaOnly').addEventListener('change', (e) => { ui.areaOnly = e.target.checked; renderFilter(); fitAll(); });
 $('#exportFrame').addEventListener('change', async (e) => {
   ui.frame = e.target.value;
   state = await fm.setSettings({ exportFrame: ui.frame });
@@ -1315,7 +1343,6 @@ async function init() {
   const placed = state.maps.filter((m) => m.affine).sort(byDateAsc);
   ui.selectedMapId = (placed.at(-1) || state.maps.at(-1))?.id || null;
   const m = selectedMap();
-  if (m?.date) ui.dayFilter = m.date;
   renderMapList();
   renderMapPanel();
   renderFilter();

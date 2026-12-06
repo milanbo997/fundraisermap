@@ -79,7 +79,6 @@ export function dayColorMap(dates) {
  */
 export function drawScene(ctx, v, layers) {
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
   // `project` (mercator -> pixel) draws onto another picture (the team leader's screenshot) instead of the map view.
   const project = layers.project || ((c) => toScreen(v, c));
   if (!layers.project && !layers.labelsOnly) {
@@ -108,7 +107,7 @@ export function drawScene(ctx, v, layers) {
     // screen = S(merc(px)):  sx = (X - cx)/res + w/2 ; sy = (cy - Y)/res + h/2
     const r = v.res;
     ctx.save();
-    ctx.setTransform(a / r, -d / r, b / r, -e / r, (c - v.cx) / r + v.w / 2, (v.cy - f) / r + v.h / 2);
+    ctx.transform(a / r, -d / r, b / r, -e / r, (c - v.cx) / r + v.w / 2, (v.cy - f) / r + v.h / 2);
     const [x0, y0, x1, y1] = m.crop || [0, 0, m.img.naturalWidth, m.img.naturalHeight];
     ctx.globalAlpha = m.opacity ?? 1;
     ctx.drawImage(m.img, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
