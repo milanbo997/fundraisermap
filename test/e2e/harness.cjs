@@ -149,6 +149,8 @@ async function route(r) {
   page.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });
   await page.route('https://fm.test/**', route);
   await page.addInitScript(STUB);
+  // PLATFORM=darwin: look like a Mac (⌘ instead of Strg)
+  if (process.env.PLATFORM === 'darwin') await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
   await page.goto('https://fm.test/app/renderer/index.html');
   await page.waitForFunction(() => window.__fmReady === true);
   if (process.env.SNAP_ONLY) {
@@ -157,7 +159,7 @@ async function route(r) {
     await page.click('nav button[data-tab="settings"]');
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, 'settings.png') });
-    await page.locator('#autoCard').screenshot({ path: path.join(outDir, 'settings-auto.png') });
+    if (process.env.PLATFORM !== 'darwin') await page.locator('#autoCard').screenshot({ path: path.join(outDir, 'settings-auto.png') });
     await page.click('nav button[data-tab="msgs"]');
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, 'msgs-empty.png') });

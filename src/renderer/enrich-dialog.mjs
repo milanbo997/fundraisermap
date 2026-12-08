@@ -1,7 +1,7 @@
 // Dialog "Teamleiter-Karte anreichern": takes the team leader's screenshot (clipboard, file, drop),
 // shows the three steps while the app works, then offers the picture and the text for WhatsApp.
 import { areaSummary } from '../core/summary.mjs';
-import { $, $$, today, fmtDate, toast, showDialog, hideDialog, readFileAsDataUrl, dropTarget, onClick } from './dom.mjs';
+import { $, $$, PASTE_KEYS, today, fmtDate, toast, showDialog, hideDialog, readFileAsDataUrl, dropTarget, onClick } from './dom.mjs';
 
 const st = { busy: false, result: null, enrich: null };
 
@@ -75,7 +75,7 @@ export function setupEnrichDialog(fm, enrich) {
   dropTarget($('#enrichInput'), async ([f]) => enrichFromDataUrl(await readFileAsDataUrl(f)));
   onClick($('#btnEnrichCopyImg'), async () => {
     await fm.exportClipboard(st.result.image);
-    toast('Bild in der Zwischenablage – in WhatsApp mit Strg+V einfügen.');
+    toast(`Bild in der Zwischenablage – in WhatsApp mit ${PASTE_KEYS} einfügen.`);
   });
   onClick($('#btnEnrichCopyText'), async () => {
     await fm.copyText($('#enrichText').value);

@@ -1,0 +1,119 @@
+name: Build
+
+# Every push: test, self-test and build the Windows installer and the Mac app (downloadable under
+# Actions → Artifacts). If the version in package.json has no GitHub Release yet, both are published
+# as one (tag vX.Y.Z) – the installed apps find it there (Windows updates itself, the Mac shows a hint).
+# So: raise the version -> new release.
+on:
+  push:
+    branches: ['main', 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Selbsttest (App starten)
+        run: npx electron . --smoke-test
+
+      - name: Installationsprogramm bauen
+        run: npx electron-builder --win nsis --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FundraisingKnecht-Windows
+          path: |
+            dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Selbsttest (App starten)
+        run: npx electron . --smoke-test
+
+      # Not signed by Apple (no developer account): only signed "ad hoc", so it runs on Intel and
+      # Apple-Silicon Macs; on the first start macOS asks once (see README).
+      - name: Mac-App bauen
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac --publish never
+
+      - name: Mac-App prüfen (Signatur, startet)
+        run: |
+          APP="dist/mac-universal/FundraisingKnecht.app"
+          codesign --verify --deep --verbose=2 "$APP"
+          lipo -archs "$APP/Contents/MacOS/FundraisingKnecht"
+          "$APP/Contents/MacOS/FundraisingKnecht" --smoke-test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FundraisingKnecht-Mac
+          path: |
+            dist/*.dmg
+            dist/*-mac.zip
+            dist/latest-mac.yml
+          if-no-files-found: error
+
+  # New version number -> GitHub Release with both installers (the installed apps look there).
+  release:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Neue Version veröffentlichen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$VERSION gibt es schon – nichts zu tun."
+            exit 0
+          fi
+          ls -la out
+          echo "Veröffentliche FundraisingKnecht $VERSION …"
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "FundraisingKnecht $VERSION" \
+            --notes "Windows: FundraisingKnecht-Setup-$VERSION.exe – bereits installierte Apps aktualisieren sich automatisch. Mac: FundraisingKnecht-$VERSION.dmg (Intel und Apple Silicon) – öffnen und die App in den Ordner Programme ziehen." \
+            out/*

@@ -194,7 +194,7 @@
         <div id="dropzone" class="dropzone">
           <div class="dz-empty">
             <svg class="ic big"><use href="#i-image" /></svg>
-            <p><kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> → Ausschnitt aus WhatsApp → hier <kbd>Strg</kbd>+<kbd>V</kbd><br />oder Bilder hineinziehen</p>
+            <p id="shotHowto"><kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> → Ausschnitt aus WhatsApp → hier <kbd>Strg</kbd>+<kbd>V</kbd><br />oder Bilder hineinziehen</p>
             <label class="btn small"><svg class="ic"><use href="#i-upload" /></svg>Dateien wählen<input id="shotFiles" type="file" accept="image/*" multiple hidden /></label>
           </div>
           <div id="shots" class="shots"></div>
@@ -264,7 +264,7 @@
         <div class="card-head"><h2><svg class="ic"><use href="#i-palette" /></svg>Darstellung</h2></div>
         <div class="row between">Farbschema
           <div id="themeSelect" class="seg three" role="radiogroup" aria-label="Farbschema">
-            <button data-theme="system">Wie Windows</button>
+            <button data-theme="system" id="themeSystem">Wie Windows</button>
             <button data-theme="light">Hell</button>
             <button data-theme="dark">Dunkel</button>
           </div>

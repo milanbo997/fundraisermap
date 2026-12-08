@@ -45,6 +45,8 @@ async function keepClipboard(fn) {
   }
 }
 
+const SUPPORTED = process.platform === 'win32';
+
 function setupAutomation({ store, getWin, onQuitRequest }) {
   const userData = app.getPath('userData');
   let desktop = null;
@@ -120,6 +122,7 @@ function setupAutomation({ store, getWin, onQuitRequest }) {
   // ---- tray: with the automation on, closing the window keeps the app running
   let tray = null;
   function refreshTray() {
+    if (!SUPPORTED) return;
     const cfg = cleanConfig(store.data.settings.auto);
     if (!cfg.enabled) { if (tray) { tray.destroy(); tray = null; } return; }
     if (!tray) {
@@ -175,6 +178,9 @@ function setupAutomation({ store, getWin, onQuitRequest }) {
     }
   });
 
+  // Remote-controlling WhatsApp Desktop works on Windows only (e.g. after importing a Windows backup
+  // on a Mac the setting may still say "on": nothing runs, no tray, closing the window quits).
+  if (!SUPPORTED) return { automation, keepRunning: () => false, stop: () => {} };
   refreshTray();
   automation.start();
   return {

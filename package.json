@@ -1,14 +1,15 @@
 {
   "name": "fundraisingknecht",
   "productName": "FundraisingKnecht",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Besuchte Adressen aus WhatsApp-Screenshots auf die Einsatzkarte eintragen",
   "main": "src/main/main.cjs",
   "private": true,
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.mjs",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac"
   },
   "build": {
     "appId": "at.fundraisingknecht.app",
@@ -26,6 +27,31 @@
       "artifactName": "FundraisingKnecht-Setup-${version}.${ext}",
       "shortcutName": "FundraisingKnecht",
       "uninstallDisplayName": "FundraisingKnecht"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "artifactName": "FundraisingKnecht-${version}-mac.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false
+    },
+    "dmg": {
+      "title": "FundraisingKnecht ${version}",
+      "artifactName": "FundraisingKnecht-${version}.${ext}"
     },
     "publish": [
       {

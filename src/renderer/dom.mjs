@@ -1,6 +1,10 @@
 // Small helpers for building the page: elements, icons, messages, dialogs, files.
 
 export const $ = (s, root = document) => root.querySelector(s);
+
+/** On a Mac: ⌘ instead of Strg. */
+export const IS_MAC = /Mac/i.test(navigator.platform);
+export const PASTE_KEYS = IS_MAC ? '⌘V' : 'Strg+V';
 export const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 
 const present = (k) => k !== null && k !== undefined && k !== false;

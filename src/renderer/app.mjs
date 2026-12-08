@@ -7,7 +7,7 @@ import { streetSegments, streetKey, chainLines, snapToStreets, pathAlong } from 
 import { areaSummary } from '../core/summary.mjs';
 import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, renderDetailMap, dayColorMap } from './render.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
-import { $, $$, el, icon, setChildren, today, fmtDate, formatCost, toast, confirmDialog, dialogOpen, readFileAsDataUrl, loadImg, imageFiles, dropTarget, onClick } from './dom.mjs';
+import { $, $$, IS_MAC, PASTE_KEYS, el, icon, setChildren, today, fmtDate, formatCost, toast, confirmDialog, dialogOpen, readFileAsDataUrl, loadImg, imageFiles, dropTarget, onClick } from './dom.mjs';
 import { openManualGeoref } from './manual-georef.mjs';
 import { setupEnrichDialog, enrichDialogOpen, enrichFromDataUrl } from './enrich-dialog.mjs';
 import { setupAutomationSettings } from './automation-settings.mjs';
@@ -795,7 +795,7 @@ async function infoCardDataUrl(frame = ui.frame) {
 }
 onClick($('#btnInfoCopy'), async () => {
   await fm.exportClipboard(await infoCardDataUrl());
-  toast('Infokarte in der Zwischenablage – in WhatsApp mit Strg+V einfügen.');
+  toast(`Infokarte in der Zwischenablage – in WhatsApp mit ${PASTE_KEYS} einfügen.`);
 });
 
 // ---------------------------------------------------------------- sidebar: visits (filter, legend) and sharing
@@ -895,7 +895,7 @@ const outsideNote = (outside) => (outside.length
 onClick($('#btnCopy'), async () => {
   const { dataUrl, outside } = await exportPicture();
   await fm.exportClipboard(dataUrl);
-  toast(`Bild in der Zwischenablage – in WhatsApp mit Strg+V einfügen.${outsideNote(outside)}`, outside.length > 0);
+  toast(`Bild in der Zwischenablage – in WhatsApp mit ${PASTE_KEYS} einfügen.${outsideNote(outside)}`, outside.length > 0);
 });
 onClick($('#btnSave'), async () => {
   const { dataUrl, name, outside } = await exportPicture();
@@ -1327,11 +1327,22 @@ window.addEventListener('unhandledrejection', (e) => {
 });
 
 // ---------------------------------------------------------------- start
+/** Mac: ⌘ instead of Strg, the Mac's screenshot keys; the WhatsApp automation only works on Windows. */
+function adaptTextsForMac() {
+  for (const k of $$('kbd')) if (k.textContent === 'Strg') k.textContent = '⌘';
+  $('#shotHowto').innerHTML = '<kbd>⌘</kbd>+<kbd>ctrl</kbd>+<kbd>⇧</kbd>+<kbd>4</kbd> → Ausschnitt aus WhatsApp → hier <kbd>⌘</kbd>+<kbd>V</kbd><br />oder Bilder hineinziehen';
+  $('#themeSystem').textContent = 'Wie macOS';
+  if (state.platform === 'darwin') $('#autoCard').hidden = true;
+}
+
 async function init() {
   state = await fm.state();
   tiles.assetBase = state.assetBase;
   document.title = `${state.appName || 'FundraisingKnecht'} ${state.version || ''}`.trim();
-  document.body.classList.toggle('overlay-controls', state.platform === 'win32'); // window buttons sit in the header
+  // window buttons sit in the header: Windows on the right, macOS on the left
+  document.body.classList.toggle('overlay-controls', state.platform === 'win32');
+  document.body.classList.toggle('mac-controls', state.platform === 'darwin');
+  if (IS_MAC) adaptTextsForMac();
   $('#appVersion').textContent = state.version ? `v${state.version}` : '';
   ui.mode = state.settings.displayMode === 'points' ? 'points' : 'lines';
   ui.frame = ['surroundings', 'detail'].includes(state.settings.exportFrame) ? state.settings.exportFrame : 'screenshot';

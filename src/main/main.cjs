@@ -110,6 +110,10 @@ async function serveAsset(request) {
 
 // ---------------------------------------------------------------- automatic updates (GitHub Releases)
 const update = { state: 'idle', version: null, percent: 0, error: null };
+// macOS: the app is not signed by Apple, so it cannot replace itself. It only says that a new
+// version is there; the button opens the download page.
+const MANUAL_UPDATES = process.platform === 'darwin';
+const RELEASES_URL = 'https://github.com/milanbo997/fundraisermap/releases/latest';
 let autoUpdater = null;
 
 function sendUpdate() {
@@ -125,11 +129,16 @@ function setupUpdates() {
   // only the installed app updates itself (not `npm start`, not the CI self-test)
   if (!app.isPackaged || SMOKE) { update.state = 'dev'; return; }
   ({ autoUpdater } = require('electron-updater'));
-  autoUpdater.autoDownload = true; // download in the background ...
-  autoUpdater.autoInstallOnAppQuit = true; // ... and install when the app is closed, if not restarted earlier
+  autoUpdater.autoDownload = !MANUAL_UPDATES; // download in the background ...
+  autoUpdater.autoInstallOnAppQuit = !MANUAL_UPDATES; // ... and install when the app is closed, if not restarted earlier
   autoUpdater.on('checking-for-update', () => { update.state = 'checking'; sendUpdate(); });
   autoUpdater.on('update-not-available', () => { update.state = 'current'; update.error = null; sendUpdate(); });
-  autoUpdater.on('update-available', (info) => { update.state = 'downloading'; update.version = info.version; update.percent = 0; sendUpdate(); });
+  autoUpdater.on('update-available', (info) => {
+    update.state = MANUAL_UPDATES ? 'available' : 'downloading';
+    update.version = info.version;
+    update.percent = 0;
+    sendUpdate();
+  });
   autoUpdater.on('download-progress', (p) => { update.percent = Math.round(p.percent); sendUpdate(); });
   autoUpdater.on('update-downloaded', (info) => { update.state = 'ready'; update.version = info.version; sendUpdate(); });
   autoUpdater.on('error', (err) => { update.state = 'error'; update.error = String(err?.message || err).split('\n')[0].slice(0, 200); sendUpdate(); });
@@ -166,7 +175,7 @@ function publicState() {
 
 const THEMES = ['system', 'light', 'dark'];
 const themeOrDefault = (t) => (THEMES.includes(t) ? t : 'system');
-// Window colours per theme: must match --bg in style.css (title bar buttons are drawn by Windows).
+// Window colours per theme: must match --bg in style.css (Windows draws its title bar buttons in them).
 const CHROME = { dark: { bg: '#0d0f12', symbols: '#e8eaed' }, light: { bg: '#f4f5f7', symbols: '#1c1f23' } };
 const chrome = () => CHROME[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'];
 
@@ -203,6 +212,7 @@ function registerIpc() {
   ipcMain.handle('update:status', () => ({ ...update, current: app.getVersion() }));
   ipcMain.handle('update:check', async () => { await checkForUpdates(); return { ...update, current: app.getVersion() }; });
   ipcMain.handle('update:install', () => {
+    if (MANUAL_UPDATES) return shell.openExternal(RELEASES_URL);
     if (update.state === 'ready' && autoUpdater) setImmediate(() => { quitting = true; autoUpdater.quitAndInstall(false, true); });
   });
 
@@ -353,10 +363,12 @@ function createWindow() {
     minHeight: 650,
     title: `${APP_NAME} ${app.getVersion()}`,
     backgroundColor: chrome().bg,
-    // Windows: no separate title bar; the app's own header carries the window buttons
+    // No separate title bar: the app's own header carries the window buttons
+    // (Windows: on the right, drawn in the theme's colours; macOS: the three dots on the left).
     ...(process.platform === 'win32'
       ? { titleBarStyle: 'hidden', titleBarOverlay: { color: chrome().bg, symbolColor: chrome().symbols, height: TITLEBAR_HEIGHT } }
       : {}),
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 18, y: 17 } } : {}),
     show: !(HIDDEN && store.data.settings.auto?.enabled),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
