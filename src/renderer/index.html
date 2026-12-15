@@ -95,13 +95,13 @@
 
       <section class="card">
         <div class="card-head"><h2><svg class="ic"><use href="#i-pin" /></svg>Besuche</h2></div>
-        <label class="row between">Zeitraum <select id="dayFilter"></select></label>
         <div class="seg" role="radiogroup" aria-label="Darstellung">
           <button data-mode="lines" class="active">Linien</button>
           <button data-mode="points">Punkte</button>
         </div>
         <label class="switch"><input id="showLabels" type="checkbox" /><span class="track"></span>Hausnummern beschriften</label>
         <label id="areaOnlyRow" class="switch" hidden title="Besuche aus früheren Gebieten bleiben gespeichert, stören aber auf dieser Karte nicht."><input id="areaOnly" type="checkbox" checked /><span class="track"></span>Nur dieses Gebiet</label>
+        <div class="days-head"><span>Angezeigte Tage</span><span id="dayTools" class="row"><button id="daysAll" class="linkbtn">Alle</button><button id="daysNone" class="linkbtn">Keine</button></span></div>
         <div id="legend" class="legend"></div>
       </section>
 

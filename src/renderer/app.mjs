@@ -24,7 +24,7 @@ const areaStreets = new Map(); // rounded centre -> [{ name, chains }] for drawi
 const ui = {
   tab: 'map',
   selectedMapId: null,
-  dayFilter: 'all', // 'all' | 'last7' | 'last30' | YYYY-MM-DD
+  hiddenDays: new Set(), // days ticked off in the list of days (kept per map, see daysOf)
   areaOnly: true, // show only what lies in the area of the selected map
   labels: false, // house numbers next to the visits
   mode: 'lines', // 'lines' = red lines along the street, 'points'
@@ -89,14 +89,26 @@ function loadMapImage(m) {
   return img.ready;
 }
 
+/** The days ticked off are stored with each map ("hiddenDays"): every map keeps its own choice of
+ *  days, and days added later are shown until they are ticked off. */
+function loadHiddenDays() {
+  ui.hiddenDays = new Set(selectedMap()?.hiddenDays || []);
+}
+
+async function saveHiddenDays() {
+  const m = selectedMap();
+  const hiddenDays = [...ui.hiddenDays].sort();
+  if (m) m.hiddenDays = (await fm.updateMap(m.id, { hiddenDays })).hiddenDays;
+}
+
 function inDayFilter(date) {
-  if (ui.dayFilter === 'all') return true;
-  if (ui.dayFilter.startsWith('last')) {
-    const from = new Date();
-    from.setDate(from.getDate() - Number(ui.dayFilter.slice(4)) + 1);
-    return date >= from.toLocaleDateString('sv-SE');
-  }
-  return date === ui.dayFilter;
+  return !ui.hiddenDays.has(date);
+}
+
+/** The single day shown, if exactly one is ticked. */
+function singleShownDay() {
+  const shown = [...new Set([...areaVisits(), ...areaDrawings()].map((v) => v.date))].filter(inDayFilter);
+  return shown.length === 1 ? shown[0] : null;
 }
 
 /**
@@ -417,7 +429,7 @@ async function startDrawing() {
   $('#btnDraw').classList.add('on');
   $('#drawBar').hidden = false;
   canvas.classList.add('drawing');
-  const singleDay = /^\d{4}-/.test(ui.dayFilter) ? ui.dayFilter : null;
+  const singleDay = singleShownDay();
   $('#drawDate').value = singleDay || $('#drawDate').value || today();
   updateDrawBar();
   draw.streets = await streetsForDrawing();
@@ -527,15 +539,15 @@ function renderMapPanel() {
   $('#opacity').value = m.opacity ?? 1;
 }
 
-/** Selecting a map shows everything visited in its area, all days (earlier days in lighter red). */
+/** Selecting a map shows the days ticked for it (at first all days, earlier ones in lighter red). */
 function followMapDate(m) {
   if (!m) return;
-  ui.dayFilter = 'all';
   renderFilter();
 }
 
 async function selectMap(id, { followDate = true } = {}) {
   ui.selectedMapId = id;
+  loadHiddenDays();
   renderMapList();
   renderMapPanel();
   const m = selectedMap();
@@ -803,32 +815,53 @@ onClick($('#btnInfoCopy'), async () => {
 });
 
 // ---------------------------------------------------------------- sidebar: visits (filter, legend) and sharing
+/** All days with visits or drawings in the area, newest first. */
+function areaDays() {
+  return [...new Set([...areaVisits(), ...areaDrawings()].map((v) => v.date).filter(Boolean))].sort().reverse();
+}
+
 function renderFilter() {
-  const dates = [...new Set([...areaVisits(), ...areaDrawings()].map((v) => v.date).filter(Boolean))].sort().reverse();
-  const opts = [['all', 'Alle Tage'], ['last7', 'Letzte 7 Tage'], ['last30', 'Letzte 30 Tage'], ...dates.map((d) => [d, `Nur ${fmtDate(d)}`])];
-  if (!opts.some(([v]) => v === ui.dayFilter)) ui.dayFilter = 'all';
-  setChildren($('#dayFilter'), opts.map(([v, t]) => el('option', { value: v, selected: v === ui.dayFilter }, t)));
   renderLegend();
   refreshSegments();
 }
 
+/** The list of days: tick the days this map shows (also in the pictures for sharing). */
 function renderLegend() {
-  const visits = visibleVisits();
-  const drawings = visibleDrawings();
-  const colors = dayColorMap([...visits, ...drawings].map((v) => v.date));
-  const rows = [...colors].map(([date, color]) => {
-    const n = visits.filter((v) => v.date === date).length;
-    const k = drawings.filter((v) => v.date === date).length;
+  const days = areaDays();
+  const colors = dayColorMap(days.filter(inDayFilter));
+  const rows = days.map((date) => {
+    const n = areaVisits().filter((v) => v.date === date).length;
+    const k = areaDrawings().filter((v) => v.date === date).length;
+    const shown = inDayFilter(date);
     const mark = el('span', { class: ui.mode === 'lines' || !n ? 'dash' : 'dot' });
-    mark.style.background = color;
-    return el('div', {}, mark, el('span', {}, fmtDate(date)), el('span', { class: 'count' }, `${n} Häuser${k ? ` + ${k} von Hand` : ''}`));
+    mark.style.background = shown ? colors.get(date) : 'var(--line-strong)';
+    const box = el('input', { type: 'checkbox', checked: shown });
+    box.addEventListener('change', () => setDayShown(date, box.checked));
+    return el('label', { class: `check day${shown ? '' : ' off'}` }, box, mark, el('span', {}, fmtDate(date)), el('span', { class: 'count' }, `${n} Häuser${k ? ` + ${k} von Hand` : ''}`));
   });
   const m = selectedMap();
   const elsewhere = placedVisits().length - areaVisits().length;
   $('#areaOnlyRow').hidden = !m?.affine || (ui.areaOnly && !elsewhere);
+  const hidden = days.filter((d) => !inDayFilter(d)).length;
+  $('#dayTools').hidden = days.length < 2;
+  $('#daysAll').disabled = !hidden;
+  $('#daysNone').disabled = hidden === days.length;
   setChildren($('#legend'),
-    rows.length ? rows : el('div', { class: 'none' }, m?.affine && ui.areaOnly ? 'Noch keine Besuche in diesem Gebiet.' : 'Keine Besuche im gewählten Zeitraum.'),
+    rows.length ? rows : el('div', { class: 'none' }, m?.affine && ui.areaOnly ? 'Noch keine Besuche in diesem Gebiet.' : 'Noch keine Besuche.'),
+    rows.length && hidden === days.length ? el('div', { class: 'none' }, 'Kein Tag angehakt – auf der Karte ist nichts eingezeichnet.') : null,
     elsewhere > 0 && ui.areaOnly && m?.affine ? el('div', { class: 'none' }, `${elsewhere} Häuser aus anderen Gebieten sind ausgeblendet.`) : null);
+}
+
+async function setDayShown(date, shown) {
+  if (shown) ui.hiddenDays.delete(date); else ui.hiddenDays.add(date);
+  renderFilter();
+  await saveHiddenDays();
+}
+
+async function setAllDaysShown(shown) {
+  ui.hiddenDays = new Set(shown ? [] : areaDays());
+  renderFilter();
+  await saveHiddenDays();
 }
 
 /** Loads street centre lines for the shown visits and turns them into marked street sections. */
@@ -861,7 +894,8 @@ async function setMode(mode) {
   state = await fm.setSettings({ displayMode: ui.mode });
 }
 
-$('#dayFilter').addEventListener('change', (e) => { ui.dayFilter = e.target.value; renderLegend(); refreshSegments(); });
+$('#daysAll').addEventListener('click', () => setAllDaysShown(true));
+$('#daysNone').addEventListener('click', () => setAllDaysShown(false));
 for (const b of $$('.seg button[data-mode]')) b.addEventListener('click', () => setMode(b.dataset.mode));
 $('#showLabels').addEventListener('change', (e) => { ui.labels = e.target.checked; redraw(); });
 $('#areaOnly').addEventListener('change', (e) => { ui.areaOnly = e.target.checked; renderFilter(); fitAll(); });
@@ -1095,7 +1129,7 @@ async function commitRows(rows) {
   renderResults();
   renderSaved();
   const dates = [...new Set(visits.map((v) => v.date))];
-  ui.dayFilter = dates.length === 1 ? dates[0] : 'all';
+  if (dates.some((d) => ui.hiddenDays.delete(d))) await saveHiddenDays(); // what was just added is shown
   // show the map of that day, if there is one
   const dayMap = dates.length === 1 ? state.maps.filter((m) => m.date === dates[0] && m.affine).at(-1) : null;
   if (dayMap && dayMap.id !== ui.selectedMapId) await selectMap(dayMap.id, { followDate: false });
@@ -1294,7 +1328,7 @@ async function eveningReport({ batches, date }) {
   const notFound = ofDay.filter((r) => !r.use).length;
   if (rows.some((r) => r.use)) await commitRows(rows);
   await showDayMap();
-  ui.dayFilter = 'all';
+  if (ui.hiddenDays.delete(date)) await saveHiddenDays();
   renderFilter();
   await refreshSegments();
   const todayCount = state.visits.filter((v) => v.date === date).length;

@@ -83,7 +83,7 @@ class Store {
   updateMap(id, patch) {
     const map = this.data.maps.find((m) => m.id === id);
     if (!map) throw new Error('Karte nicht gefunden');
-    const allowed = ['date', 'crop', 'affine', 'rmsMeters', 'opacity', 'georefMethod'];
+    const allowed = ['date', 'crop', 'affine', 'rmsMeters', 'opacity', 'georefMethod', 'hiddenDays'];
     for (const k of allowed) if (k in patch) map[k] = patch[k];
     this.save();
     return map;

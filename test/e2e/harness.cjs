@@ -153,6 +153,36 @@ async function route(r) {
   if (process.env.PLATFORM === 'darwin') await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
   await page.goto('https://fm.test/app/renderer/index.html');
   await page.waitForFunction(() => window.__fmReady === true);
+  // DAYS=1: tick days off and on in the list of days, switch maps, check the choice stays per map
+  if (process.env.DAYS) {
+    const legend = async () => (await page.$$eval('#legend label.day', (ls) => ls.map((l) => `${l.querySelector('input').checked ? '[x]' : '[ ]'} ${l.textContent.trim()}`))).join(' | ');
+    await page.waitForTimeout(2500);
+    console.log('start:', await legend());
+    await page.screenshot({ path: path.join(outDir, 'days-1.png') });
+    await page.locator('#legend label.day input').first().uncheck();
+    await page.waitForTimeout(1500);
+    console.log('after untick:', await legend(), '| saved:', JSON.stringify(db.maps.map((m) => m.hiddenDays || [])));
+    await page.screenshot({ path: path.join(outDir, 'days-2.png') });
+    await page.locator('#mapList li').nth(1).click();
+    await page.waitForTimeout(1500);
+    console.log('other map:', await legend());
+    await page.locator('#mapList li').nth(0).click();
+    await page.waitForTimeout(1500);
+    console.log('back:', await legend());
+    await page.locator('#mapList li').nth(1).click();
+    await page.waitForTimeout(1500);
+    await page.click('#daysNone');
+    await page.waitForTimeout(800);
+    console.log('none:', await legend(), '|', await page.textContent('#legend'));
+    await page.click('#daysAll');
+    await page.waitForTimeout(800);
+    console.log('all:', await legend());
+    await page.locator('#legend label.day input').nth(1).uncheck();
+    await page.waitForTimeout(2000);
+    await page.screenshot({ path: path.join(outDir, 'days-3.png') });
+    await browser.close();
+    return;
+  }
   // DROP=<picture>: drag a leader's screenshot from the "desktop" onto the map tab
   if (process.env.DROP) {
     const b64 = fs.readFileSync(process.env.DROP).toString('base64');
@@ -221,7 +251,7 @@ async function route(r) {
   const georef = await page.textContent('#georefStatus');
   console.log('georef:', georef, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
   console.log('map:', JSON.stringify(db.maps.at(-1)?.affine), JSON.stringify(db.maps.at(-1)?.crop));
-  console.log('filter after adding map:', await page.inputValue('#dayFilter'));
+  console.log('days after adding map:', (await page.textContent('#legend')).trim());
   if (process.env.INFO_CARD) {
     await page.waitForFunction(() => !/Lade/.test(document.querySelector('#infoStatus').textContent) && !document.querySelector('#btnInfoCopy').disabled, null, { timeout: 180000 });
     console.log('info:', 'neu', await page.textContent('#cntNew'), '| heime', await page.textContent('#cntDorm'), '| gemeindebau', await page.textContent('#cntCouncil'), '|', await page.textContent('#infoStatus'));
@@ -235,7 +265,7 @@ async function route(r) {
     await page.fill('#mapDate', process.env.MAP_DATE);
     await page.dispatchEvent('#mapDate', 'change');
     await page.waitForTimeout(500);
-    console.log('filter after setting map date:', await page.inputValue('#dayFilter'), '| legend:', (await page.textContent('#legend')).trim());
+    console.log('after setting map date | legend:', (await page.textContent('#legend')).trim());
   }
 
   // 2) WhatsApp screenshots -> read -> review
@@ -257,7 +287,9 @@ async function route(r) {
   // 3) map view + export
   await page.waitForTimeout(2500);
   await page.screenshot({ path: path.join(outDir, 'app-map.png') });
-  if (process.env.SHOW_ALL) await page.selectOption('#dayFilter', 'all');
+  if (process.env.SHOW_ALL) await page.click('#daysAll').catch(() => {});
+  // UNTICK=YYYY-MM-DD: take that day off the map
+  if (process.env.UNTICK) await page.locator('#legend label.day', { hasText: process.env.UNTICK.split('-').reverse().join('.') }).locator('input').uncheck();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(outDir, 'app-map-lines.png') });
   const exportAs = async (mode, labels, frame, file) => {
