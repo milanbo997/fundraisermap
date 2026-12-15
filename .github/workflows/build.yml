@@ -1,9 +1,10 @@
 name: Build
 
-# Every push: test, self-test and build the Windows installer and the Mac app (downloadable under
-# Actions → Artifacts). If the version in package.json has no GitHub Release yet, both are published
-# as one (tag vX.Y.Z) – the installed apps find it there (Windows updates itself, the Mac shows a hint).
-# So: raise the version -> new release.
+# Every push: test and build the Windows installer. If the version in package.json has no GitHub
+# Release yet, the Windows installer is published right away (tag vX.Y.Z) – installed apps update
+# themselves from there. The Mac app is built afterwards and added to the same release; if no Mac
+# runner is free, Windows is still released. So: raise the version -> new release.
+# A release without Mac files gets them on the next push or with "Run workflow" (Actions tab).
 on:
   push:
     branches: ['main', 'claude/**']
@@ -13,6 +14,30 @@ permissions:
   contents: write
 
 jobs:
+  # Is this version new, and does its release still lack the Mac app?
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
+      mac: ${{ steps.v.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if ASSETS=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            if echo "$ASSETS" | grep -q '\.dmg$'; then echo "mac=false" >> "$GITHUB_OUTPUT"; else echo "mac=true" >> "$GITHUB_OUTPUT"; fi
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+            echo "mac=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Version $VERSION – neu: $(grep '^new=' "$GITHUB_OUTPUT" | cut -d= -f2), Mac fehlt: $(grep '^mac=' "$GITHUB_OUTPUT" | cut -d= -f2)"
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -45,9 +70,40 @@ jobs:
             dist/latest.yml
           if-no-files-found: error
 
+  # New version number -> GitHub Release with the Windows installer (the installed apps look there).
+  release:
+    needs: [check, windows]
+    if: needs.check.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FundraisingKnecht-Windows
+          path: out
+
+      - name: Neue Version veröffentlichen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$VERSION gibt es schon – nichts zu tun."
+            exit 0
+          fi
+          ls -la out
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "FundraisingKnecht $VERSION" \
+            --notes "Windows: FundraisingKnecht-Setup-$VERSION.exe – bereits installierte Apps aktualisieren sich automatisch. Mac: FundraisingKnecht-$VERSION.dmg (Intel und Apple Silicon, wird nachgereicht, sobald gebaut) – öffnen und die App in den Ordner Programme ziehen." \
+            out/*
+
+  # Mac app, added to the release. Runs after the release, so a missing Mac runner never holds up Windows.
   mac:
-    runs-on: macos-latest
-    timeout-minutes: 40
+    needs: [check, release]
+    if: always() && needs.check.outputs.mac == 'true' && needs.release.result != 'failure'
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -58,9 +114,6 @@ jobs:
 
       - name: Abhängigkeiten installieren
         run: npm ci
-
-      - name: Tests
-        run: npm test
 
       - name: Selbsttest (App starten)
         run: npx electron . --smoke-test
@@ -88,32 +141,13 @@ jobs:
             dist/latest-mac.yml
           if-no-files-found: error
 
-  # New version number -> GitHub Release with both installers (the installed apps look there).
-  release:
-    needs: [windows, mac]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          path: out
-          merge-multiple: true
-
-      - name: Neue Version veröffentlichen
+      - name: Zur Version hinzufügen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release v$VERSION gibt es schon – nichts zu tun."
+          if ! gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Keine Release v$VERSION – Mac-App nur unter Artifacts."
             exit 0
           fi
-          ls -la out
-          echo "Veröffentliche FundraisingKnecht $VERSION …"
-          gh release create "v$VERSION" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "FundraisingKnecht $VERSION" \
-            --notes "Windows: FundraisingKnecht-Setup-$VERSION.exe – bereits installierte Apps aktualisieren sich automatisch. Mac: FundraisingKnecht-$VERSION.dmg (Intel und Apple Silicon) – öffnen und die App in den Ordner Programme ziehen." \
-            out/*
+          gh release upload "v$VERSION" --repo "$GITHUB_REPOSITORY" --clobber dist/*.dmg dist/*-mac.zip dist/latest-mac.yml
