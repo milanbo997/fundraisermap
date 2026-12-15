@@ -2,7 +2,8 @@ const { app, BrowserWindow, ipcMain, protocol, net, safeStorage, dialog, clipboa
 const path = require('node:path');
 const fs = require('node:fs');
 const { Store } = require('./store.cjs');
-const { transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
+const { CLAUDE_CODE, transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
+const claudeCode = require('./claude-code.cjs');
 const { geocodeAll } = require('./geocode.cjs');
 const { streetLines, streetNamesAround, streetsAround } = require('./streets.cjs');
 const { areaLayers } = require('./layers.cjs');
@@ -163,6 +164,8 @@ function publicState() {
     visits: store.data.visits,
     drawings: store.data.drawings || [],
     hasApiKey: store.hasApiKey(),
+    claudeVia: store.claudeVia(),
+    claudeReady: store.claudeVia() === 'code' || store.hasApiKey(),
     appName: APP_NAME,
     version: app.getVersion(),
     platform: process.platform,
@@ -222,6 +225,7 @@ function registerIpc() {
     if ('myName' in patch) clean.myName = String(patch.myName || 'Ich').trim() || 'Ich';
     if ('displayMode' in patch) clean.displayMode = patch.displayMode === 'points' ? 'points' : 'lines';
     if ('model' in patch) clean.model = modelOrDefault(patch.model);
+    if ('claudeVia' in patch) clean.claudeVia = patch.claudeVia === 'code' ? 'code' : 'api';
     if ('liftOverrides' in patch && patch.liftOverrides && typeof patch.liftOverrides === 'object') {
       clean.liftOverrides = Object.fromEntries(Object.entries(patch.liftOverrides).filter(([, v]) => v === 'ja' || v === 'nein'));
     }
@@ -230,6 +234,8 @@ function registerIpc() {
     if ('theme' in clean) applyTheme();
     return publicState();
   });
+
+  ipcMain.handle('claudecode:status', () => claudeCode.status());
 
   ipcMain.handle('apikey:set', (_e, key) => {
     store.setApiKey(key);
@@ -245,13 +251,13 @@ function registerIpc() {
   ipcMain.handle('map:delete', (_e, id) => store.deleteMap(id));
 
   ipcMain.handle('transcribe', async (_e, images) => {
-    let apiKey;
-    try { apiKey = store.getApiKey(); } catch (err) { return { ok: false, error: err.message }; }
-    if (!apiKey) return { ok: false, error: 'Bitte zuerst unter „Einstellungen“ den Claude-API-Schlüssel eintragen.' };
+    let auth;
+    try { auth = store.claudeAuth(CLAUDE_CODE); } catch (err) { return { ok: false, error: err.message }; }
     // a few at a time: twenty screenshots at once would run into the API's rate limit
-    const results = await settledPool(images, 4, (dataUrl) => {
+    // (Claude Code: every request is a program of its own, so fewer in parallel)
+    const results = await settledPool(images, auth === CLAUDE_CODE ? 2 : 4, (dataUrl) => {
       const { mediaType, bytes } = dataUrlToBuffer(dataUrl);
-      return transcribeScreenshot(apiKey, { mediaType, base64: bytes.toString('base64') }, store.data.settings.model, { withUsage: true });
+      return transcribeScreenshot(auth, { mediaType, base64: bytes.toString('base64') }, store.data.settings.model, { withUsage: true });
     });
     return {
       ok: true,

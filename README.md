@@ -22,7 +22,11 @@ Danach aktualisiert sich die App selbst: Sie sucht beim Start und alle 4 Stunden
 
 **Mac** (Intel und Apple Silicon): Von derselben Seite `FundraisingKnecht-x.y.z.dmg` laden, öffnen und *FundraisingKnecht* in den Ordner *Programme* ziehen. Weil die App nicht von Apple geprüft ist, blockiert macOS den ersten Start: einmal versuchen zu öffnen, dann *Systemeinstellungen → Datenschutz & Sicherheit* → ganz unten bei „FundraisingKnecht“ *Dennoch öffnen*. Meldet macOS, die App sei „beschädigt“, hilft im Terminal einmalig `xattr -dr com.apple.quarantine /Applications/FundraisingKnecht.app`. Auf dem Mac installiert sich ein Update nicht selbst: Die App zeigt oben „Version … ist da – Herunterladen“, dann die neue `.dmg` wie oben installieren (die Daten bleiben erhalten). Die WhatsApp-Automatik gibt es auf dem Mac nicht; statt `Strg` gilt `⌘`.
 
-Unter *Einstellungen* einmalig den Claude-API-Schlüssel eintragen (console.anthropic.com → API Keys). Er wird verschlüsselt (Windows-Verschlüsselung bzw. Mac-Schlüsselbund) nur lokal gespeichert. Dort lässt sich auch das Farbschema wählen: hell, dunkel oder wie in Windows eingestellt.
+**Claude-Zugang** (*Einstellungen → Claude*), zwei Wege:
+- **Über Claude Code (Abo):** Die App ruft das auf dem Computer installierte Claude Code auf (`claude -p`, ohne Werkzeuge, in einem leeren Ordner). Kein API-Schlüssel nötig; es zählt zum Nutzungslimit des Claude-Abos, mit dem Claude Code angemeldet ist. Voraussetzung: Claude Code installieren (claude.com/claude-code) und einmal im Terminal `claude` starten und anmelden. *Prüfen* zeigt, ob die App es findet. Ist kein API-Schlüssel gespeichert, ist das die Voreinstellung.
+- **Über API-Schlüssel:** Schlüssel von console.anthropic.com → API Keys eintragen (Abrechnung nach Verbrauch). Er wird verschlüsselt (Windows-Verschlüsselung bzw. Mac-Schlüsselbund) nur lokal gespeichert; die geschätzten Kosten stehen nach jedem Auslesen da.
+
+Beide Wege gelten auch für die WhatsApp-Automatik. In den Einstellungen lässt sich auch das Farbschema wählen: hell, dunkel oder wie in Windows eingestellt.
 
 **Neue Version veröffentlichen:** Versionsnummer in `package.json` erhöhen und pushen – GitHub Actions baut, testet und veröffentlicht automatisch ein Release `vX.Y.Z`, sobald es die Version noch nicht gibt.
 

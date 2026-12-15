@@ -6,7 +6,7 @@ const path = require('node:path');
 const { Desktop } = require('./desktop.cjs');
 const { WhatsApp } = require('./whatsapp.cjs');
 const { Automation, cleanConfig, localDate } = require('./automation.cjs');
-const { lookAtScreen, transcribeScreenshot, describeError } = require('./claude.cjs');
+const { CLAUDE_CODE, lookAtScreen, transcribeScreenshot, describeError } = require('./claude.cjs');
 
 // 32×32 tray icon (red map pin), PNG
 const TRAY_ICON = 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAzklEQVR4nOVWWw7DIAxj0w5Tdv+zlN5m/epUtSOxHRBC8xcSJHHepPTveChC67J8anfvbaN0Uo8twyqRZw/jzHuIAGuckXMJqMZReZNA1Dii5xVRnEv5nkvOko5qpVqsz4avsIj86gy4C3qBJmB5j9yHCbTGfAS8ame7YXgEzIXhDSJmDtSWU2gQqcPnDDMF7G5X9Lg1ECXhyUNFqJJA5OAuYEk0/xH1AkUA9YqJFh0BTzmbqrlScKDmpdItc0Ygpbu36qwYHoEwWn3dh2EHwjJRX8UqZuoAAAAASUVORK5CYII=';
@@ -51,11 +51,7 @@ function setupAutomation({ store, getWin, onQuitRequest }) {
   const userData = app.getPath('userData');
   let desktop = null;
   const getDesktop = () => (desktop ||= new Desktop(userData));
-  const apiKey = () => {
-    const k = store.getApiKey();
-    if (!k) throw new Error('Kein Claude-API-Schlüssel eingetragen (Einstellungen).');
-    return k;
-  };
+  const apiKey = () => store.claudeAuth(CLAUDE_CODE); // the API key, or Claude Code (Einstellungen)
 
   // ---- asking the app window to do a step (place the map, draw the picture)
   let seq = 0;

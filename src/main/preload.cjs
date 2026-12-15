@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('fm', {
   state: () => ipcRenderer.invoke('state'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   setApiKey: (key) => ipcRenderer.invoke('apikey:set', key),
+  claudeCodeStatus: () => ipcRenderer.invoke('claudecode:status'),
   addMap: (map) => ipcRenderer.invoke('map:add', map),
   updateMap: (id, patch) => ipcRenderer.invoke('map:update', id, patch),
   deleteMap: (id) => ipcRenderer.invoke('map:delete', id),

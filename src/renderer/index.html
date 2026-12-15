@@ -180,7 +180,7 @@
     <div class="page">
       <div id="keyNotice" class="notice" hidden>
         <svg class="ic"><use href="#i-key" /></svg>
-        <span>Zum Auslesen der Screenshots braucht die App einen Claude-API-Schlüssel.</span>
+        <span>Zum Auslesen der Screenshots braucht die App Claude Code oder einen Claude-API-Schlüssel.</span>
         <button id="btnKeyNotice" class="btn small">Zu den Einstellungen</button>
       </div>
 
@@ -243,14 +243,26 @@
       <h1>Einstellungen</h1>
 
       <section class="card">
-        <div class="card-head"><h2><svg class="ic"><use href="#i-key" /></svg>Claude-API</h2><span id="keyStatus" class="badge"></span></div>
-        <label class="field">API-Schlüssel
-          <div class="row"><input id="apiKey" class="grow" type="password" placeholder="sk-ant-…" autocomplete="off" /><button id="btnSaveKey" class="btn primary">Speichern</button></div>
-        </label>
+        <div class="card-head"><h2><svg class="ic"><use href="#i-key" /></svg>Claude</h2><span id="keyStatus" class="badge"></span></div>
+        <p class="hint lead">Womit die App die WhatsApp-Screenshots liest:</p>
+        <div class="seg" role="radiogroup" aria-label="Claude-Zugang">
+          <button data-via="code">Über Claude Code (Abo)</button>
+          <button data-via="api">Über API-Schlüssel</button>
+        </div>
+        <div id="viaCode" hidden>
+          <p class="hint">Nutzt das auf diesem Computer installierte und angemeldete <b>Claude Code</b> – kein API-Schlüssel nötig, es zählt zum Nutzungslimit deines Claude-Abos. Installieren und einmal anmelden: im Terminal <code>claude</code> starten.</p>
+          <div class="row"><span id="ccStatus" class="pill grow">Noch nicht geprüft</span><button id="btnCcCheck" class="btn">Prüfen</button></div>
+        </div>
+        <div id="viaApi" hidden>
+          <label class="field">API-Schlüssel
+            <div class="row"><input id="apiKey" class="grow" type="password" placeholder="sk-ant-…" autocomplete="off" /><button id="btnSaveKey" class="btn primary">Speichern</button></div>
+          </label>
+          <p class="hint">Den Schlüssel gibt es unter console.anthropic.com → API Keys (Abrechnung nach Verbrauch, getrennt vom Claude-Abo). Er wird verschlüsselt nur auf diesem PC gespeichert; die geschätzten Kosten stehen nach jedem Auslesen neben dem Knopf.</p>
+        </div>
         <label class="field">Modell zum Auslesen
           <select id="modelSelect"></select>
         </label>
-        <p class="hint">Haiku kostet etwa ein Vierzigstel von Opus und reicht zum Abschreiben der Screenshots; die geschätzten Kosten stehen nach jedem Auslesen neben dem Knopf. Den Schlüssel gibt es unter console.anthropic.com → API Keys (Abrechnung nach Verbrauch, getrennt vom Claude-Abo). Er wird verschlüsselt nur auf diesem PC gespeichert. Die WhatsApp-Screenshots werden zum Auslesen an Anthropic geschickt.</p>
+        <p class="hint">Haiku ist am schnellsten und reicht zum Abschreiben der Screenshots. Die Screenshots werden auf beiden Wegen zum Auslesen an Anthropic geschickt.</p>
       </section>
 
       <section class="card">

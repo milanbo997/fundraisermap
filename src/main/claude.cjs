@@ -1,7 +1,13 @@
-// Reads WhatsApp screenshots with the Claude API and returns the messages as structured data.
+// Reads WhatsApp screenshots with Claude and returns the messages as structured data.
+// Two ways to reach Claude: the Claude API (API key, paid per use) or the Claude Code program
+// installed on this computer (uses its Claude subscription). `auth` is the API key or CLAUDE_CODE.
 const Anthropic = require('@anthropic-ai/sdk');
 const { betaZodOutputFormat } = require('@anthropic-ai/sdk/helpers/beta/zod');
 const { z } = require('zod');
+const claudeCode = require('./claude-code.cjs');
+
+const CLAUDE_CODE = Object.freeze({ claudeCode: true });
+const viaCode = (auth) => auth === CLAUDE_CODE;
 
 // Models the user can choose (Einstellungen). Prices in US$ per million tokens (input / output).
 const MODELS = {
@@ -57,13 +63,17 @@ function clientFor(apiKey) {
 }
 
 /**
- * @param {string} apiKey
+ * @param {string|CLAUDE_CODE} auth
  * @param {{mediaType: string, base64: string}} image
  * @returns {Promise<Array>} messages
  */
-async function transcribeScreenshot(apiKey, image, model = DEFAULT_MODEL, { withUsage = false } = {}) {
-  const client = clientFor(apiKey);
+async function transcribeScreenshot(auth, image, model = DEFAULT_MODEL, { withUsage = false } = {}) {
   const m = modelOrDefault(model);
+  if (viaCode(auth)) {
+    const { data, cost } = await claudeCode.askWithImage({ system: SYSTEM, image, text: 'Transkribiere alle Nachrichten in diesem Screenshot.', schema: Transcript, model: m, effort: 'medium' });
+    return withUsage ? { messages: data.messages, cost } : data.messages;
+  }
+  const client = clientFor(auth);
   const response = await client.beta.messages.parse({
     model: m,
     max_tokens: 16000,
@@ -94,6 +104,7 @@ async function transcribeScreenshot(apiKey, image, model = DEFAULT_MODEL, { with
 }
 
 function describeError(err) {
+  if (err instanceof claudeCode.ClaudeCodeError) return err.message;
   if (err instanceof Anthropic.AuthenticationError) return 'API-Schlüssel ungültig. Bitte unter Einstellungen prüfen.';
   if (err instanceof Anthropic.PermissionDeniedError) return 'Der API-Schlüssel hat keine Berechtigung für dieses Modell.';
   if (err instanceof Anthropic.RateLimitError) return 'Zu viele Anfragen – bitte kurz warten und erneut versuchen.';
@@ -136,9 +147,14 @@ Rate keine Positionen: was nicht eindeutig zu sehen ist, ist null.`;
  * Describes a picture of the WhatsApp window: which view is open and where to click.
  * @param image { mediaType, base64, width, height }
  */
-async function lookAtScreen(apiKey, image, { group, leader } = {}, model = DEFAULT_MODEL) {
-  const client = clientFor(apiKey);
+async function lookAtScreen(auth, image, { group, leader } = {}, model = DEFAULT_MODEL) {
   const m = modelOrDefault(model);
+  const text = `Das Bild ist ${image.width} × ${image.height} Pixel groß. Gesuchte Gruppe: "${group || ''}". Teamleiter: "${leader || ''}".`;
+  if (viaCode(auth)) {
+    const { data, cost } = await claudeCode.askWithImage({ system: SCREEN_SYSTEM, image, text, schema: ScreenState, model: m, effort: 'low' });
+    return { state: data, cost };
+  }
+  const client = clientFor(auth);
   const response = await client.beta.messages.parse({
     model: m,
     max_tokens: 4000,
@@ -149,7 +165,7 @@ async function lookAtScreen(apiKey, image, { group, leader } = {}, model = DEFAU
       role: 'user',
       content: [
         { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.base64 } },
-        { type: 'text', text: `Das Bild ist ${image.width} × ${image.height} Pixel groß. Gesuchte Gruppe: "${group || ''}". Teamleiter: "${leader || ''}".` },
+        { type: 'text', text },
       ],
     }],
   });
@@ -157,4 +173,4 @@ async function lookAtScreen(apiKey, image, { group, leader } = {}, model = DEFAU
   return { state: response.parsed_output, cost: costOf(m, response.usage) };
 }
 
-module.exports = { transcribeScreenshot, lookAtScreen, ScreenState, describeError, MODELS, DEFAULT_MODEL, costOf, modelOrDefault };
+module.exports = { CLAUDE_CODE, transcribeScreenshot, lookAtScreen, ScreenState, describeError, MODELS, DEFAULT_MODEL, costOf, modelOrDefault };

@@ -1078,7 +1078,7 @@ const withDays = (batches, day) => batches.filter(Boolean).map((b) => b.map((m) 
 
 async function readShots() {
   if (!ui.shots.length) { toast('Bitte zuerst WhatsApp-Screenshots einfügen.', true); return; }
-  if (!state.hasApiKey) { toast('Bitte zuerst den Claude-API-Schlüssel eintragen.', true); showTab('settings'); return; }
+  if (!state.claudeReady) { toast('Bitte zuerst in den Einstellungen „Über Claude Code“ wählen oder einen API-Schlüssel eintragen.', true); showTab('settings'); return; }
   const st = $('#readStatus');
   st.className = 'status';
   st.textContent = `${ui.shots.length} Screenshot(s) werden gelesen …`;
@@ -1093,7 +1093,7 @@ async function readShots() {
     ui.rows = await buildRows(batches);
     const failed = res.errors.filter(Boolean).length;
     st.className = failed ? 'status warn' : 'status ok';
-    st.textContent = facts(`${ui.rows.length} Adressen aus ${batches.length} Screenshot(s)`, failed && `${failed} Screenshot(s) fehlgeschlagen`, res.cost && `Kosten: ${formatCost(res.cost)}`);
+    st.textContent = facts(`${ui.rows.length} Adressen aus ${batches.length} Screenshot(s)`, failed && `${failed} Screenshot(s) fehlgeschlagen`, res.cost && state.claudeVia === 'api' && `Kosten: ${formatCost(res.cost)}`);
     renderResults();
   } catch (err) {
     st.className = 'status bad';
@@ -1190,12 +1190,35 @@ function renderSaved() {
 
 // ---------------------------------------------------------------- settings
 function renderSettings() {
-  $('#keyStatus').className = `badge ${state.hasApiKey ? 'ok' : 'warn'}`;
-  $('#keyStatus').textContent = state.hasApiKey ? 'Schlüssel gespeichert' : 'Kein Schlüssel';
-  $('#keyNotice').hidden = state.hasApiKey;
+  const code = state.claudeVia === 'code';
+  for (const b of $$('.seg button[data-via]')) b.classList.toggle('active', b.dataset.via === state.claudeVia);
+  $('#viaCode').hidden = !code;
+  $('#viaApi').hidden = code;
+  $('#keyStatus').className = `badge ${code || state.hasApiKey ? 'ok' : 'warn'}`;
+  $('#keyStatus').textContent = code ? 'Claude Code' : state.hasApiKey ? 'Schlüssel gespeichert' : 'Kein Schlüssel';
+  $('#keyNotice').hidden = state.claudeReady;
   $('#myName').value = state.settings.myName || '';
   setChildren($('#modelSelect'), (state.models || []).map((m) => el('option', { value: m.id, selected: m.id === state.model }, m.label)));
 }
+
+/** Looks whether Claude Code is installed on this computer and shows it. */
+async function checkClaudeCode() {
+  const pill = $('#ccStatus');
+  pill.className = 'pill grow';
+  pill.textContent = 'Suche Claude Code …';
+  const st = await fm.claudeCodeStatus();
+  pill.className = `pill grow ${st.ok ? 'ok' : 'bad'}`;
+  pill.textContent = st.ok ? `Gefunden: Claude Code ${st.version}` : st.error;
+  return st;
+}
+for (const b of $$('.seg button[data-via]')) {
+  b.addEventListener('click', async () => {
+    state = await fm.setSettings({ claudeVia: b.dataset.via });
+    renderSettings();
+    if (state.claudeVia === 'code') await checkClaudeCode();
+  });
+}
+onClick($('#btnCcCheck'), checkClaudeCode);
 
 onClick($('#btnSaveKey'), async () => {
   state = await fm.setApiKey($('#apiKey').value);

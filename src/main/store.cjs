@@ -59,6 +59,21 @@ class Store {
     }
   }
 
+  /** 'code' (Claude Code on this computer) or 'api'; without a choice: the API if a key is saved. */
+  claudeVia() {
+    const v = this.data.settings.claudeVia;
+    return v === 'code' || v === 'api' ? v : this.hasApiKey() ? 'api' : 'code';
+  }
+
+  /** What to reach Claude with: the API key, or CLAUDE_CODE when the settings say "über Claude Code".
+   *  Throws a plain German message if neither is set up. */
+  claudeAuth(CLAUDE_CODE) {
+    if (this.claudeVia() === 'code') return CLAUDE_CODE;
+    const k = this.getApiKey();
+    if (!k) throw new Error('Bitte zuerst unter „Einstellungen“ den Claude-API-Schlüssel eintragen – oder dort „Über Claude Code“ wählen.');
+    return k;
+  }
+
   setApiKey(key) {
     const k = String(key || '').trim();
     if (!k) {

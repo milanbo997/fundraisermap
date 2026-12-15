@@ -33,11 +33,12 @@ if (process.env.SEED) {
   db.visits.push(...seed.visits);
 }
 const areaNames = new Map();
-const state = () => ({ appName: 'FundraisingKnecht', version: '0.3.0', settings: db.settings, maps: db.maps, visits: db.visits, drawings: db.drawings, hasApiKey: true, platform: process.env.PLATFORM || 'linux', model: 'claude-haiku-5-5', models: [{ id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }], assetBase: 'https://fm.test/' });
+const state = () => ({ appName: 'FundraisingKnecht', version: '0.3.0', settings: db.settings, maps: db.maps, visits: db.visits, drawings: db.drawings, hasApiKey: true, claudeVia: db.settings.claudeVia || 'api', claudeReady: true, platform: process.env.PLATFORM || 'linux', model: 'claude-haiku-5-5', models: [{ id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }], assetBase: 'https://fm.test/' });
 
 const api = {
   state: () => state(),
   setSettings: (p) => { db.settings = { ...db.settings, ...p }; return state(); },
+  claudeCodeStatus: async () => ({ ok: true, version: '2.1.347', path: '/usr/bin/claude' }),
   setApiKey: () => state(),
   updateStatus: () => ({ state: 'dev', current: '0.3.0' }),
   checkUpdates: () => ({ state: 'dev', current: '0.3.0' }),
@@ -212,6 +213,9 @@ async function route(r) {
     await page.click('nav button[data-tab="settings"]');
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, 'settings.png') });
+    await page.click('.seg button[data-via="code"]');
+    await page.waitForTimeout(600);
+    await page.locator('#viaCode').locator('xpath=..').screenshot({ path: path.join(outDir, 'settings-claude.png') });
     if (process.env.PLATFORM !== 'darwin') await page.locator('#autoCard').screenshot({ path: path.join(outDir, 'settings-auto.png') });
     await page.click('nav button[data-tab="msgs"]');
     await page.waitForTimeout(400);
