@@ -614,6 +614,10 @@ $('#mapFile').addEventListener('change', async (e) => {
   if (f) await addAndPlaceMap(await readFileAsDataUrl(f));
 });
 $('#btnEmptyFile').addEventListener('click', () => $('#mapFile').click());
+// Leader's screenshots can be dragged from the desktop anywhere onto the map tab; several are added one after another.
+dropTarget($('#tab-map'), async (files) => {
+  for (const f of files) await addAndPlaceMap(await readFileAsDataUrl(f));
+});
 onClick($('#btnEmptyPaste'), async () => {
   const dataUrl = await fm.readClipboardImage();
   if (!dataUrl) throw new Error('In der Zwischenablage ist kein Bild. In WhatsApp das Bild öffnen, Rechtsklick → Kopieren.');

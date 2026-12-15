@@ -153,6 +153,29 @@ async function route(r) {
   if (process.env.PLATFORM === 'darwin') await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
   await page.goto('https://fm.test/app/renderer/index.html');
   await page.waitForFunction(() => window.__fmReady === true);
+  // DROP=<picture>: drag a leader's screenshot from the "desktop" onto the map tab
+  if (process.env.DROP) {
+    const b64 = fs.readFileSync(process.env.DROP).toString('base64');
+    const type = process.env.DROP.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    const before = await page.evaluate(() => document.querySelectorAll('#mapList li').length);
+    const dt = await page.evaluateHandle(([b64, type]) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const d = new DataTransfer();
+      d.items.add(new File([bytes], 'teamleiter.jpg', { type }));
+      return d;
+    }, [b64, type]);
+    await page.dispatchEvent('#map', 'dragenter', { dataTransfer: dt });
+    await page.dispatchEvent('#map', 'dragover', { dataTransfer: dt });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(outDir, 'drop-over.png') });
+    await page.dispatchEvent('#map', 'drop', { dataTransfer: dt });
+    await page.waitForFunction((n) => document.querySelectorAll('#mapList li').length > n, before, { timeout: 15000 });
+    await page.waitForTimeout(Number(process.env.SNAP_WAIT || 8000));
+    console.log('maps before/after:', before, await page.evaluate(() => document.querySelectorAll('#mapList li').length));
+    await page.screenshot({ path: path.join(outDir, 'drop-after.png') });
+    await browser.close();
+    return;
+  }
   if (process.env.SNAP_ONLY) {
     await page.waitForTimeout(Number(process.env.SNAP_WAIT || 1500));
     await page.screenshot({ path: path.join(outDir, 'start.png') });

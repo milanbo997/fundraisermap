@@ -127,15 +127,27 @@ export function loadImg(src) {
 
 export const imageFiles = (list) => [...(list || [])].filter((f) => f.type.startsWith('image/'));
 
-/** Makes `zone` accept dropped pictures: onFiles([File]) */
+/** Makes `zone` accept dropped pictures: onFiles([File]). Highlighted with the class `over` while
+ *  pictures are dragged over it (counted, so moving over its children does not flicker). */
 export function dropTarget(zone, onFiles) {
-  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
-  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  let depth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  zone.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; depth++; zone.classList.add('over'); });
+  zone.addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.stopPropagation(); // the innermost drop target handles it
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  zone.addEventListener('dragleave', () => { if (depth && --depth === 0) zone.classList.remove('over'); });
   zone.addEventListener('drop', (e) => {
     e.preventDefault();
+    e.stopPropagation();
+    depth = 0;
     zone.classList.remove('over');
     const files = imageFiles(e.dataTransfer?.files);
     if (files.length) onFiles(files);
+    else toast('Das ist kein Bild – bitte einen Screenshot (PNG oder JPG) hineinziehen.', true);
   });
 }
 

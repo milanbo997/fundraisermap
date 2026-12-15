@@ -239,6 +239,14 @@ nav button.active .ic { color: var(--accent-text); }
 
 .tab { display: none; flex: 1; min-height: 0; }
 .tab.active { display: flex; animation: tabin .22s ease-out; }
+/* a picture is dragged over the map tab: frame it and say what happens on release */
+#tab-map { position: relative; }
+#tab-map.over::after {
+  content: 'Loslassen, um die Karte hinzuzufügen'; position: absolute; inset: 4px 14px 14px; z-index: 50; pointer-events: none;
+  display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(3px);
+  color: var(--text); font-size: 17px; font-weight: 600;
+}
 @keyframes tabin { from { opacity: 0; transform: translateY(4px); } }
 
 /* ---------- map tab: side bar on the left, the map as a rounded panel */
