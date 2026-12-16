@@ -73,6 +73,7 @@ for (const b of $$('nav button')) b.addEventListener('click', () => showTab(b.da
 const mapUrl = (m) => `${state.assetBase}maps/${m.file}`;
 const mapById = (id) => state.maps.find((m) => m.id === id) || null;
 const selectedMap = () => mapById(ui.selectedMapId);
+const placing = new Map(); // map id -> state of its automatic placement shown in the list (see runAutoGeoref)
 const newestFirst = (maps) => [...maps].sort((a, b) => ((b.createdAt || b.date) > (a.createdAt || a.date) ? 1 : -1));
 
 function loadMapImage(m) {
@@ -515,7 +516,9 @@ function renderMapList() {
     el('img', { src: mapUrl(m), alt: '' }),
     el('div', { class: 'meta' },
       el('span', {}, fmtDate(m.date)),
-      el('span', { class: `chip ${m.affine ? 'ok' : 'warn'}` }, m.affine ? 'eingepasst' : 'nicht eingepasst')))));
+      placing.has(m.id)
+        ? el('span', { class: 'chip' }, placing.get(m.id))
+        : el('span', { class: `chip ${m.affine ? 'ok' : 'warn'}` }, m.affine ? 'eingepasst' : 'nicht eingepasst')))));
 }
 
 function renderMapPanel() {
@@ -574,34 +577,79 @@ async function patchMap(id, patch) {
   redraw();
 }
 
-async function addMapFromDataUrl(dataUrl, date = today()) {
+async function addMapFromDataUrl(dataUrl, date = today(), { select = true } = {}) {
   const img = await loadImg(dataUrl);
   const m = await fm.addMap({ date, dataUrl, width: img.naturalWidth, height: img.naturalHeight, crop: guessCrop(img) });
   state.maps.push(m);
-  await selectMap(m.id);
+  if (select) await selectMap(m.id); else renderMapList();
   return m;
 }
 
 /** A new screenshot from paste, file or the empty state: add it and place it. */
-async function addAndPlaceMap(dataUrl) {
-  const m = await addMapFromDataUrl(dataUrl);
+async function addAndPlaceMap(dataUrl, date = today()) {
+  const m = await addMapFromDataUrl(dataUrl, date);
   toast('Karte hinzugefügt – wird eingepasst …');
   await runAutoGeoref(m);
+}
+
+/** The day a picture file is from: from its name ("WhatsApp Image 2026-11-19 at 08.15.32.jpeg",
+ *  "IMG-20261119-WA0003.jpg", "Screenshot 2026-11-19 …"), else from when the file was saved. */
+function dateOfFile(f) {
+  const n = f.name || '';
+  const m = n.match(/(20\d\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  return f.lastModified ? new Date(f.lastModified).toLocaleDateString('sv-SE') : today();
+}
+
+/** Several screenshots at once (dragged in or chosen): all go into the list right away, each with the
+ *  date of its file, and are then placed one after another in the background. */
+async function addMapFiles(files) {
+  files = imageFiles(files);
+  if (!files.length) return;
+  if (files.length === 1) { await addAndPlaceMap(await readFileAsDataUrl(files[0]), dateOfFile(files[0])); return; }
+  const added = [];
+  for (const [i, f] of files.entries()) {
+    toast(`Karten werden hinzugefügt … ${i + 1} von ${files.length}`);
+    try {
+      added.push(await addMapFromDataUrl(await readFileAsDataUrl(f), dateOfFile(f), { select: false }));
+    } catch (err) {
+      toast(`${f.name}: ${err.message}`, true);
+    }
+  }
+  if (!added.length) return;
+  await selectMap(newestFirst(added)[0].id);
+  toast(`${added.length} Karten hinzugefügt – sie werden jetzt nacheinander eingepasst (je bis zu einer Minute). Du kannst inzwischen weiterarbeiten.`);
+  for (const m of added) runAutoGeoref(m, { quiet: true });
 }
 
 /** The automatic placement that is running or has just failed: { id, text, error? } */
 let georef = null;
 
-/** Placements run one after another: a map added while another is being placed waits for its turn. */
+/** Placements run one after another: a map added while another is being placed waits for its turn.
+ *  `placing`: map id -> what the list shows meanwhile ("wartet …", "wird eingepasst …"). */
 let georefQueue = Promise.resolve();
-function runAutoGeoref(m) {
-  const run = georefQueue.then(() => (mapById(m.id) ? placeMap(m) : false));
+function runAutoGeoref(m, { quiet = false } = {}) {
+  placing.set(m.id, 'wartet …');
+  renderMapList();
+  const run = georefQueue.then(async () => {
+    if (!mapById(m.id)) return false; // deleted while waiting
+    placing.set(m.id, 'wird eingepasst …');
+    renderMapList();
+    return placeMap(m, { quiet });
+  }).finally(() => {
+    placing.delete(m.id);
+    renderMapList();
+    if (!placing.size && quiet) {
+      const open = state.maps.filter((x) => !x.affine).length;
+      toast(open ? `Fertig – ${open} Karte(n) konnten nicht eingepasst werden (in der Liste gelb markiert).` : 'Fertig – alle Karten sind eingepasst.', !!open);
+    }
+  });
   georefQueue = run.catch(() => false);
   return run;
 }
 
 /** Finds where the screenshot lies and saves the placement. Resolves to true if it worked. */
-async function placeMap(m) {
+async function placeMap(m, { quiet = false } = {}) {
   const progress = (text, error = false) => { georef = { id: m.id, text, error }; renderMapPanel(); };
   progress('Suche, wo der Screenshot liegt …');
   try {
@@ -621,7 +669,7 @@ async function placeMap(m) {
     georef = null;
     await patchMap(m.id, { affine: res.affine, rmsMeters: null, georefMethod: 'auto' });
     if (ui.selectedMapId === m.id) fitAll();
-    toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte, über ${res.via}).`);
+    if (!quiet) toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte, über ${res.via}).`);
     return true;
   } catch (err) {
     progress(err.message, true); // stays until the next try or a placement by hand
@@ -630,15 +678,13 @@ async function placeMap(m) {
 }
 
 $('#mapFile').addEventListener('change', async (e) => {
-  const files = imageFiles(e.target.files);
+  const files = [...e.target.files];
   e.target.value = '';
-  for (const f of files) await addAndPlaceMap(await readFileAsDataUrl(f));
+  await addMapFiles(files);
 });
 $('#btnEmptyFile').addEventListener('click', () => $('#mapFile').click());
 // Leader's screenshots can be dragged from the desktop anywhere onto the map tab; several are added one after another.
-dropTarget($('#tab-map'), async (files) => {
-  for (const f of files) await addAndPlaceMap(await readFileAsDataUrl(f));
-});
+dropTarget($('#tab-map'), addMapFiles);
 onClick($('#btnEmptyPaste'), async () => {
   const dataUrl = await fm.readClipboardImage();
   if (!dataUrl) throw new Error('In der Zwischenablage ist kein Bild. In WhatsApp das Bild öffnen, Rechtsklick → Kopieren.');

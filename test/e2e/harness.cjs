@@ -188,15 +188,14 @@ async function route(r) {
   }
   // DROP=<picture>: drag a leader's screenshot from the "desktop" onto the map tab
   if (process.env.DROP) {
-    const b64 = fs.readFileSync(process.env.DROP).toString('base64');
-    const type = process.env.DROP.endsWith('.png') ? 'image/png' : 'image/jpeg';
-    const before = await page.evaluate(() => document.querySelectorAll('#mapList li').length);
-    const dt = await page.evaluateHandle(([b64, type]) => {
-      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    // several pictures: DROP=a.jpg|b.jpg|… (the file names count: the app reads the date from them)
+    const pics = process.env.DROP.split('|').map((f) => ({ name: path.basename(f), b64: fs.readFileSync(f).toString('base64'), type: f.endsWith('.png') ? 'image/png' : 'image/jpeg' }));
+    const before = db.maps.length;
+    const dt = await page.evaluateHandle((pics) => {
       const d = new DataTransfer();
-      d.items.add(new File([bytes], 'teamleiter.jpg', { type }));
+      for (const p of pics) d.items.add(new File([Uint8Array.from(atob(p.b64), (c) => c.charCodeAt(0))], p.name, { type: p.type, lastModified: Date.UTC(2026, 10, 25) }));
       return d;
-    }, [b64, type]);
+    }, pics);
     await page.dispatchEvent('#map', 'dragenter', { dataTransfer: dt });
     await page.dispatchEvent('#map', 'dragover', { dataTransfer: dt });
     await page.waitForTimeout(300);
@@ -205,10 +204,12 @@ async function route(r) {
     await page.dispatchEvent('#map', 'drop', { dataTransfer: dt });
     // DROP_AGAIN=1: drop the same picture again while the first is still being placed
     if (process.env.DROP_AGAIN) { await page.waitForTimeout(700); await page.dispatchEvent('#map', 'drop', { dataTransfer: dt }); }
-    const want = before + (process.env.DROP_AGAIN ? 2 : 1);
-    await page.waitForFunction((n) => document.querySelectorAll('#mapList li').length >= n, want, { timeout: 15000 });
-    for (let i = 0; i < 240 && !(db.maps.length >= want && db.maps.slice(before).every((m) => m.affine)); i++) await page.waitForTimeout(1000);
-    console.log('placed:', db.maps.slice(before).map((m) => (m.affine ? 'ja' : 'nein')).join(', '), `${((Date.now() - t0) / 1000).toFixed(0)} s`, '|', await page.textContent('#georefStatus'));
+    const want = before + pics.length * (process.env.DROP_AGAIN ? 2 : 1);
+    for (let i = 0; i < 60 && db.maps.length < want; i++) await page.waitForTimeout(500);
+    console.log('in der Liste nach', ((Date.now() - t0) / 1000).toFixed(0), 's:', db.maps.length - before, 'Karten, Daten:', db.maps.slice(before).map((m) => m.date).join(', '));
+    await page.screenshot({ path: path.join(outDir, 'drop-list.png') });
+    for (let i = 0; i < 600 && !(db.maps.length >= want && db.maps.slice(before).every((m) => m.affine)); i++) await page.waitForTimeout(1000);
+    console.log('placed:', db.maps.slice(before).map((m) => (m.affine ? 'ja' : 'nein')).join(', '), `${((Date.now() - t0) / 1000).toFixed(0)} s`, '|', await page.textContent('#toast'));
     await page.waitForTimeout(1500);
     console.log('maps before/after:', before, await page.evaluate(() => document.querySelectorAll('#mapList li').length));
     await page.screenshot({ path: path.join(outDir, 'drop-after.png') });
