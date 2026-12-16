@@ -173,4 +173,33 @@ async function lookAtScreen(auth, image, { group, leader } = {}, model = DEFAULT
   return { state: response.parsed_output, cost: costOf(m, response.usage) };
 }
 
-module.exports = { CLAUDE_CODE, transcribeScreenshot, lookAtScreen, ScreenState, describeError, MODELS, DEFAULT_MODEL, costOf, modelOrDefault };
+// ---------------------------------------------------------------- where in Vienna is a leader's map?
+const MapStreets = z.object({
+  district: z.string().nullable().describe('Bezirksname oder -nummer, falls auf der Karte zu lesen (z.B. "Favoriten", "10."); sonst null'),
+  streets: z.array(z.object({
+    name: z.string().describe('Straßenname exakt wie beschriftet, z.B. "Laxenburger Straße"'),
+    number: z.string().nullable().describe('Hausnummer, nur wenn direkt an dieser Straße eine steht; sonst null'),
+  })).describe('Bis zu 10 gut lesbare Straßen- und Platznamen, über die ganze Karte verteilt'),
+});
+
+const MAP_SYSTEM = `Du siehst einen Kartenausschnitt (Google Maps, oft Satellitenansicht) eines Gebiets in Wien.
+Schreibe die Straßen- und Platznamen ab, die als Beschriftung auf der Karte stehen – möglichst aus verschiedenen Teilen des Bildes.
+Keine Geschäfte, Lokale, Haltestellen oder Sehenswürdigkeiten. Nichts raten: nur, was klar zu lesen ist.`;
+
+/** Street names written on a map screenshot, to find roughly where it lies. */
+async function readMapStreets(auth, image, model = DEFAULT_MODEL) {
+  const m = modelOrDefault(model);
+  const text = 'Welche Straßennamen stehen auf dieser Karte?';
+  if (viaCode(auth)) return (await claudeCode.askWithImage({ system: MAP_SYSTEM, image, text, schema: MapStreets, model: m, effort: 'low' })).data;
+  const response = await clientFor(auth).beta.messages.parse({
+    model: m,
+    max_tokens: 2000,
+    output_config: { format: betaZodOutputFormat(MapStreets), effort: 'low' },
+    system: MAP_SYSTEM,
+    messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.base64 } }, { type: 'text', text }] }],
+  });
+  if (!response.parsed_output) throw new Error('Straßennamen konnten nicht gelesen werden.');
+  return response.parsed_output;
+}
+
+module.exports = { readMapStreets, CLAUDE_CODE, transcribeScreenshot, lookAtScreen, ScreenState, describeError, MODELS, DEFAULT_MODEL, costOf, modelOrDefault };

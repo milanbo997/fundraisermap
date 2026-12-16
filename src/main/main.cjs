@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, protocol, net, safeStorage, dialog, clipboa
 const path = require('node:path');
 const fs = require('node:fs');
 const { Store } = require('./store.cjs');
-const { CLAUDE_CODE, transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
+const { CLAUDE_CODE, readMapStreets, transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
 const claudeCode = require('./claude-code.cjs');
 const { geocodeAll } = require('./geocode.cjs');
 const { streetLines, streetNamesAround, streetsAround } = require('./streets.cjs');
@@ -157,6 +157,22 @@ function setupUpdates() {
   }, 10 * 60 * 1000);
 }
 
+/** Middle of the geocoded streets that lie close together (a misread name elsewhere is left out). */
+function locateFromHits(hits, names) {
+  if (!hits.length) return null;
+  const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+  const mid = [median(hits.map((h) => h.lon)), median(hits.map((h) => h.lat))];
+  const km = (h) => Math.hypot((h.lon - mid[0]) * 74.4, (h.lat - mid[1]) * 111.2); // km per degree in Vienna
+  const close = hits.filter((h) => km(h) <= 1.5);
+  if (close.length < Math.min(2, hits.length)) return null;
+  return {
+    center: [close.reduce((a, h) => a + h.lon, 0) / close.length, close.reduce((a, h) => a + h.lat, 0) / close.length],
+    streets: close.length,
+    read: names.length,
+    district: close[0].district || null,
+  };
+}
+
 function publicState() {
   return {
     settings: store.data.settings,
@@ -286,6 +302,27 @@ function registerIpc() {
       return lines;
     } catch {
       return {}; // offline: the map falls back to points
+    }
+  });
+
+  // Roughly where a leader's map lies: Claude reads the street names on it, the address service
+  // finds them; the middle of the hits that lie close together. null if that does not work out.
+  ipcMain.handle('map:locate', async (_e, id) => {
+    const m = store.data.maps.find((x) => x.id === id);
+    if (!m) return null;
+    let auth;
+    try { auth = store.claudeAuth(CLAUDE_CODE); } catch { return null; } // Claude not set up: search without
+    try {
+      const bytes = fs.readFileSync(path.join(store.mapsDir, m.file));
+      const mediaType = /\.png$/i.test(m.file) ? 'image/png' : /\.webp$/i.test(m.file) ? 'image/webp' : 'image/jpeg';
+      const read = await readMapStreets(auth, { mediaType, base64: bytes.toString('base64') }, store.data.settings.model);
+      const items = read.streets.slice(0, 10).map((s) => ({ street: s.name, number: s.number || '1' }));
+      const hits = (await geocodeAll(fetchNet, items, store.data.geocache)).filter((r) => r?.ok && !r.corrected);
+      store.save();
+      return locateFromHits(hits, read.streets.map((s) => s.name));
+    } catch (err) {
+      console.log('map:locate', err?.message || err);
+      return null;
     }
   });
 

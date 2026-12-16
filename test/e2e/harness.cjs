@@ -39,6 +39,8 @@ const api = {
   state: () => state(),
   setSettings: (p) => { db.settings = { ...db.settings, ...p }; return state(); },
   claudeCodeStatus: async () => ({ ok: true, version: '2.1.347', path: '/usr/bin/claude' }),
+  // HINT=lon,lat: where the street names on a map are (as Claude + address service would say)
+  locateMap: async () => (process.env.HINT ? { center: process.env.HINT.split(',').map(Number), streets: 5 } : null),
   setApiKey: () => state(),
   updateStatus: () => ({ state: 'dev', current: '0.3.0' }),
   checkUpdates: () => ({ state: 'dev', current: '0.3.0' }),
@@ -199,9 +201,15 @@ async function route(r) {
     await page.dispatchEvent('#map', 'dragover', { dataTransfer: dt });
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(outDir, 'drop-over.png') });
+    const t0 = Date.now();
     await page.dispatchEvent('#map', 'drop', { dataTransfer: dt });
-    await page.waitForFunction((n) => document.querySelectorAll('#mapList li').length > n, before, { timeout: 15000 });
-    await page.waitForTimeout(Number(process.env.SNAP_WAIT || 8000));
+    // DROP_AGAIN=1: drop the same picture again while the first is still being placed
+    if (process.env.DROP_AGAIN) { await page.waitForTimeout(700); await page.dispatchEvent('#map', 'drop', { dataTransfer: dt }); }
+    const want = before + (process.env.DROP_AGAIN ? 2 : 1);
+    await page.waitForFunction((n) => document.querySelectorAll('#mapList li').length >= n, want, { timeout: 15000 });
+    for (let i = 0; i < 240 && !(db.maps.length >= want && db.maps.slice(before).every((m) => m.affine)); i++) await page.waitForTimeout(1000);
+    console.log('placed:', db.maps.slice(before).map((m) => (m.affine ? 'ja' : 'nein')).join(', '), `${((Date.now() - t0) / 1000).toFixed(0)} s`, '|', await page.textContent('#georefStatus'));
+    await page.waitForTimeout(1500);
     console.log('maps before/after:', before, await page.evaluate(() => document.querySelectorAll('#mapList li').length));
     await page.screenshot({ path: path.join(outDir, 'drop-after.png') });
     await browser.close();

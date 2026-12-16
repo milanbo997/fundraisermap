@@ -592,12 +592,21 @@ async function addAndPlaceMap(dataUrl) {
 /** The automatic placement that is running or has just failed: { id, text, error? } */
 let georef = null;
 
+/** Placements run one after another: a map added while another is being placed waits for its turn. */
+let georefQueue = Promise.resolve();
+function runAutoGeoref(m) {
+  const run = georefQueue.then(() => (mapById(m.id) ? placeMap(m) : false));
+  georefQueue = run.catch(() => false);
+  return run;
+}
+
 /** Finds where the screenshot lies and saves the placement. Resolves to true if it worked. */
-async function runAutoGeoref(m) {
-  if (georef && !georef.error) return false; // one at a time
+async function placeMap(m) {
   const progress = (text, error = false) => { georef = { id: m.id, text, error }; renderMapPanel(); };
   progress('Suche, wo der Screenshot liegt …');
   try {
+    // meanwhile Claude reads the street names on it (tells where in Vienna it is, even far from here)
+    const hint = state.claudeReady ? fm.locateMap(m.id).catch(() => null) : null;
     const img = await loadMapImage(m);
     // Earlier placed screenshots look like the new one (same Google Maps style) -> try them first.
     const refs = [];
@@ -606,7 +615,7 @@ async function runAutoGeoref(m) {
       if (refImg) refs.push({ img: refImg, crop: x.crop, affine: x.affine });
     }
     const res = await autoGeoref({
-      img, crop: m.crop, center: toLonLat([view.cx, view.cy]), assetBase: state.assetBase, refs,
+      img, crop: m.crop, center: toLonLat([view.cx, view.cy]), hint, assetBase: state.assetBase, refs,
       onProgress: progress,
     });
     georef = null;
@@ -621,9 +630,9 @@ async function runAutoGeoref(m) {
 }
 
 $('#mapFile').addEventListener('change', async (e) => {
-  const f = e.target.files[0];
+  const files = imageFiles(e.target.files);
   e.target.value = '';
-  if (f) await addAndPlaceMap(await readFileAsDataUrl(f));
+  for (const f of files) await addAndPlaceMap(await readFileAsDataUrl(f));
 });
 $('#btnEmptyFile').addEventListener('click', () => $('#mapFile').click());
 // Leader's screenshots can be dragged from the desktop anywhere onto the map tab; several are added one after another.

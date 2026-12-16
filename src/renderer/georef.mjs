@@ -83,11 +83,13 @@ const MIN_CELLS_EARLIER = 7;
 /**
  * Finds where the screenshot lies. Tries, in this order, until one match is clearly good:
  *   1. earlier, already placed screenshots (same Google Maps look -> matches best),
- *   2. orthophoto tiles at zoom 17 and 16 around `center`.
+ *   2. orthophoto tiles at zoom 17 and 16 around `hint` (where the street names on the map are),
+ *      then around `center` (the current view) and Vienna.
+ * @param hint Promise of { center: [lon, lat] } | null – read from the map's street names
  * @param refs [{ img, crop, affine }] earlier georeferenced maps, most recent first
  * @returns {Promise<{affine, inliers, via}>}
  */
-export async function autoGeoref({ img, crop, center, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
+export async function autoGeoref({ img, crop, center, hint = null, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
   const shot = imageData(img);
   const worker = new Worker(new URL('./georef-worker.js', import.meta.url));
   /** Best plausible match of the screenshot (tried at several sizes) inside `ref`, or null. */
@@ -117,9 +119,17 @@ export async function autoGeoref({ img, crop, center, assetBase, refs = [], radi
       found.push({ affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' });
       if (r.inliers >= GOOD_ENOUGH) break;
     }
-    // Near the current view first; if nothing fits, a wider search (a new area, e.g. another district).
+    // Where the street names on the map are: a match of an earlier map far away from there is wrong
+    // (Google Maps looks the same everywhere), and the aerial search starts there.
+    const near = await Promise.resolve(hint).catch(() => null);
+    if (near?.center) {
+      const far = (f) => kmApart(near.center, toLonLat(applyAffine(f.affine, [(crop[0] + crop[2]) / 2, (crop[1] + crop[3]) / 2]))) > 2;
+      for (let i = found.length - 1; i >= 0; i--) if (far(found[i])) found.splice(i, 1);
+    }
+    // Near the street names, then near the current view; if nothing fits, a wider search.
     const VIENNA = [16.3725, 48.2085];
     const stages = [
+      ...(near?.center ? [{ z: 17, at: near.center, radius: radiusM }, { z: 16, at: near.center, radius: radiusM }] : []),
       { z: 17, at: center, radius: radiusM },
       { z: 16, at: center, radius: radiusM },
       { z: 16, at: center, radius: radiusM * 2.2, wide: true },
@@ -142,6 +152,11 @@ export async function autoGeoref({ img, crop, center, assetBase, refs = [], radi
     throw new Error('Keine sichere Übereinstimmung gefunden. Bitte von Hand einpassen oder die Karte näher an das Gebiet schieben und erneut versuchen.');
   }
   return result;
+}
+
+/** Distance in km between two [lon, lat] in Vienna (good enough for a few km). */
+function kmApart(a, b) {
+  return Math.hypot((a[0] - b[0]) * 74.4, (a[1] - b[1]) * 111.2);
 }
 
 /** Centre of a georeferenced map (lon/lat). */
