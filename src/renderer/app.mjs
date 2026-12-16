@@ -1,6 +1,6 @@
 // The app window: map view with the team leader's screenshots and the visits, the messages tab
 // (WhatsApp screenshots -> addresses) and the settings.
-import { mergeMessages, resolveVisits, dayFromLabel, normalizeText } from '../core/addresses.mjs';
+import { mergeMessages, resolveVisits, dayFromLabel, normalizeText, normTime } from '../core/addresses.mjs';
 import { toMerc, toLonLat, applyAffine, invertAffine } from '../core/geo.mjs';
 import { detectArea, pointInPolygon } from '../core/area.mjs';
 import { streetSegments, streetKey, chainLines, snapToStreets, pathAlong } from '../core/streets.mjs';
@@ -61,7 +61,10 @@ for (const b of $$('#themeSelect button')) {
 }
 
 // ---------------------------------------------------------------- tabs
+let msgDateSetOn = null; // the day on which the user last chose the "Einsatztag" himself
 function showTab(name) {
+  // left open over night: the shift day is today again, unless a list is being checked
+  if (name === 'msgs' && !ui.rows && msgDateSetOn !== today()) $('#msgDate').value = today();
   for (const b of $$('nav button')) b.classList.toggle('active', b.dataset.tab === name);
   for (const s of $$('.tab')) s.classList.toggle('active', s.id === `tab-${name}`);
   ui.tab = name;
@@ -131,8 +134,24 @@ function areaTest(m = selectedMap()) {
   };
 }
 const placedVisits = () => state.visits.filter((v) => Number.isFinite(v.lon));
-const areaVisits = (inArea = areaTest()) => placedVisits().filter((v) => inArea([v.lon, v.lat]));
-const areaDrawings = (inArea = areaTest()) => state.drawings.filter((d) => d.coords?.length && inArea(d.coords[0]));
+/** Visits and drawings in the area of the selected map. Worked out once and kept until the saved
+ *  data, the map's placement or the "only this area" switch change (drawing and hovering ask often). */
+let areaCache = {};
+function areaLists() {
+  const m = selectedMap();
+  const c = areaCache;
+  if (c.visits !== state.visits || c.drawings !== state.drawings || c.affine !== (m?.affine || null) || c.crop !== (m?.crop || null) || c.areaOnly !== ui.areaOnly) {
+    const inArea = areaTest(m);
+    areaCache = {
+      visits: state.visits, drawings: state.drawings, affine: m?.affine || null, crop: m?.crop || null, areaOnly: ui.areaOnly,
+      v: placedVisits().filter((v) => inArea([v.lon, v.lat])),
+      d: state.drawings.filter((d) => d.coords?.length && inArea(d.coords[0])),
+    };
+  }
+  return areaCache;
+}
+const areaVisits = () => areaLists().v;
+const areaDrawings = () => areaLists().d;
 const visibleVisits = () => areaVisits().filter((v) => inDayFilter(v.date));
 const visibleDrawings = () => areaDrawings().filter((d) => inDayFilter(d.date));
 
@@ -431,10 +450,14 @@ async function startDrawing() {
   $('#drawBar').hidden = false;
   canvas.classList.add('drawing');
   const singleDay = singleShownDay();
-  $('#drawDate').value = singleDay || $('#drawDate').value || today();
+  // the day shown, else the day chosen here today, else today (not yesterday's after a night left open)
+  $('#drawDate').value = singleDay || (drawDateSetOn === today() && $('#drawDate').value) || today();
   updateDrawBar();
   draw.streets = await streetsForDrawing();
 }
+
+let drawDateSetOn = null;
+$('#drawDate').addEventListener('change', () => { drawDateSetOn = today(); });
 
 function stopDrawing() {
   ui.draw = null;
@@ -471,9 +494,12 @@ function undoDrawPoint() {
 
 async function finishDrawing() {
   const d = ui.draw;
-  if (!d || d.points.length < 2) return;
+  if (!d || d.points.length < 2 || d.saving) return;
+  d.saving = true; // Enter held down, or Enter and "Fertig" together: still one line
   const date = $('#drawDate').value || today();
-  await fm.addDrawing({ date, coords: d.points.map(toLonLat), note: 'von Hand eingezeichnet' });
+  try {
+    await fm.addDrawing({ date, coords: d.points.map(toLonLat), note: 'von Hand eingezeichnet' });
+  } finally { d.saving = false; }
   stopDrawing();
   await reloadState();
   toast(`Linie für den ${fmtDate(date)} gespeichert. Anklicken zum Ändern oder Löschen.`);
@@ -513,7 +539,7 @@ onClick($('#btnDrawDone'), finishDrawing);
 function renderMapList() {
   const maps = [...state.maps].sort(byDateAsc).reverse();
   setChildren($('#mapList'), maps.map((m) => el('li', { class: m.id === ui.selectedMapId ? 'sel' : '', onclick: () => selectMap(m.id) },
-    el('img', { src: mapUrl(m), alt: '' }),
+    el('img', { src: mapUrl(m), alt: '', loading: 'lazy', decoding: 'async' }),
     el('div', { class: 'meta' },
       el('span', {}, fmtDate(m.date)),
       placing.has(m.id)
@@ -578,8 +604,14 @@ async function patchMap(id, patch) {
   redraw();
 }
 
-async function addMapFromDataUrl(dataUrl, date = today(), { select = true } = {}) {
+async function addMapFromDataUrl(dataUrl, date = today(), { select = true, known = null } = {}) {
   const img = await loadImg(dataUrl);
+  // the same screenshot again (pasted twice, dragged in again): no second map, no second placement
+  const twin = known === false ? null : await knownMap(img, guessCrop(img), { strict: true });
+  if (twin) {
+    if (select) await selectMap(twin.id);
+    return { ...twin, duplicate: true };
+  }
   const m = await fm.addMap({ date, dataUrl, width: img.naturalWidth, height: img.naturalHeight, crop: guessCrop(img) });
   state.maps.push(m);
   if (select) await selectMap(m.id); else renderMapList();
@@ -589,6 +621,11 @@ async function addMapFromDataUrl(dataUrl, date = today(), { select = true } = {}
 /** A new screenshot from paste, file or the empty state: add it and place it. */
 async function addAndPlaceMap(dataUrl, date = today()) {
   const m = await addMapFromDataUrl(dataUrl, date);
+  if (m.duplicate) {
+    toast(`Diese Karte ist schon in der App (${fmtDate(m.date)}) – sie ist jetzt ausgewählt.`);
+    if (!m.affine) await runAutoGeoref(mapById(m.id));
+    return;
+  }
   toast('Karte hinzugefügt – wird eingepasst …');
   await runAutoGeoref(m);
 }
@@ -609,18 +646,20 @@ async function addMapFiles(files) {
   if (!files.length) return;
   if (files.length === 1) { await addAndPlaceMap(await readFileAsDataUrl(files[0]), dateOfFile(files[0])); return; }
   const added = [];
+  let twice = 0;
   for (const [i, f] of files.entries()) {
     toast(`Karten werden hinzugefügt … ${i + 1} von ${files.length}`);
     try {
-      added.push(await addMapFromDataUrl(await readFileAsDataUrl(f), dateOfFile(f), { select: false }));
+      const m = await addMapFromDataUrl(await readFileAsDataUrl(f), dateOfFile(f), { select: false });
+      if (m.duplicate) twice++; else added.push(m);
     } catch (err) {
       toast(`${f.name}: ${err.message}`, true);
     }
   }
-  if (!added.length) return;
+  if (!added.length) { if (twice) toast(`${twice === 1 ? 'Diese Karte ist' : `Alle ${twice} Karten sind`} schon in der App.`); return; }
   await selectMap(newestFirst(added)[0].id);
-  toast(`${added.length} Karten hinzugefügt – sie werden jetzt nacheinander eingepasst (je bis zu einer Minute). Du kannst inzwischen weiterarbeiten.`);
-  for (const m of added) runAutoGeoref(m, { quiet: true });
+  toast(`${added.length} Karten hinzugefügt${twice ? ` (${twice} waren schon in der App)` : ''} – sie werden jetzt eingepasst (je bis zu einer Minute). Du kannst inzwischen weiterarbeiten.`);
+  for (const m of added) { batch.add(m.id); runAutoGeoref(m, { quiet: true }); }
 }
 
 /** Automatic placements running or just failed: map id -> { text, error? } (shown in the map panel). */
@@ -632,6 +671,9 @@ window.__georefs = georefs; // read by the end-to-end test (test/e2e/harness.cjs
 const PARALLEL = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
 const georefWaiting = [];
 let georefActive = 0;
+const batch = new Set(); // maps of the running bulk add
+const batchFailed = new Set(); // ... that could not be placed (for the closing message)
+const handPlaced = new Set(); // placed by hand while their automatic placement was waiting or running
 function runAutoGeoref(m, { quiet = false } = {}) {
   if (placing.has(m.id)) return Promise.resolve(false); // already waiting or running
   placing.set(m.id, 'wartet …');
@@ -649,12 +691,17 @@ function pumpGeoref() {
       renderMapList();
       return placeMap(m, { quiet });
     })().catch(() => false).then((ok) => {
+      if (!ok && quiet && mapById(m.id) && !mapById(m.id).affine) batchFailed.add(m.id);
       georefActive--;
       placing.delete(m.id);
+      handPlaced.delete(m.id);
       renderMapList();
+      if (m.id === ui.selectedMapId) renderMapPanel(); // "Automatisch" is free again
+      batch.delete(m.id);
       if (!placing.size && quiet) {
-        const open = state.maps.filter((x) => !x.affine).length;
-        toast(open ? `Fertig – ${open} Karte(n) konnten nicht eingepasst werden (in der Liste gelb markiert).` : 'Fertig – alle Karten sind eingepasst.', !!open);
+        const open = batchFailed.size;
+        batchFailed.clear();
+        toast(open ? `Fertig – ${open} Karte(n) konnten nicht eingepasst werden (in der Liste gelb markiert).` : 'Fertig – alle neuen Karten sind eingepasst.', !!open);
       }
       resolve(ok);
       pumpGeoref();
@@ -665,6 +712,8 @@ function pumpGeoref() {
 /** Finds where the screenshot lies and saves the placement. Resolves to true if it worked. */
 async function placeMap(m, { quiet = false } = {}) {
   const progress = (text, error = false) => { georefs.set(m.id, { text, error }); if (ui.selectedMapId === m.id) renderMapPanel(); };
+  const gone = () => !mapById(m.id) || handPlaced.has(m.id); // deleted, or placed by hand meanwhile
+  m = mapById(m.id) || m; // the saved data may have been loaded anew while this map was waiting
   progress('Suche, wo der Screenshot liegt …');
   try {
     // meanwhile Claude reads the street names on it (tells where in Vienna it is, even far from here)
@@ -679,12 +728,14 @@ async function placeMap(m, { quiet = false } = {}) {
       onProgress: progress,
     });
     georefs.delete(m.id);
+    if (gone()) return !!mapById(m.id); // what was done by hand stays
     await patchMap(m.id, { affine: res.affine, rmsMeters: null, georefMethod: res.approx ? 'labels' : 'auto' });
     if (ui.selectedMapId === m.id) fitAll();
     if (res.approx) toast(`${quiet ? `Karte ${m.date}: ` : ''}ungefähr eingepasst (über ${res.via === 'Straßennamen' ? `${res.labels} Straßennamen` : `${res.via} und Straßennamen`}) – bitte kurz prüfen.`);
     else if (!quiet) toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte, über ${res.via}${res.confirmed ? ', Straßennamen passen' : ''}).`);
     return true;
   } catch (err) {
+    if (gone()) { georefs.delete(m.id); return false; }
     progress(err.message, true); // stays until the next try or a placement by hand
     return false;
   }
@@ -710,6 +761,10 @@ $('#btnManual').addEventListener('click', async () => {
   openManualGeoref({
     img: await loadMapImage(m), assetBase: state.assetBase, center: [view.cx, view.cy], res: view.res,
     onApply: async ({ affine, rmsMeters }) => {
+      // an automatic placement of this map still waiting or running must not replace this one
+      const w = georefWaiting.findIndex((x) => x.m.id === m.id);
+      if (w >= 0) { georefWaiting.splice(w, 1)[0].resolve(true); placing.delete(m.id); }
+      else if (placing.has(m.id)) handPlaced.add(m.id);
       georefs.delete(m.id);
       await patchMap(m.id, { affine, rmsMeters, georefMethod: 'manual' });
       fitAll();
@@ -745,6 +800,10 @@ onClick($('#btnDeleteMap'), async () => {
   state.maps = state.maps.filter((x) => x.id !== m.id);
   images.delete(m.id);
   areas.delete(m.id);
+  georefs.delete(m.id);
+  mapThumbs.delete(m.id);
+  const w = georefWaiting.findIndex((x) => x.m.id === m.id);
+  if (w >= 0) { georefWaiting.splice(w, 1)[0].resolve(false); placing.delete(m.id); }
   const next = [...state.maps].sort(byDateAsc).at(-1);
   await selectMap(next?.id || null);
   renderFilter();
@@ -862,7 +921,10 @@ function extraLegendRows(sh) {
   ].filter(Boolean);
 }
 
-const detailTiles = () => ({ ortho: new TileCache(state.assetBase, 'ortho'), overlay: new TileCache(state.assetBase, 'overlay') });
+// the tiles of the last pictures stay loaded: a second copy of the same area is ready at once
+let exTiles = null;
+const exportTiles = () => (exTiles ||= { ortho: new TileCache(state.assetBase, 'ortho'), overlay: new TileCache(state.assetBase, 'overlay') });
+const detailTiles = () => exportTiles();
 // JPEG keeps the aerial photo at 1–2 MB instead of ~9 MB as PNG.
 const toJpeg = (cv) => cv.toDataURL('image/jpeg', 0.9);
 
@@ -874,7 +936,7 @@ async function infoCardDataUrl(frame = ui.frame) {
   const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: extraLegendRows(ui.exShown) };
   const { canvas: cv } = frame === 'detail'
     ? await renderDetailMap({ ...common, ...detailTiles(), map: shownMaps()[0] })
-    : await renderExport({ ...common, tiles: new TileCache(state.assetBase, 'ortho'), maps: shownMaps(), frame: 'screenshot' });
+    : await renderExport({ ...common, tiles: exportTiles().ortho, maps: shownMaps(), frame: 'screenshot' });
   return toJpeg(cv);
 }
 onClick($('#btnInfoCopy'), async () => {
@@ -893,13 +955,23 @@ function renderFilter() {
   refreshSegments();
 }
 
+const dayCounts = new WeakMap(); // list -> Map(date -> how many)
+function perDay(list) {
+  if (!dayCounts.has(list)) {
+    const n = new Map();
+    for (const v of list) n.set(v.date, (n.get(v.date) || 0) + 1);
+    dayCounts.set(list, n);
+  }
+  return dayCounts.get(list);
+}
+
 /** The list of days: tick the days this map shows (also in the pictures for sharing). */
 function renderLegend() {
   const days = areaDays();
   const colors = dayColorMap(days.filter(inDayFilter));
   const rows = days.map((date) => {
-    const n = areaVisits().filter((v) => v.date === date).length;
-    const k = areaDrawings().filter((v) => v.date === date).length;
+    const n = perDay(areaVisits()).get(date) || 0;
+    const k = perDay(areaDrawings()).get(date) || 0;
     const shown = inDayFilter(date);
     const mark = el('span', { class: ui.mode === 'lines' || !n ? 'dash' : 'dot' });
     mark.style.background = shown ? colors.get(date) : 'var(--line-strong)';
@@ -934,7 +1006,12 @@ async function setAllDaysShown(shown) {
 
 /** Loads street centre lines for the shown visits and turns them into marked street sections. */
 let segJob = 0;
-async function refreshSegments() {
+let segReady = Promise.resolve();
+function refreshSegments() {
+  segReady = loadSegments().catch(() => {});
+  return segReady;
+}
+async function loadSegments() {
   const job = ++segJob;
   const visits = visibleVisits();
   if (ui.mode === 'lines') {
@@ -974,6 +1051,10 @@ $('#exportFrame').addEventListener('change', async (e) => {
 
 /** The picture for sharing: { dataUrl, name, outside } (outside = visits that do not fit on it). */
 async function exportPicture({ labels = ui.labels } = {}) {
+  // what was just entered or ticked must be on the picture: wait for its street lines and the screenshot
+  await segReady;
+  const sel = selectedMap();
+  if (sel?.affine) await loadMapImage(sel).catch(() => {});
   const maps = shownMaps();
   const visits = visibleVisits();
   const drawings = visibleDrawings();
@@ -991,7 +1072,7 @@ async function exportPicture({ labels = ui.labels } = {}) {
   };
   const { canvas: cv, outside } = frame === 'detail'
     ? await renderDetailMap({ ...common, ...detailTiles(), map: maps[0] })
-    : await renderExport({ ...common, tiles: new TileCache(state.assetBase, 'ortho'), maps, frame });
+    : await renderExport({ ...common, tiles: exportTiles().ortho, maps, frame });
   return { dataUrl: toJpeg(cv), name: `Karte-${newest}.jpg`, outside };
 }
 
@@ -1012,31 +1093,51 @@ onClick($('#btnSave'), async () => {
 // ---------------------------------------------------------------- messages tab: screenshots
 function renderShots() {
   $('#dropzone').classList.toggle('filled', ui.shots.length > 0);
-  setChildren($('#shots'), ui.shots.map((s, i) => el('div', { class: 'shot' },
-    el('img', { src: s.dataUrl, alt: `Screenshot ${i + 1}` }),
-    el('button', { title: 'Entfernen', onclick: () => { ui.shots.splice(i, 1); renderShots(); } }, icon('x')),
-    s.error ? el('div', { class: 'err' }, s.error) : null)));
+  setChildren($('#shots'), ui.shots.map((s, i) => el('div', { class: `shot${s.batches ? ' read' : ''}${s.busy ? ' busy' : ''}` },
+    el('img', { src: s.dataUrl, alt: `Screenshot ${i + 1}`, decoding: 'async' }),
+    el('button', { title: 'Entfernen', onclick: () => { ui.shots = ui.shots.filter((x) => x !== s); renderShots(); } }, icon('x')),
+    s.error ? el('div', { class: 'err' }, s.error) : s.busy ? el('div', { class: 'state' }, 'wird gelesen …') : s.batches ? el('div', { class: 'state ok' }, 'gelesen') : null)));
   $('#btnClearShots').hidden = !ui.shots.length;
 }
 
+/** A screenshot waiting to be read: { dataUrl, day, error, busy, batches, cost }.
+ *  `day`: the day it was taken ("Heute" and "Gestern" in it count from there); `batches`: what Claude read. */
 async function addShotFiles(files) {
-  for (const f of imageFiles(files)) ui.shots.push({ dataUrl: await readFileAsDataUrl(f), error: null });
+  let twice = 0;
+  for (const f of imageFiles(files)) {
+    const dataUrl = await readFileAsDataUrl(f);
+    if (ui.shots.some((s) => s.dataUrl === dataUrl)) { twice++; continue; } // the same file again
+    // a file from the desktop tells its day (name or date saved); a picture pasted just now is from today
+    ui.shots.push({ dataUrl, day: f.name && !/^image\.(png|jpe?g)$/i.test(f.name) ? dateOfFile(f) : today(), error: null, busy: false, batches: null, cost: 0 });
+  }
   renderShots();
+  if (twice) toast(`${twice} Screenshot(s) waren schon in der Liste.`);
 }
 $('#shotFiles').addEventListener('change', async (e) => { await addShotFiles(e.target.files); e.target.value = ''; });
 $('#btnClearShots').addEventListener('click', () => { ui.shots = []; renderShots(); });
 dropTarget($('#dropzone'), addShotFiles);
 
-/** Downscale big screenshots before sending them to Claude (long edge max 2000 px, JPEG). */
-async function shrinkForApi(dataUrl) {
+/**
+ * The picture(s) sent to Claude for one screenshot: reduced to 2000 px on the long edge. A long
+ * scrolled screenshot would become unreadable that way: it is cut into overlapping pieces instead
+ * (messages in the overlap are recognised as the same later).
+ */
+async function partsForApi(dataUrl) {
   const img = await loadImg(dataUrl);
-  const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
-  if (scale === 1 && dataUrl.length < 4_500_000) return dataUrl;
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.naturalWidth * scale);
-  c.height = Math.round(img.naturalHeight * scale);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.9);
+  const { naturalWidth: w, naturalHeight: h } = img;
+  const piece = (y0, y1) => {
+    const scale = Math.min(1, 2000 / Math.max(w, y1 - y0));
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * scale);
+    c.height = Math.round((y1 - y0) * scale);
+    c.getContext('2d').drawImage(img, 0, y0, w, y1 - y0, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.9);
+  };
+  if (h <= 2.4 * w) return Math.max(w, h) <= 2000 && dataUrl.length < 4_500_000 ? [dataUrl] : [piece(0, h)];
+  const step = Math.round(1.8 * w), overlap = Math.round(0.3 * w);
+  const parts = [];
+  for (let y = 0; y < h - overlap && parts.length < 12; y += step - overlap) parts.push(piece(y, Math.min(h, y + step)));
+  return parts;
 }
 
 // ---------------------------------------------------------------- messages tab: checking the addresses
@@ -1053,6 +1154,7 @@ function rowNote(row) {
   if (row.geo?.ok && !row.geo.exact) notes.push(`Hausnummer nicht im Adressregister – Punkt bei ${row.geo.label} gesetzt`);
   else if (row.geo?.ok && row.geo.corrected) notes.push(`korrigiert zu ${row.geo.label}`);
   if (row.geo?.far) notes.push('liegt weit außerhalb des Einsatzgebiets – bitte prüfen');
+  if (row.saved) notes.push('für diesen Tag schon eingetragen');
   if (row.geo && !row.geo.ok) notes.push(row.geo.reason);
   if (row.before?.length) notes.push(`schon besucht: ${row.before.map((b) => `${fmtDate(b.date)}${b.person ? ` (${b.person})` : ''}`).join(', ')}`);
   return notes.join(' · ');
@@ -1061,8 +1163,24 @@ function rowNote(row) {
 /** Earlier visits of the same house (other days). */
 function earlierVisits(row) {
   if (!row.geo?.ok) return [];
-  const label = row.geo.label.toLowerCase();
-  return state.visits.filter((v) => v.date !== row.date && String(v.label).toLowerCase() === label);
+  const labels = savedLabels(row);
+  return state.visits.filter((v) => v.date !== row.date && labels.includes(String(v.label).toLowerCase()));
+}
+/** The names this row's house may be saved under (register name, or street + reported number). */
+const savedLabels = (row) => [row.geo.label, `${row.geo.street} ${row.number}`].map((x) => String(x).toLowerCase());
+/** Already entered for the same day: nothing to do, the row starts unticked. */
+function alreadySaved(row) {
+  if (!row.geo?.ok) return false;
+  const labels = savedLabels(row);
+  return state.visits.some((v) => v.date === row.date && labels.includes(String(v.label).toLowerCase()));
+}
+/** Looked-up address -> ticked or not, earlier visits (after reading, a correction or a change of day). */
+function judgeRow(row, { keepUse = false } = {}) {
+  row.before = earlierVisits(row);
+  row.saved = alreadySaved(row);
+  // not ticked by itself: not found, far outside the area (probably another street of that name), already entered
+  if (!keepUse) row.use = !!row.geo?.ok && !row.geo.far && !row.saved;
+  else if (!row.geo?.ok) row.use = false;
 }
 
 /** Centre of the working area: the current map, else the map view. */
@@ -1079,11 +1197,15 @@ async function correctRow(row, text) {
   if (!m || !m[1]) { toast('Bitte „Gasse Nummer“ eingeben.', true); return; }
   row.street = m[1];
   row.number = m[2].replace(/\s+/g, '');
-  [row.geo] = await fm.geocode([{ street: row.street, number: row.number }], areaCenter());
-  row.before = earlierVisits(row);
+  try {
+    [row.geo] = await fm.geocode([{ street: row.street, number: row.number }], areaCenter());
+  } catch (err) {
+    // e.g. offline: the row must not keep the place of the address it had before
+    row.geo = { ok: false, reason: `Adresse konnte nicht nachgeschlagen werden (${String(err.message).split(':').pop().trim()})` };
+  }
   row.status = 'ok';
   row.note = 'von Hand korrigiert';
-  row.use = !!row.geo?.ok;
+  judgeRow(row);
   renderResults();
 }
 
@@ -1099,7 +1221,7 @@ function renderResults() {
       // late reports ("Nachträge") can be moved to the day they belong to
       row.date = dateInput.value || row.date;
       row.dateFromChat = true;
-      row.before = earlierVisits(row);
+      judgeRow(row, { keepUse: true });
       renderResults();
     });
     return el('tr', { class: `${row.use ? '' : 'off'} ${st.cls === 'ok' ? '' : st.cls}`.trim() },
@@ -1122,7 +1244,7 @@ function renderResults() {
 async function buildRows(batches, fallbackDay = $('#msgDate').value || today()) {
   const merged = mergeMessages(batches);
   const visits = resolveVisits(merged, { myName: state.settings.myName });
-  const qk = (day, time, text) => `${day || ''}|${time}|${text}`;
+  const qk = (day, time, text) => `${day || ''}|${normTime(time)}|${text}`;
   const quoteOf = new Map(merged.map((m) => [qk(m.day, m.time, normalizeText(m.text)), m.quote ? `${m.quote.is_me ? 'Du' : m.quote.sender}: ${m.quote.text}` : null]));
   const rows = visits.map((v) => ({
     ...v,
@@ -1135,8 +1257,7 @@ async function buildRows(batches, fallbackDay = $('#msgDate').value || today()) 
   known.forEach((r, i) => { r.geo = geo[i]; });
   for (const r of rows) {
     r.geo ||= { ok: false, reason: r.street ? 'Hausnummer fehlt – bitte ergänzen' : 'Gasse unbekannt' };
-    r.use = !!r.geo.ok;
-    r.before = earlierVisits(r);
+    judgeRow(r);
   }
   return rows;
 }
@@ -1144,28 +1265,62 @@ async function buildRows(batches, fallbackDay = $('#msgDate').value || today()) 
 /** Dates from WhatsApp's date separators ("12.11.2026", "Gestern", "Montag"), relative to `day`. */
 const withDays = (batches, day) => batches.filter(Boolean).map((b) => b.map((m) => ({ ...m, day: dayFromLabel(m.date_label, day) })));
 
+/** Reads one screenshot (all its pieces). Fills shot.batches or shot.error. */
+async function readShot(shot) {
+  shot.busy = true;
+  shot.error = null;
+  renderShots();
+  try {
+    const res = await fm.transcribe(await partsForApi(shot.dataUrl));
+    if (!res.ok) throw new Error(res.error);
+    const got = res.batches.filter(Boolean);
+    // a long screenshot counts as read if at least one piece was; a single one must have worked
+    if (!got.length) throw new Error(res.errors.find(Boolean) || 'Nichts erkannt.');
+    shot.batches = got;
+    shot.cost = res.cost || 0;
+    shot.error = res.errors.some(Boolean) ? 'ein Teil des langen Screenshots wurde nicht gelesen' : null;
+  } catch (err) {
+    shot.error = String(err.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+  } finally {
+    shot.busy = false;
+    renderShots();
+  }
+}
+
+let reading = false;
 async function readShots() {
+  if (reading) return;
   if (!ui.shots.length) { toast('Bitte zuerst WhatsApp-Screenshots einfügen.', true); return; }
   if (!state.claudeReady) { toast('Bitte zuerst in den Einstellungen „Über Claude Code“ wählen oder einen API-Schlüssel eintragen.', true); showTab('settings'); return; }
   const st = $('#readStatus');
-  st.className = 'status';
-  st.textContent = `${ui.shots.length} Screenshot(s) werden gelesen …`;
+  reading = true;
   try {
-    const res = await fm.transcribe(await Promise.all(ui.shots.map((s) => shrinkForApi(s.dataUrl))));
-    if (!res.ok) throw new Error(res.error);
-    ui.shots.forEach((s, i) => { s.error = res.errors[i]; });
-    renderShots();
-    const batches = withDays(res.batches, today());
-    if (!batches.length) throw new Error(res.errors.find(Boolean) || 'Nichts erkannt.');
+    // only what is new or failed last time goes to Claude; what was read stays read
+    const shots = [...ui.shots];
+    const todo = shots.filter((s) => !s.batches);
+    let done = 0;
+    const show = () => { st.className = 'status'; st.textContent = `${done} von ${todo.length} Screenshot(s) gelesen …`; };
+    if (todo.length) show();
+    // all are handed over at once; the app's main part lets only a few run at a time
+    await Promise.all(todo.map((s) => readShot(s).then(() => { done++; show(); })));
+    const read = shots.filter((s) => s.batches && ui.shots.includes(s));
+    const failed = ui.shots.filter((s) => !s.batches).length;
+    if (!read.length) throw new Error(ui.shots.find((s) => s.error)?.error || 'Nichts erkannt.');
     st.textContent = 'Adressen werden geprüft …';
-    ui.rows = await buildRows(batches);
-    const failed = res.errors.filter(Boolean).length;
+    const batches = read.flatMap((s) => withDays(s.batches, s.day || today()));
+    const byHand = (ui.rows || []).filter((r) => r.byHand); // what was added by hand stays in the list
+    ui.rows = [...await buildRows(batches), ...byHand];
+    const cost = todo.reduce((sum, s) => sum + (s.cost || 0), 0);
     st.className = failed ? 'status warn' : 'status ok';
-    st.textContent = facts(`${ui.rows.length} Adressen aus ${batches.length} Screenshot(s)`, failed && `${failed} Screenshot(s) fehlgeschlagen`, res.cost && state.claudeVia === 'api' && `Kosten: ${formatCost(res.cost)}`);
+    st.textContent = facts(`${ui.rows.length} Adressen aus ${read.length} Screenshot(s)`,
+      failed && `${failed} nicht gelesen – „Mit Claude auslesen“ versucht nur diese noch einmal`,
+      cost && state.claudeVia === 'api' && `Kosten: ${formatCost(cost)}`);
     renderResults();
   } catch (err) {
     st.className = 'status bad';
     st.textContent = err.message;
+  } finally {
+    reading = false;
   }
 }
 
@@ -1174,14 +1329,15 @@ async function addAddressByHand() {
   if (!text) return;
   const rows = await buildRows([[{ time: '', sender: state.settings.myName, is_me: true, text, quote: null }]]);
   if (!rows.length) { toast('Bitte „Gasse Nummer“ eingeben.', true); return; }
-  for (const r of rows) r.note = 'von Hand ergänzt';
+  for (const r of rows) { r.note = 'von Hand ergänzt'; r.byHand = true; }
   ui.rows = [...(ui.rows || []), ...rows];
   $('#manualAddr').value = '';
   renderResults();
 }
 
-/** Enters the chosen rows as visits and shows them on the map. */
-async function commitRows(rows) {
+/** Enters the chosen rows as visits and shows them on the map.
+ *  `auto`: called by the evening automation - what the user is checking by hand in the list stays. */
+async function commitRows(rows, { auto = false } = {}) {
   const visits = rows.filter((r) => r.use && r.geo?.ok).map((r) => ({
     // If the register lacks the house number, keep the reported number; the position is the nearest house.
     date: r.date, time: r.time, person: r.person,
@@ -1191,20 +1347,37 @@ async function commitRows(rows) {
   }));
   const res = await fm.addVisits(visits);
   state = await fm.state();
-  ui.rows = null;
-  ui.shots = [];
-  renderShots();
+  if (!auto || rows === ui.rows) {
+    ui.rows = null;
+    ui.shots = ui.shots.filter((s) => !s.batches); // a screenshot that could not be read stays for another try
+    renderShots();
+    $('#readStatus').textContent = ui.shots.length ? `${ui.shots.length} Screenshot(s) wurden nicht gelesen und sind noch da.` : '';
+    $('#readStatus').className = ui.shots.length ? 'status warn' : 'status';
+  }
   renderResults();
   renderSaved();
   const dates = [...new Set(visits.map((v) => v.date))];
-  if (dates.some((d) => ui.hiddenDays.delete(d))) await saveHiddenDays(); // what was just added is shown
-  // show the map of that day, if there is one
-  const dayMap = dates.length === 1 ? state.maps.filter((m) => m.date === dates[0] && m.affine).at(-1) : null;
-  if (dayMap && dayMap.id !== ui.selectedMapId) await selectMap(dayMap.id, { followDate: false });
+  // Show the placed map most of the new houses lie on (the map of that day first, if there are several).
+  let best = null;
+  for (const m of state.maps.filter((x) => x.affine)) {
+    const inv = invertAffine(m.affine);
+    const n = visits.filter((v) => inCrop(m, [v.lon, v.lat], inv)).length;
+    const score = n * 10 + (dates.includes(m.date) ? 5 : 0) + (m.id === ui.selectedMapId ? 1 : 0);
+    if (n && (!best || score > best.score)) best = { m, score, n };
+  }
+  if (best && best.m.id !== ui.selectedMapId) await selectMap(best.m.id, { followDate: false });
+  // what was just added is shown: its days are ticked on the map now selected
+  let changed = false;
+  for (const d of dates) changed = ui.hiddenDays.delete(d) || changed;
+  if (changed) await saveHiddenDays();
   renderFilter();
   showTab('map');
   fitAll();
-  toast(`${res.added} Häuser eingetragen${res.skipped ? ` (${res.skipped} waren schon drin)` : ''}.`);
+  const off = best ? visits.length - best.n : 0;
+  const elsewhere = !best && visits.length && selectedMap()?.affine && ui.areaOnly
+    ? ' Sie liegen nicht auf der gewählten Karte – „Nur dieses Gebiet“ ausschalten, um sie zu sehen.'
+    : off > 0 && ui.areaOnly ? ` ${off} davon liegen außerhalb dieser Karte.` : '';
+  toast(`${res.added} Häuser eingetragen${res.skipped ? ` (${res.skipped} waren schon drin)` : ''}.${elsewhere}`, !!elsewhere && !best);
   return res;
 }
 
@@ -1214,12 +1387,14 @@ $('#manualAddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('
 onClick($('#btnCommit'), () => commitRows(ui.rows));
 $('#msgDate').addEventListener('change', () => {
   // rows without a date from the chat follow the shift day
-  for (const r of ui.rows || []) if (!r.dateFromChat) { r.date = $('#msgDate').value || today(); r.before = earlierVisits(r); }
+  msgDateSetOn = today();
+  for (const r of ui.rows || []) if (!r.dateFromChat) { r.date = $('#msgDate').value || today(); judgeRow(r, { keepUse: true }); }
   renderResults();
 });
 $('#btnKeyNotice').addEventListener('click', () => showTab('settings'));
 
 // ---------------------------------------------------------------- messages tab: saved visits
+const openDays = new Set(); // days unfolded in the list of saved visits
 function renderSaved() {
   const byDate = new Map();
   const bucket = (d) => (byDate.has(d) || byDate.set(d, { visits: [], drawings: [] }), byDate.get(d));
@@ -1230,28 +1405,37 @@ function renderSaved() {
     if (drawingIds.length) await fm.deleteDrawings(drawingIds);
     await reloadState();
   };
+  for (const d of openDays) if (!byDate.has(d)) openDays.delete(d);
   const days = [...byDate.keys()].sort().reverse().map((d) => {
     const { visits, drawings } = byDate.get(d);
-    visits.sort((a, b) => (a.label || '').localeCompare(b.label || '', 'de', { numeric: true }));
     const removeDay = async (e) => {
       e.preventDefault(); // do not open or close the day
       const yes = await confirmDialog({ title: `Alle Einträge vom ${fmtDate(d)} löschen?`, text: `${visits.length} Häuser${drawings.length ? ` und ${drawings.length} Linien von Hand` : ''} werden entfernt.`, ok: 'Löschen', danger: true });
       if (yes) await remove(visits.map((v) => v.id), drawings.map((x) => x.id));
     };
-    return el('details', { class: 'day' },
-      el('summary', {},
-        el('b', {}, fmtDate(d)),
-        el('span', { class: 'status' }, facts(`${visits.length} Häuser`, drawings.length && `${drawings.length} Linien von Hand`)),
-        el('span', { class: 'grow' }),
-        el('button', { class: 'btn ghost small', onclick: removeDay }, 'Tag löschen')),
-      el('ul', {},
+    const list = el('ul', {});
+    const fill = () => {
+      if (list.childElementCount) return;
+      visits.sort((a, b) => (a.label || '').localeCompare(b.label || '', 'de', { numeric: true }));
+      setChildren(list,
         visits.map((v) => el('li', {},
           el('span', {}, v.label),
           el('span', { class: 'status' }, v.person || ''),
           el('button', { title: 'Löschen', onclick: () => remove([v.id], []) }, icon('x')))),
         drawings.map((x) => el('li', {},
           el('span', {}, 'Linie von Hand'),
-          el('button', { title: 'Löschen', onclick: () => remove([], [x.id]) }, icon('x'))))));
+          el('button', { title: 'Löschen', onclick: () => remove([], [x.id]) }, icon('x')))));
+    };
+    const box = el('details', { class: 'day' },
+      el('summary', {},
+        el('b', {}, fmtDate(d)),
+        el('span', { class: 'status' }, facts(`${visits.length} Häuser`, drawings.length && `${drawings.length} Linien von Hand`)),
+        el('span', { class: 'grow' }),
+        el('button', { class: 'btn ghost small', onclick: removeDay }, 'Tag löschen')),
+      list);
+    if (openDays.has(d)) { box.open = true; fill(); }
+    box.addEventListener('toggle', () => { if (box.open) { openDays.add(d); fill(); } else openDays.delete(d); });
+    return box;
   });
   setChildren($('#savedVisits'), days.length ? days : el('p', { class: 'hint' }, 'Noch keine Besuche gespeichert.'));
 }
@@ -1343,17 +1527,25 @@ function thumb(img, crop) {
 }
 
 /** The map in the app that shows the same picture, or null. */
-async function knownMap(img, crop) {
+const mapThumbs = new Map(); // map id -> { crop, grey }
+async function knownMap(img, crop, { strict = false } = {}) {
   const t = thumb(img, crop);
   const ratio = (crop[2] - crop[0]) / (crop[3] - crop[1]);
-  for (const m of state.maps.slice(-15)) {
+  for (const m of state.maps.slice(-40)) {
     const r = (m.crop[2] - m.crop[0]) / (m.crop[3] - m.crop[1]);
     if (Math.abs(r - ratio) > 0.03) continue;
-    const other = await loadMapImage(m).catch(() => null);
-    if (!other) continue;
-    const u = thumb(other, m.crop);
+    // strict: only the very same picture (a new map of the same area, e.g. with another border, is a new map)
+    if (strict && (m.width !== img.naturalWidth || m.height !== img.naturalHeight)) continue;
+    let u = mapThumbs.get(m.id);
+    if (u?.crop !== m.crop) {
+      const other = await loadMapImage(m).catch(() => null);
+      if (!other) continue;
+      u = { crop: m.crop, grey: thumb(other, m.crop) };
+      mapThumbs.set(m.id, u);
+    }
+    u = u.grey;
     const diff = t.reduce((sum, v, i) => sum + Math.abs(v - u[i]), 0) / t.length;
-    if (diff < 6) return m;
+    if (diff < (strict ? 1.5 : 6)) return m;
   }
   return null;
 }
@@ -1379,7 +1571,7 @@ async function enrichLeaderMap({ dataUrl, date, frame = ui.frame, reuse = false,
     onStep('place', 'done', 'schon in der App');
   } else {
     onStep('place', 'busy', 'sucht, wo der Ausschnitt in Wien liegt …');
-    m = await addMapFromDataUrl(dataUrl, date);
+    m = await addMapFromDataUrl(dataUrl, date, { known: false });
     if (!(await runAutoGeoref(m))) {
       onStep('place', 'bad', 'nicht gefunden');
       return { ok: false, error: 'Die Karte ließ sich nicht automatisch einpassen. Bitte unter „Ausgewählte Karte → Von Hand“ einpassen (3–4 Kreuzungen anklicken) und dann erneut anreichern – die Karte wird wiedererkannt.' };
@@ -1405,7 +1597,6 @@ async function enrichLeaderMap({ dataUrl, date, frame = ui.frame, reuse = false,
 
 /** Evening automation: the day's messages -> houses entered -> day map with house numbers. */
 async function eveningReport({ batches, date }) {
-  $('#msgDate').value = date;
   const placed = state.maps.filter((m) => m.affine);
   const dayMap = placed.filter((m) => m.date === date).at(-1) || [...placed].sort(byDateAsc).at(-1);
   const showDayMap = async () => { if (dayMap && dayMap.id !== ui.selectedMapId) await selectMap(dayMap.id, { followDate: false }); };
@@ -1417,7 +1608,7 @@ async function eveningReport({ batches, date }) {
   const ofDay = rows.filter((r) => r.date === date);
   const unsure = ofDay.filter((r) => r.use && statusOf(r).cls === 'warn').length;
   const notFound = ofDay.filter((r) => !r.use).length;
-  if (rows.some((r) => r.use)) await commitRows(rows);
+  if (rows.some((r) => r.use)) await commitRows(rows, { auto: true });
   await showDayMap();
   if (ui.hiddenDays.delete(date)) await saveHiddenDays();
   renderFilter();
@@ -1440,13 +1631,14 @@ document.addEventListener('paste', async (e) => {
   else if (dialogOpen()) return;
   else if (ui.tab === 'msgs') await addShotFiles(files);
   else if (ui.tab === 'map') await addAndPlaceMap(await readFileAsDataUrl(files[0]));
+  else toast('Hier kann kein Bild eingefügt werden. Karten unter „Karte“, WhatsApp-Screenshots unter „Nachrichten“ einfügen.', true);
 });
 
 document.addEventListener('keydown', (e) => {
   if (dialogOpen() || ui.tab !== 'map' || e.target.closest?.('input, select, textarea')) return;
   if (e.key === 'Escape') { if (ui.draw) stopDrawing(); else select(null); }
   if (e.key === 'Delete' && ui.selected) deleteSelected();
-  if (e.key === 'Enter' && ui.draw) finishDrawing();
+  if (e.key === 'Enter' && ui.draw && !e.repeat) finishDrawing();
 });
 
 // Any failed action (e.g. no connection) shows up as a message instead of failing silently.
@@ -1482,6 +1674,7 @@ async function init() {
 
   const placed = state.maps.filter((m) => m.affine).sort(byDateAsc);
   ui.selectedMapId = (placed.at(-1) || state.maps.at(-1))?.id || null;
+  loadHiddenDays(); // the days ticked off for this map (without this the first click would overwrite them)
   const m = selectedMap();
   renderMapList();
   renderMapPanel();
@@ -1512,7 +1705,8 @@ async function init() {
     throw new Error(`unbekannter Schritt ${fn}`);
   });
 
-  if (state.recoveredFile) toast(`Die Datendatei war beschädigt und wurde als Kopie aufbewahrt: ${state.recoveredFile}. Bitte eine Sicherung importieren.`, true);
+  if (state.recoveredFile && state.restoredFrom) toast(`Die Datendatei war beschädigt. Die App hat den Stand vom ${state.restoredFrom.split('-').reverse().join('.')} aus der automatischen Tagessicherung geladen. Die beschädigte Datei liegt hier: ${state.recoveredFile}`, true);
+  else if (state.recoveredFile) toast(`Die Datendatei war beschädigt und wurde als Kopie aufbewahrt: ${state.recoveredFile}. Bitte eine Sicherung importieren.`, true);
   // hooks for the automated tests: where a place is on screen; the app is ready
   window.__fmScreenOf = (lon, lat) => toScreen(view, toMerc([lon, lat]));
   window.__fmReady = true;

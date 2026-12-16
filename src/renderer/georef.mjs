@@ -104,13 +104,18 @@ export async function autoGeoref({ img, crop, center, hint = null, assetBase, re
   const shot = imageData(img);
   const worker = new Worker(new URL('./georef-worker.js', import.meta.url));
   /** Plausible matches of the screenshot (tried at several sizes) inside `ref`, best first. */
+  let stuck = false; // the matcher did not answer: nothing more is asked of it
   const match = (ref, refCrop, scales, minScale, maxScale, minCells = 0, minInliers = MIN_INLIERS) => new Promise((resolve) => {
+    if (stuck) { resolve([]); return; }
+    // never wait forever for the matcher: the map would stay "wird eingepasst …" and block the queue
+    const timer = setTimeout(() => { stuck = true; worker.terminate(); resolve([]); }, 150000);
     worker.onmessage = (ev) => {
       if (ev.data.progress) return;
+      clearTimeout(timer);
       const ok = (ev.data.results || []).filter((r) => r.inliers >= minInliers && r.cells >= minCells && plausible(r.affine, minScale, maxScale));
       resolve(ok.sort((x, y) => y.inliers - x.inliers));
     };
-    worker.onerror = () => resolve([]);
+    worker.onerror = () => { clearTimeout(timer); resolve([]); };
     const copy = new Uint8ClampedArray(shot.data);
     worker.postMessage(
       { shot: { data: copy, width: shot.width, height: shot.height }, mosaic: { data: ref.data, width: ref.width, height: ref.height }, crop, refCrop, scales },

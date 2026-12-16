@@ -12,6 +12,7 @@ export class TileCache {
     this.layer = layer;
     this.onLoad = onLoad;
     this.cache = new Map();
+    this.tries = new Map(); // tile -> failed loads so far
   }
 
   url(z, x, y) {
@@ -27,8 +28,16 @@ export class TileCache {
       img.crossOrigin = 'anonymous';
       entry = { img, ready: false, failed: false };
       entry.promise = new Promise((resolve) => {
-        img.onload = () => { entry.ready = true; this.onLoad(); resolve(); };
-        img.onerror = () => { entry.failed = true; resolve(); };
+        img.onload = () => { entry.ready = true; this.tries.delete(key); this.onLoad(); resolve(); };
+        img.onerror = () => {
+          entry.failed = true;
+          resolve();
+          // a short gap in the connection must not leave a hole until the app is restarted:
+          // forget the tile after a moment, the next drawing asks for it again (three times at most)
+          const n = (this.tries.get(key) || 0) + 1;
+          this.tries.set(key, n);
+          if (n <= 3) setTimeout(() => { if (this.cache.get(key) === entry) { this.cache.delete(key); this.onLoad(); } }, 3000 * n);
+        };
       });
       img.src = this.url(z, x, y);
       this.cache.set(key, entry);

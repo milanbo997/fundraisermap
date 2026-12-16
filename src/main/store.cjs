@@ -1,9 +1,36 @@
-// Local storage in the user's app data folder: data.json + screenshots + encrypted API key.
+// Local storage in the user's app data folder:
+//   data.json    what the user made: settings, maps, visits, drawn lines (small, written at once)
+//   cache.json   what can be fetched again: addresses, street lines, area layers (big, written lazily)
+//   backups/     one copy of data.json per day the app ran (the last 14)
+//   maps/        the leader's screenshots;  apikey.bin  the encrypted API key
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const EMPTY = () => ({ version: 1, settings: { myName: 'Ich', displayMode: 'lines' }, maps: [], visits: [], drawings: [], geocache: {}, streetcache: {} });
+const EMPTY = () => ({ version: 1, settings: { myName: 'Ich', displayMode: 'lines' }, maps: [], visits: [], drawings: [] });
+const CACHES = ['geocache', 'streetcache', 'layercache'];
+const CACHE_LIMIT = 25e6; // bytes of cache.json above which the big caches start afresh
+const BACKUPS_KEPT = 14;
+
+/** Writes a file so that a crash in between leaves the old one intact. */
+function writeAtomic(file, text) {
+  const tmp = `${file}.tmp`;
+  // onto the disk before the old file is replaced: after a power cut one of the two is whole
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeFileSync(fd, text);
+    try { fs.fsyncSync(fd); } catch { /* not every drive can */ }
+  } finally {
+    fs.closeSync(fd);
+  }
+  try {
+    fs.renameSync(tmp, file);
+  } catch {
+    // Windows: a virus scanner or backup tool may hold the file for a moment
+    fs.writeFileSync(file, text);
+    fs.rmSync(tmp, { force: true });
+  }
+}
 
 class Store {
   constructor(dir, safeStorage) {
@@ -12,14 +39,72 @@ class Store {
     this.mapsDir = path.join(dir, 'maps');
     this.file = path.join(dir, 'data.json');
     this.keyFile = path.join(dir, 'apikey.bin');
+    this.cacheFile = path.join(dir, 'cache.json');
+    this.backupDir = path.join(dir, 'backups');
     fs.mkdirSync(this.mapsDir, { recursive: true });
+    this.backupToday();
     this.data = this.load();
+    this.attachCaches();
+  }
+
+  /** Keeps a copy of data.json once per day (before anything is changed today). */
+  backupToday() {
+    try {
+      if (!fs.existsSync(this.file)) return;
+      JSON.parse(fs.readFileSync(this.file, 'utf8')); // never keep a damaged file as a backup
+      fs.mkdirSync(this.backupDir, { recursive: true });
+      const target = path.join(this.backupDir, `data-${new Date().toLocaleDateString('sv-SE')}.json`);
+      if (!fs.existsSync(target)) fs.copyFileSync(this.file, target);
+      const old = fs.readdirSync(this.backupDir).filter((f) => /^data-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().slice(0, -BACKUPS_KEPT);
+      for (const f of old) fs.rmSync(path.join(this.backupDir, f), { force: true });
+    } catch { /* a backup must never stop the app from starting */ }
+  }
+
+  /**
+   * The caches live in cache.json. `data.geocache` etc. keep working for the rest of the app, but
+   * are not written into data.json any more (until 0.9.4 they were: moved over on the first start).
+   */
+  attachCaches() {
+    let cache = {};
+    try {
+      if (fs.statSync(this.cacheFile).size < CACHE_LIMIT) cache = JSON.parse(fs.readFileSync(this.cacheFile, 'utf8'));
+    } catch { /* none yet, too big or damaged: everything in it can be fetched again */ }
+    let moved = false;
+    for (const k of CACHES) {
+      if (this.data[k] && typeof this.data[k] === 'object') { cache[k] = { ...this.data[k], ...cache[k] }; moved = true; }
+      delete this.data[k];
+      cache[k] ||= {};
+      Object.defineProperty(this.data, k, { enumerable: false, configurable: true, get: () => cache[k], set: (v) => { cache[k] = v || {}; } });
+    }
+    this.cache = cache;
+    if (moved) { this.saveCacheNow(); if (fs.existsSync(this.file)) this.save(); }
+  }
+
+  /** Writes the caches soon (several changes in a row become one write). */
+  saveCache() {
+    if (this.cacheTimer) return;
+    this.cacheTimer = setTimeout(() => this.saveCacheNow(), 3000);
+    this.cacheTimer.unref?.();
+  }
+
+  saveCacheNow() {
+    clearTimeout(this.cacheTimer);
+    this.cacheTimer = null;
+    try { writeAtomic(this.cacheFile, JSON.stringify(this.cache)); } catch { /* disk full etc.: only a cache */ }
   }
 
   load() {
     if (!fs.existsSync(this.file)) return EMPTY();
+    // A virus scanner or cloud sync may hold the file for a moment: that is not a damaged file.
+    let text = null;
+    for (let i = 0; i < 6 && text === null; i++) {
+      try { text = fs.readFileSync(this.file, 'utf8'); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); }
+    }
     try {
-      const data = { ...EMPTY(), ...JSON.parse(fs.readFileSync(this.file, 'utf8')) };
+      if (text === null) throw new Error('unreadable');
+      const data = { ...EMPTY(), ...JSON.parse(text) };
+      if (!Array.isArray(data.maps) || !Array.isArray(data.visits)) throw new Error('not a data file');
+      if (!Array.isArray(data.drawings)) data.drawings = [];
       data.settings = { ...EMPTY().settings, ...data.settings };
       // until 0.6 the area cache also held the council housing polygons; they ship with the app now
       for (const entry of Object.values(data.layercache || {})) delete entry?.data?.councilHousing;
@@ -27,16 +112,25 @@ class Store {
     } catch {
       // Keep the damaged file instead of overwriting it with an empty one on the next save.
       const keep = `${this.file}.beschaedigt-${Date.now()}`;
-      try { fs.renameSync(this.file, keep); } catch { /* ignore */ }
+      try { fs.renameSync(this.file, keep); } catch { try { fs.copyFileSync(this.file, keep); } catch { /* ignore */ } }
       this.recovered = keep;
+      // go on with the newest daily backup instead of an empty app
+      try {
+        for (const f of fs.readdirSync(this.backupDir).filter((x) => /^data-\d{4}-\d{2}-\d{2}\.json$/.test(x)).sort().reverse()) {
+          try {
+            const data = { ...EMPTY(), ...JSON.parse(fs.readFileSync(path.join(this.backupDir, f), 'utf8')) };
+            data.settings = { ...EMPTY().settings, ...data.settings };
+            this.restoredFrom = f.slice(5, 15);
+            return data;
+          } catch { /* try an older one */ }
+        }
+      } catch { /* no backups yet */ }
       return EMPTY();
     }
   }
 
   save() {
-    const tmp = `${this.file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1));
-    fs.renameSync(tmp, this.file);
+    writeAtomic(this.file, JSON.stringify(this.data, null, 1));
   }
 
   newId() {
@@ -98,6 +192,7 @@ class Store {
   updateMap(id, patch) {
     const map = this.data.maps.find((m) => m.id === id);
     if (!map) throw new Error('Karte nicht gefunden');
+    if (!patch || typeof patch !== 'object') return map;
     const allowed = ['date', 'crop', 'affine', 'rmsMeters', 'opacity', 'georefMethod', 'hiddenDays'];
     for (const k of allowed) if (k in patch) map[k] = patch[k];
     this.save();
@@ -190,6 +285,12 @@ class Store {
       this.data.drawings.push(d);
       drawings++;
     }
+    // corrections of lifts made on the other computer come along; what was set here stays
+    const lifts = backup.settings?.liftOverrides;
+    if (lifts && typeof lifts === 'object') {
+      const ok = Object.fromEntries(Object.entries(lifts).filter(([, v]) => v === 'ja' || v === 'nein'));
+      this.data.settings.liftOverrides = { ...ok, ...this.data.settings.liftOverrides };
+    }
     this.save();
     const { added } = this.addVisits((backup.visits || []).filter((v) => v?.date && v.label));
     return { maps, visits: added, drawings };
@@ -202,4 +303,4 @@ class Store {
   }
 }
 
-module.exports = { Store };
+module.exports = { Store, writeAtomic };

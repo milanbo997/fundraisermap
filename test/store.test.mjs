@@ -44,3 +44,40 @@ test('backups from before the rename (FundraiserMap) can still be imported', () 
   assert.deepEqual(s.importBackup(old), { maps: 0, visits: 1, drawings: 0 });
   assert.equal(s.exportBackup().app, 'FundraisingKnecht');
 });
+
+test('caches live in cache.json, data.json stays small; old files are moved over; daily backup', async () => {
+  const fs = await import('node:fs');
+  const dir = mkdtempSync(path.join(tmpdir(), 'fm-e-'));
+  // a data file as written up to 0.9.4: caches inside
+  fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ version: 1, settings: { myName: 'A' }, maps: [], visits: [{ id: '1', date: '2026-11-19', label: 'Tigergasse 38' }], drawings: [], geocache: { 'tigergasse 38': { ok: true } }, streetcache: { tigergasse: [[[16.3, 48.2], [16.31, 48.2]]] } }));
+  const s = new Store(dir, fakeSafe);
+  assert.equal(s.data.geocache['tigergasse 38'].ok, true); // still reachable for the app
+  const onDisk = JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'));
+  assert.equal(onDisk.geocache, undefined);
+  assert.equal(onDisk.visits.length, 1);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(dir, 'cache.json'), 'utf8')).streetcache.tigergasse);
+  // today's backup holds the file as it was before the app touched it
+  const backups = fs.readdirSync(path.join(dir, 'backups'));
+  assert.equal(backups.length, 1);
+  // a new cache entry is written by saveCacheNow and read again on the next start
+  s.data.geocache['berggasse 5'] = { ok: true };
+  s.saveCacheNow();
+  s.setSettings({ myName: 'B' });
+  const again = new Store(dir, fakeSafe);
+  assert.equal(again.data.geocache['berggasse 5'].ok, true);
+  assert.equal(again.data.settings.myName, 'B');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8')).streetcache, undefined);
+});
+
+test('a damaged data file: the newest daily backup is loaded', async () => {
+  const fs = await import('node:fs');
+  const dir = mkdtempSync(path.join(tmpdir(), 'fm-f-'));
+  fs.mkdirSync(path.join(dir, 'backups'));
+  fs.writeFileSync(path.join(dir, 'backups', 'data-2026-12-01.json'), JSON.stringify({ visits: [{ id: '1', date: '2026-12-01', label: 'A 1' }] }));
+  fs.writeFileSync(path.join(dir, 'backups', 'data-2026-12-10.json'), JSON.stringify({ visits: [{ id: '1', date: '2026-12-01', label: 'A 1' }, { id: '2', date: '2026-12-10', label: 'B 2' }] }));
+  fs.writeFileSync(path.join(dir, 'data.json'), '{"visits": [ kaputt');
+  const s = new Store(dir, fakeSafe);
+  assert.equal(s.restoredFrom, '2026-12-10');
+  assert.equal(s.data.visits.length, 2);
+  assert.ok(fs.existsSync(s.recovered));
+});

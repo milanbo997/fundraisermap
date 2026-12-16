@@ -141,3 +141,15 @@ export function openManualGeoref({ img, assetBase, center, res, onApply }) {
   st.mapView = { cx: center[0], cy: center[1], res: Math.max(0.5, Math.min(res, 2)), w: mw, h: mh };
   draw();
 }
+
+// The window was resized or maximised while the dialog is open: the two pictures get their new size
+// (otherwise clicks would land beside the place that was meant).
+new ResizeObserver(() => {
+  if ($('#manualModal').hidden || !st.img || !st.shotView) return;
+  const [sw, sh] = sizeCanvas($('#manualShot'));
+  const [mw, mh] = sizeCanvas($('#manualMap'));
+  if (!sw || !mw) return;
+  Object.assign(st.shotView, { w: sw, h: sh });
+  Object.assign(st.mapView, { w: mw, h: mh });
+  draw();
+}).observe($('#manualModal'));

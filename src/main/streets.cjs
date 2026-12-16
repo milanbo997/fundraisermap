@@ -15,7 +15,7 @@ async function wfs(fetchFn, cql) {
       return (await res.json()).features || [];
     } catch (err) {
       lastErr = err;
-      await new Promise((r) => setTimeout(r, 500 * attempt));
+      if (attempt < 3) await new Promise((r) => setTimeout(r, 500 * attempt));
     }
   }
   throw lastErr;
@@ -28,18 +28,27 @@ const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
  * Street centre lines for the given official names, using and filling `cache` {lowercased name: lines}.
  * @returns {Promise<Object<string, Array>>} lowercased name -> [[[lon,lat],...], ...]
  */
+// Names the street graph had nothing for. Only remembered until the app closes: an empty answer may
+// have been a hiccup of the service, and kept for good the street would never get its line.
+const unknown = new Set();
+
 async function streetLines(fetchFn, names, cache) {
   const wanted = [...new Set(names.filter(Boolean))];
-  const missing = wanted.filter((n) => !cache[n.toLowerCase()]);
-  for (let i = 0; i < missing.length; i += 20) {
-    const chunk = missing.slice(i, i + 20);
+  const missing = wanted.filter((n) => !cache[n.toLowerCase()]?.length && !unknown.has(n.toLowerCase()));
+  const chunks = [];
+  for (let i = 0; i < missing.length; i += 20) chunks.push(missing.slice(i, i + 20));
+  await Promise.all(chunks.map(async (chunk) => {
     const features = await wfs(fetchFn, `FEATURENAME IN (${chunk.map(quote).join(',')})`);
-    for (const n of chunk) cache[n.toLowerCase()] = [];
+    const got = {};
+    for (const n of chunk) got[n.toLowerCase()] = [];
     for (const f of features) {
       const k = String(f.properties.FEATURENAME).toLowerCase();
-      if (cache[k]) cache[k].push(...lineParts(f.geometry));
+      if (got[k]) got[k].push(...lineParts(f.geometry));
     }
-  }
+    for (const [k, lines] of Object.entries(got)) {
+      if (lines.length) cache[k] = lines; else unknown.add(k);
+    }
+  }));
   const out = {};
   for (const n of wanted) out[n.toLowerCase()] = cache[n.toLowerCase()] || [];
   return out;

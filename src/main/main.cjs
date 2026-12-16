@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, protocol, net, safeStorage, dialog, clipboard, nativeImage, nativeTheme, powerMonitor, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const { Store } = require('./store.cjs');
+const { Store, writeAtomic } = require('./store.cjs');
 const { CLAUDE_CODE, transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
 const claudeCode = require('./claude-code.cjs');
 const { geocodeAll } = require('./geocode.cjs');
@@ -10,7 +10,8 @@ const { locateMap } = require('./map-locate.cjs');
 const { areaLayers } = require('./layers.cjs');
 const { setupAutomation } = require('./auto-setup.cjs');
 
-const fetchNet = (url, init) => net.fetch(url, init);
+// Requests to the city's services give up after 20 s instead of hanging forever on a bad connection.
+const fetchNet = (url, init) => net.fetch(url, { signal: AbortSignal.timeout(20000), ...init });
 const areaNames = new Map(); // rounded centre -> street names around it
 
 // Map tiles: basemap.at (Austrian administration), served by Stadt Wien.
@@ -58,10 +59,14 @@ const MIME = {
 const SRC_DIR = path.join(__dirname, '..');
 const OPENCV_JS = require.resolve('@techstark/opencv-js/dist/opencv.js');
 
-function fileResponse(file) {
+// `keep`: map tiles and map pictures never change, so the window may keep them in memory
+async function fileResponse(file, keep = false) {
   const ext = path.extname(file).slice(1).toLowerCase();
-  return new Response(fs.readFileSync(file), {
-    headers: { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' },
+  return new Response(await fs.promises.readFile(file), {
+    headers: {
+      'Content-Type': MIME[ext] || 'application/octet-stream', 'Access-Control-Allow-Origin': '*',
+      ...(keep ? { 'Cache-Control': 'max-age=31536000, immutable' } : {}),
+    },
   });
 }
 
@@ -89,25 +94,64 @@ async function serveAsset(request) {
   if (url.host === 'maps') {
     const file = path.join(store.mapsDir, path.basename(parts[0] || ''));
     if (!isFile(file)) return new Response('not found', { status: 404 });
-    return fileResponse(file);
+    return fileResponse(file, true);
   }
   if (url.host === 'tiles') {
     const [layer, z, y, xFile] = parts;
     const x = String(xFile || '').split('.')[0];
-    if (!TILE_SOURCES[layer] || ![z, y, x].every((n) => /^\d+$/.test(n))) return new Response('bad tile', { status: 400 });
+    if (!TILE_SOURCES[layer] || ![z, y, x].every((n) => /^\d{1,7}$/.test(n)) || Number(z) > 20) return new Response('bad tile', { status: 400 });
     const ext = layer === 'ortho' ? 'jpeg' : 'png';
     const cached = path.join(app.getPath('userData'), 'tiles', layer, z, y, `${x}.${ext}`);
-    if (isFile(cached)) return fileResponse(cached);
-    const res = await net.fetch(TILE_SOURCES[layer](z, y, x));
+    if (isFile(cached)) return fileResponse(cached, true);
+    const res = await net.fetch(TILE_SOURCES[layer](z, y, x), { signal: AbortSignal.timeout(15000) });
     if (!res.ok) return new Response('tile error', { status: res.status });
     const buf = Buffer.from(await res.arrayBuffer());
     // never keep an error page or an empty answer as a map tile
     if (!buf.length || !String(res.headers.get('content-type') || '').startsWith('image/')) return new Response('tile error', { status: 502 });
-    fs.mkdirSync(path.dirname(cached), { recursive: true });
-    fs.writeFileSync(cached, buf);
-    return fileResponse(cached);
+    // answer at once; the copy for next time is written on the side (whole or not at all)
+    const tmp = `${cached}.${process.pid}.${Date.now()}.tmp`;
+    fs.promises.mkdir(path.dirname(cached), { recursive: true })
+      .then(() => fs.promises.writeFile(tmp, buf))
+      .then(() => fs.promises.rename(tmp, cached))
+      .catch(() => fs.promises.rm(tmp, { force: true }).catch(() => {}));
+    return new Response(buf, { headers: { 'Content-Type': MIME[ext], 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=31536000, immutable' } });
   }
   return new Response('not found', { status: 404 });
+}
+
+/** Keeps the folder of saved map tiles below about 1.5 GB: the ones not used for longest go first. */
+async function pruneTiles(limit = 1.5e9, target = 1e9) {
+  const files = [];
+  const walk = async (dir) => {
+    for (const e of await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) await walk(p);
+      else { const st = await fs.promises.stat(p).catch(() => null); if (st) files.push({ p, size: st.size, at: Math.max(st.atimeMs, st.mtimeMs) }); }
+    }
+  };
+  await walk(path.join(app.getPath('userData'), 'tiles'));
+  let total = files.reduce((a, f) => a + f.size, 0);
+  if (total <= limit) return;
+  files.sort((a, b) => a.at - b.at);
+  for (const f of files) {
+    if (total <= target) break;
+    await fs.promises.rm(f.p, { force: true }).catch(() => {});
+    total -= f.size;
+  }
+}
+
+/** At most `limit` of the given jobs run at the same time, however many are asked for. */
+function limiter(limitOf) {
+  let active = 0;
+  const waiting = [];
+  const next = () => {
+    while (active < limitOf() && waiting.length) {
+      active++;
+      const { fn, resolve, reject } = waiting.shift();
+      Promise.resolve().then(fn).then(resolve, reject).finally(() => { active--; next(); });
+    }
+  };
+  return (fn) => new Promise((resolve, reject) => { waiting.push({ fn, resolve, reject }); next(); });
 }
 
 // ---------------------------------------------------------------- automatic updates (GitHub Releases)
@@ -171,6 +215,7 @@ function publicState() {
     version: app.getVersion(),
     platform: process.platform,
     recoveredFile: store.recovered || null,
+    restoredFrom: store.restoredFrom || null,
     model: modelOrDefault(store.data.settings.model),
     models: Object.entries(MODELS).map(([id, m]) => ({ id, label: m.label })),
     assetBase: 'fm://',
@@ -190,25 +235,14 @@ function applyTheme() {
   if (process.platform === 'win32') win.setTitleBarOverlay({ color: chrome().bg, symbolColor: chrome().symbols, height: TITLEBAR_HEIGHT });
 }
 
-/** Runs `fn` over `items`, at most `limit` at a time; results like Promise.allSettled. */
-async function settledPool(items, limit, fn) {
-  const results = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      try { results[i] = { status: 'fulfilled', value: await fn(items[i]) }; } catch (reason) { results[i] = { status: 'rejected', reason }; }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
-}
-
 function dataUrlToBuffer(dataUrl) {
   const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl);
   if (!m) throw new Error('Ungültiges Bild');
   return { mediaType: m[1], bytes: Buffer.from(m[2], 'base64') };
 }
+
+const readLimit = limiter(() => (store.claudeVia() === 'code' ? 2 : 4));
+const locating = new Map(); // map id -> its running or finished street-name reading
 
 function registerIpc() {
   ipcMain.handle('state', () => publicState());
@@ -249,17 +283,19 @@ function registerIpc() {
     return store.addMap({ date, bytes, ext, width, height, crop });
   });
   ipcMain.handle('map:update', (_e, id, patch) => store.updateMap(id, patch));
-  ipcMain.handle('map:delete', (_e, id) => store.deleteMap(id));
+  ipcMain.handle('map:delete', (_e, id) => { locating.delete(id); return store.deleteMap(id); });
 
   ipcMain.handle('transcribe', async (_e, images) => {
     let auth;
     try { auth = store.claudeAuth(CLAUDE_CODE); } catch (err) { return { ok: false, error: err.message }; }
     // a few at a time: twenty screenshots at once would run into the API's rate limit
-    // (Claude Code: every request is a program of its own, so fewer in parallel)
-    const results = await settledPool(images, auth === CLAUDE_CODE ? 2 : 4, (dataUrl) => {
-      const { mediaType, bytes } = dataUrlToBuffer(dataUrl);
-      return transcribeScreenshot(auth, { mediaType, base64: bytes.toString('base64') }, store.data.settings.model, { withUsage: true });
-    });
+    // (Claude Code: every request is a program of its own, so fewer in parallel).
+    // The window sends them one by one to show progress; the limit holds over all of them.
+    const results = await Promise.allSettled(images.map((dataUrl) => readLimit(() => {
+      const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl);
+      if (!m) throw new Error('Ungültiges Bild');
+      return transcribeScreenshot(auth, { mediaType: m[1], base64: m[2] }, store.data.settings.model, { withUsage: true });
+    })));
     return {
       ok: true,
       cost: results.reduce((sum, r) => sum + (r.status === 'fulfilled' ? r.value.cost : 0), 0),
@@ -271,7 +307,7 @@ function registerIpc() {
   ipcMain.handle('layers:get', async (_e, bbox, opts) => {
     store.data.layercache ||= {};
     const r = await areaLayers(fetchNet, bbox, store.data.layercache, { force: !!opts?.force });
-    store.save();
+    store.saveCache();
     return r;
   });
 
@@ -283,7 +319,7 @@ function registerIpc() {
     store.data.streetcache ||= {};
     try {
       const lines = await streetLines(fetchNet, names, store.data.streetcache);
-      store.save();
+      store.saveCache();
       return lines;
     } catch {
       return {}; // offline: the map falls back to points
@@ -296,18 +332,17 @@ function registerIpc() {
     if (!m) return null;
     let auth;
     try { auth = store.claudeAuth(CLAUDE_CODE); } catch { return null; } // Claude not set up: search without
-    try {
-      store.data.streetcache ||= {};
-      const where = await locateMap({
+    // One reading per map: asked again (second try, "Automatisch" once more) the answer is there at once.
+    // A reading that failed or found nothing is tried afresh next time.
+    if (!locating.has(id)) {
+      const run = locateMap({
         auth, file: path.join(store.mapsDir, m.file), model: store.data.settings.model,
         fetchFn: fetchNet, geocache: store.data.geocache, streetcache: store.data.streetcache,
-      });
-      store.save();
-      return where;
-    } catch (err) {
-      console.log('map:locate', err?.message || err);
-      return null;
+      }).then((where) => { store.saveCache(); if (!where) locating.delete(id); return where; },
+        (err) => { locating.delete(id); console.log('map:locate', err?.message || err); return null; });
+      locating.set(id, run);
     }
+    return locating.get(id);
   });
 
   ipcMain.handle('geocode', async (_e, items, center) => {
@@ -315,13 +350,12 @@ function registerIpc() {
     let ctx = {};
     if (Array.isArray(center)) {
       const key = center.map((c) => c.toFixed(2)).join(',');
-      if (!areaNames.has(key)) {
-        try { areaNames.set(key, await streetNamesAround(fetchNet, center)); } catch { /* offline: try again next time */ }
-      }
-      ctx = { center, names: areaNames.get(key) || [] };
+      // asked once per area, also when several requests come in at the same time
+      if (!areaNames.has(key)) areaNames.set(key, streetNamesAround(fetchNet, center).catch(() => { areaNames.delete(key); return []; }));
+      ctx = { center, names: await areaNames.get(key) };
     }
     const results = await geocodeAll(fetchNet, items, store.data.geocache, ctx);
-    store.save();
+    store.saveCache();
     return results;
   });
 
@@ -350,7 +384,7 @@ function registerIpc() {
       filters: [{ name: 'FundraisingKnecht-Sicherung', extensions: ['json'] }],
     });
     if (canceled || !filePath) return { ok: false };
-    fs.writeFileSync(filePath, JSON.stringify(store.exportBackup()));
+    writeAtomic(filePath, JSON.stringify(store.exportBackup())); // never leaves half a backup behind
     return { ok: true, filePath };
   });
 
@@ -454,7 +488,8 @@ app.whenReady().then(() => {
   setupUpdates();
   if (!SMOKE) auto = setupAutomation({ store, getWin: () => win, onQuitRequest: () => { quitting = true; app.quit(); } });
   if (SMOKE) win.webContents.once('did-finish-load', smokeTest);
+  else setTimeout(() => pruneTiles().catch(() => {}), 60000).unref?.();
 });
 
-app.on('before-quit', () => { quitting = true; auto?.stop(); });
+app.on('before-quit', () => { quitting = true; auto?.stop(); if (store?.cacheTimer) store.saveCacheNow(); });
 app.on('window-all-closed', () => app.quit());

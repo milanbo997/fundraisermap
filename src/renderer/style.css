@@ -348,6 +348,9 @@ nav button.active .ic { color: var(--accent-text); }
 .shot button { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .7); backdrop-filter: blur(6px); color: #fff; cursor: pointer; }
 .shot button:hover { background: var(--bad); }
 .shot button .ic { width: 13px; height: 13px; }
+.shot .state { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 7px; border-radius: 0 0 11px 11px; background: rgba(0, 0, 0, .68); color: #fff; font-size: 11px; }
+.shot .state.ok { background: color-mix(in srgb, var(--ok) 85%, #000); }
+.shot.busy img { opacity: .6; }
 .shot .err { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 7px; border-radius: 0 0 11px 11px; background: var(--bad); color: #fff; font-size: 11px; }
 
 .tablewrap { overflow-x: auto; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }

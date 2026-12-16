@@ -30,6 +30,7 @@ function locateFromHits(hits, names) {
 async function locateMap({ auth, file, model, fetchFn, geocache = {}, streetcache = {} }) {
   // Claude sees pictures at most 1568 px long anyway; sending that size makes its pixel positions exact.
   let img = nativeImage.createFromPath(file);
+  if (img.isEmpty()) return null; // picture file gone or not readable
   const full = img.getSize();
   const f = Math.min(1, 1568 / Math.max(full.width, full.height));
   if (f < 1) img = img.resize({ width: Math.round(full.width * f), height: Math.round(full.height * f), quality: 'best' });

@@ -68,8 +68,11 @@ async function newBuildings(fetchFn, [minLon, minLat, maxLon, maxLat]) {
   if (!map.ok) throw new Error(`Statistik Austria antwortet mit ${map.status}`);
   const { dots } = dotsInPng(Buffer.from(await map.arrayBuffer()));
   const found = new Map();
-  // one small feature query per dot (the service allows up to 10 results per query)
-  for (const d of dots) {
+  // one small feature query per dot (the service allows up to 10 results per query), four at a time
+  let next = 0;
+  const worker = async () => {
+    while (next < dots.length) {
+    const d = dots[next++];
     const info = await getJson(fetchFn, `${GWR}?${new URLSearchParams({
       service: 'WMS', version: '1.3.0', request: 'GetFeatureInfo', layers: 'GWR_NEUERRICHTUNGEN', query_layers: 'GWR_NEUERRICHTUNGEN',
       crs: 'EPSG:3857', bbox, width: String(w), height: String(h), i: String(Math.round(d.x)), j: String(Math.round(d.y)),
@@ -89,8 +92,9 @@ async function newBuildings(fetchFn, [minLon, minLat, maxLon, maxLat]) {
         apartments: p.ANZWO || null,
       });
     }
-    await sleep(80);
-  }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, dots.length) }, worker));
   return [...found.values()];
 }
 

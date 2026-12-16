@@ -19,10 +19,12 @@ async function query(fetchFn, address, attempt = 1) {
 
 const firstNumber = (s) => (String(s).match(/\d+/) || [''])[0];
 
-function pick(features) {
-  const withNumber = features.filter((f) => f.properties?.StreetNumber);
+function pick(features, acceptable = () => true) {
+  const withNumber = features.filter((f) => f.properties?.StreetNumber && f.geometry?.coordinates);
   // Prefer the main address ("47-49") over sub-addresses ("47-49/1").
-  return withNumber.find((f) => !String(f.properties.Adresse).includes('/')) || withNumber[0] || null;
+  const main = (list) => list.find((f) => !String(f.properties.Adresse).includes('/')) || list[0] || null;
+  // The service may list the same street name of another district first: a hit in the working area wins.
+  return main(withNumber.filter(acceptable)) || main(withNumber);
 }
 
 // --- fuzzy street names ("Hammerlingplatz" -> Hamerlingplatz, "Ledergasse" -> Lederergasse)
@@ -87,7 +89,7 @@ async function geocode(fetchFn, street, number, ctx = {}) {
     if (!key || tried.has(key)) return null;
     tried.add(key);
     const features = await query(fetchFn, `${name} ${number}`.trim());
-    const hit = pick(features);
+    const hit = pick(features, acceptable);
     if (hit && acceptable(hit)) return { done: describe(hit, street, number, false) };
     if (hit) fallback ||= hit;
     return { features };
@@ -134,27 +136,29 @@ function describe(hit, street, number, far) {
 }
 
 /** Geocodes many addresses with a small concurrency limit and a cache {key: result}. */
-async function geocodeAll(fetchFn, items, cache = {}, ctx = {}, concurrency = 4) {
+async function geocodeAll(fetchFn, items, cache = {}, ctx = {}, concurrency = 6) {
+  const area = ctx.center ? `@${ctx.center.map((c) => c.toFixed(2)).join(',')}` : '';
+  // With an area but without its street list the check "is this a street of the area" was not possible:
+  // such a result is not kept, the next reading can do better.
+  const keep = (r) => r.ok && !r.far && !(ctx.center && !ctx.names?.length);
+  const running = new Map(); // the same address twice in one batch is asked once
+  const lookup = (street, number) => {
+    const key = `${street} ${number}${area}`.toLowerCase();
+    if (cache[key]) return cache[key];
+    if (!running.has(key)) {
+      running.set(key, geocode(fetchFn, street, number, ctx).then(
+        (r) => { if (keep(r)) cache[key] = r; return r; },
+        (err) => ({ ok: false, reason: `Adressdienst nicht erreichbar (${err.message})` }),
+      ));
+    }
+    return running.get(key);
+  };
   const results = new Array(items.length);
   let next = 0;
   async function worker() {
     while (next < items.length) {
       const i = next++;
-      const { street, number } = items[i];
-      const area = ctx.center ? `@${ctx.center.map((c) => c.toFixed(2)).join(',')}` : '';
-      const key = `${street} ${number}${area}`.toLowerCase();
-      if (!cache[key]) {
-        try {
-          const r = await geocode(fetchFn, street, number, ctx);
-          // only remember hits; "not found" may have been a network problem or a missing area list
-          if (r.ok) cache[key] = r;
-          results[i] = r;
-        } catch (err) {
-          results[i] = { ok: false, reason: `Adressdienst nicht erreichbar (${err.message})` };
-        }
-        continue;
-      }
-      results[i] = cache[key];
+      results[i] = await lookup(items[i].street, items[i].number);
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));

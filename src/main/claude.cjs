@@ -50,16 +50,20 @@ Regeln:
 - Fremde Nachrichten stehen links. Der Absendername steht farbig oben in der Blase (oft mit "~" davor und einer Telefonnummer daneben). Gib nur den Namen ohne "~" und ohne Nummer aus.
 - Folgeblasen ohne Namenszeile gehören zum selben Absender wie die Blase davor.
 - Ein Zitatkasten (Antwort) ist ein abgesetzter Kasten mit farbigem Balken links oben in der Blase. Er enthält den Namen der zitierten Person ("Du" = eigene Nachricht) und den zitierten Text. Gib ihn unter quote aus und NICHT im text.
-- Die Uhrzeit steht unten rechts in der Blase.
-- Schreibe Texte exakt ab, auch Tippfehler, Kleinschreibung und Bindestriche. Nichts korrigieren oder ergänzen.
+- Die Uhrzeit steht unten rechts in der Blase. Gib sie immer als HH:MM im 24-Stunden-Format aus („2:05 PM“ wird „14:05“). Die Uhr in der Statusleiste des Handys ganz oben ist keine Nachricht.
+- Steht statt eines Namens nur eine Telefonnummer da, gib die Nummer als sender aus.
+- Schreibe Texte exakt ab, auch Tippfehler, Kleinschreibung und Bindestriche. Nichts korrigieren oder ergänzen. Zeilenumbrüche in einer Blase bleiben als Zeilenumbruch erhalten (jede Zeile ist oft eine eigene Adresse).
+- Ist ein langer Text mit „Mehr lesen“ gekürzt, schreibe den sichtbaren Teil ab.
 - Lass Blasen weg, die am oberen oder unteren Bildrand abgeschnitten sind und deren Uhrzeit nicht sichtbar ist.
 - Der Vermerk „Bearbeitet“ neben der Uhrzeit gehört nicht zum Text.
-- Lass gelöschte Nachrichten („Diese Nachricht wurde gelöscht.“), Systemhinweise, Reaktionen (Emoji unter einer Blase) und reine Bilder ohne Text weg. Ein Bild mit Bildunterschrift (z.B. eine Karte mit „Porzellangasse 62“ darunter) wird mit der Bildunterschrift als text ausgegeben.
+- Lass gelöschte Nachrichten („Diese Nachricht wurde gelöscht.“), Systemhinweise (z.B. „… ist beigetreten“, „Nachrichten sind Ende-zu-Ende-verschlüsselt“, „Ungelesene Nachrichten“), Reaktionen (Emoji unter einer Blase), Sprachnachrichten, Anrufe, Sticker, GIFs, Umfragen, Kontaktkarten, Dokumente und reine Bilder oder Videos ohne Text weg. Ein Bild mit Bildunterschrift (z.B. eine Karte mit „Porzellangasse 62“ darunter) wird mit der Bildunterschrift als text ausgegeben.
 - Geteilte Orte, Links und Vorschaukarten (z.B. ein Restaurant aus Google Maps mit Adresse, Öffnungszeiten) sind keine Besuche: lass sie weg. Der Hinweis „Weitergeleitet“ gehört nicht zum Text.
 - Datumstrenner (kleine Kästchen mittig, z.B. „12.11.2026“, „Montag“, „Heute“) sind keine Nachrichten. Gib bei jeder Nachricht in date_label den letzten Datumstrenner an, der im Screenshot über ihr steht (auch den oben fixierten), sonst null.`;
 
+let client = null; // one client per key: its connections are reused between screenshots
 function clientFor(apiKey) {
-  return new Anthropic({ apiKey, maxRetries: 3 });
+  if (client?.key !== apiKey) client = { key: apiKey, api: new Anthropic({ apiKey, maxRetries: 3, timeout: 120000 }) };
+  return client.api;
 }
 
 /**

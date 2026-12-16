@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseText, mergeMessages, resolveVisits } from '../src/core/addresses.mjs';
+import { parseText, mergeMessages, resolveVisits, dayFromLabel } from '../src/core/addresses.mjs';
 
 const batches = JSON.parse(readFileSync(new URL('./fixtures/2026-11-19-messages.json', import.meta.url), 'utf8'));
 
@@ -112,7 +112,8 @@ test('staircases, "komplett", reversed ranges and dates from WhatsApp separators
   assert.deepEqual(one('13:23', '2026-11-11'), ['Rötenlöwengasse 8']);
   assert.deepEqual(one('13:45', '2026-11-11'), ['Georg Sigl Gasse 3']);
   assert.deepEqual(one('13:32', '2026-11-13'), ['Canisiusgasse 16 (komplett)']);
-  assert.deepEqual(one('16:35', '2026-11-12'), ['Lederergasse 16']); // the typo "1û" is skipped
+  // the typo "1û" is not guessed at, but listed as open so that it does not get lost
+  assert.deepEqual(one('16:35', '2026-11-12'), ['null  (Nachricht nicht verstanden – bitte Adresse eintragen)', 'Lederergasse 16']);
   assert.deepEqual(one('13:29', '2026-11-12'), ['Skodagasse 14-16']);
   assert.deepEqual([...new Set(v2.map((v) => v.day))], ['2026-11-11', '2026-11-12', '2026-11-13']);
 });
@@ -128,4 +129,64 @@ test('WhatsApp date separators become dates', async () => {
   assert.equal(dayFromLabel('Freitag', today), '2026-11-13');
   assert.equal(dayFromLabel(null, today), null);
   assert.equal(dayFromLabel('irgendwas', today), null);
+});
+
+test('everyday messages: emoji, filler words, post codes, several addresses in one message', async () => {
+  const { splitStatements } = await import('../src/core/addresses.mjs');
+  assert.deepEqual(parseText('Porzellangasse 12 ✅'), { kind: 'address', street: 'Porzellangasse', numbers: ['12'] });
+  assert.deepEqual(parseText('bin jetzt in der Porzellangasse 12'), { kind: 'address', street: 'Porzellangasse', numbers: ['12'] });
+  assert.deepEqual(parseText('Porzellangasse 12, 1090 Wien'), { kind: 'address', street: 'Porzellangasse', numbers: ['12'] });
+  assert.deepEqual(parseText('Porzellangasse 12 Top 5 (Hof)'), { kind: 'address', street: 'Porzellangasse', numbers: ['12'] });
+  assert.deepEqual(parseText('Nr. 14'), { kind: 'numbers', numbers: ['14'] });
+  // streets that begin with "Am", "Im", "Auf der" stay whole
+  assert.equal(parseText('Im Werd 5').street, 'Im Werd');
+  assert.equal(parseText('Auf der Schmelz 2').street, 'Auf der Schmelz');
+  // not addresses
+  for (const t of ['Pause 30', 'Treffpunkt 14', 'komme um 14:30', '15 min pause', '+43 660 1234567', 'Linie 5']) assert.equal(parseText(t), null, t);
+  assert.deepEqual(splitStatements('Porzellangasse 12, Berggasse 5 und Seegasse 3'), ['Porzellangasse 12', 'Berggasse 5', 'Seegasse 3']);
+  assert.deepEqual(splitStatements('Porzellangasse 12, 14 und 16'), ['Porzellangasse 12, 14 und 16']);
+  const visits = resolveVisits([{ time: '10:00', sender: 'Anna', is_me: false, text: 'Porzellangasse 12\n14\nBerggasse 5 Stiege 2', quote: null }]);
+  assert.deepEqual(visits.map((v) => `${v.street} ${v.number} ${v.status}`), ['Porzellangasse 12 ok', 'Porzellangasse 14 ok', 'Berggasse 5 ok']);
+});
+
+test('date separators: no year around New Year, month names, English', () => {
+  assert.equal(dayFromLabel('31.12.', '2027-01-05'), '2026-12-31'); // not a day in the future
+  assert.equal(dayFromLabel('12. November 2026', '2026-11-20'), '2026-11-12');
+  assert.equal(dayFromLabel('Fr., 12. Nov.', '2026-11-20'), '2026-11-12');
+  assert.equal(dayFromLabel('Monday', '2026-11-20'), '2026-11-16');
+  assert.equal(dayFromLabel('12/11/2026', '2026-11-20'), '2026-11-12');
+  assert.equal(dayFromLabel('32.13.2026', '2026-11-20'), null);
+});
+
+test('messages that are not quite an address: words after the number, chatter, staircases and doors', () => {
+  // words after the number: the address counts, but is to be checked
+  assert.deepEqual(parseText('Tigergasse 5 niemand da'), { kind: 'address', street: 'Tigergasse', numbers: ['5'], loose: 'niemand da' });
+  const [v] = resolveVisits([{ time: '10:00', sender: 'Anna', is_me: false, text: 'Tigergasse 5 niemand da', quote: null }]);
+  assert.equal(v.status, 'unsicher');
+  // chatter with a number is not a house number of the last street
+  for (const t of ['Noch 10', 'Habe 3', 'Bin um 14', 'Wir treffen uns um 5', 'Tigergasse 5 Uhr', 'noch 3 Häuser']) assert.equal(parseText(t), null, t);
+  // staircase/door behind the house number, districts in front
+  assert.deepEqual(parseText('Tigergasse 12/3-4').numbers, ['12']);
+  assert.deepEqual(parseText('Tigergasse 5-7-9').numbers, ['5', '7', '9']);
+  assert.equal(parseText('1., Tigergasse 5').street, 'Tigergasse');
+  assert.equal(parseText('Ecke Tigergasse 5').street, 'Tigergasse');
+  // not understood but clearly about a street: kept as an open row
+  const open = resolveVisits([{ time: '10:05', sender: 'Ben', is_me: false, text: 'war in der Pfeilgasse bei nr 20 keiner da', quote: null }]);
+  assert.deepEqual(open.map((x) => [x.street, x.status]), [[null, 'offen']]);
+});
+
+test('overlapping screenshots: a message with and without date separator is one message, the day carries over', async () => {
+  const { normTime } = await import('../src/core/addresses.mjs');
+  assert.deepEqual(['9:05', '2:05 PM', '12:10 am', '14:30'].map(normTime), ['09:05', '14:05', '00:10', '14:30']);
+  const first = [{ time: '10:00', sender: 'A', text: 'Tigergasse 1', day: '2026-11-19' }, { time: '10:20', sender: 'A', text: '3', day: '2026-11-19' }];
+  const second = [{ time: '10:20', sender: 'A', text: '3', day: null }, { time: '10:40', sender: 'A', text: '5', day: null }];
+  const merged = mergeMessages([first, second]);
+  assert.deepEqual(merged.map((m) => `${m.text}@${m.day}`), ['Tigergasse 1@2026-11-19', '3@2026-11-19', '5@2026-11-19']);
+  // a short quote is not the beginning of a longer text ("2" is not "29")
+  const v = resolveVisits([
+    { time: '09:00', sender: 'A', is_me: false, text: 'Pfeilgasse 29', quote: null },
+    { time: '09:10', sender: 'B', is_me: false, text: 'Tigergasse 2', quote: null },
+    { time: '09:20', sender: 'C', is_me: false, text: '4', quote: { sender: 'B', is_me: false, text: 'Tigergasse 2' } },
+  ]);
+  assert.equal(v.at(-1).street, 'Tigergasse');
 });
