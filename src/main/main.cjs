@@ -2,10 +2,11 @@ const { app, BrowserWindow, ipcMain, protocol, net, safeStorage, dialog, clipboa
 const path = require('node:path');
 const fs = require('node:fs');
 const { Store } = require('./store.cjs');
-const { CLAUDE_CODE, readMapStreets, transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
+const { CLAUDE_CODE, transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
 const claudeCode = require('./claude-code.cjs');
 const { geocodeAll } = require('./geocode.cjs');
 const { streetLines, streetNamesAround, streetsAround } = require('./streets.cjs');
+const { locateMap } = require('./map-locate.cjs');
 const { areaLayers } = require('./layers.cjs');
 const { setupAutomation } = require('./auto-setup.cjs');
 
@@ -157,22 +158,6 @@ function setupUpdates() {
   }, 10 * 60 * 1000);
 }
 
-/** Middle of the geocoded streets that lie close together (a misread name elsewhere is left out). */
-function locateFromHits(hits, names) {
-  if (!hits.length) return null;
-  const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
-  const mid = [median(hits.map((h) => h.lon)), median(hits.map((h) => h.lat))];
-  const km = (h) => Math.hypot((h.lon - mid[0]) * 74.4, (h.lat - mid[1]) * 111.2); // km per degree in Vienna
-  const close = hits.filter((h) => km(h) <= 1.5);
-  if (close.length < Math.min(2, hits.length)) return null;
-  return {
-    center: [close.reduce((a, h) => a + h.lon, 0) / close.length, close.reduce((a, h) => a + h.lat, 0) / close.length],
-    streets: close.length,
-    read: names.length,
-    district: close[0].district || null,
-  };
-}
-
 function publicState() {
   return {
     settings: store.data.settings,
@@ -305,43 +290,18 @@ function registerIpc() {
     }
   });
 
-  // Roughly where a leader's map lies: Claude reads the street names on it, the address service
-  // finds them; the middle of the hits that lie close together. null if that does not work out.
+  // Where a leader's map lies, from the street names on it (see map-locate.cjs). null if that does not work out.
   ipcMain.handle('map:locate', async (_e, id) => {
     const m = store.data.maps.find((x) => x.id === id);
     if (!m) return null;
     let auth;
     try { auth = store.claudeAuth(CLAUDE_CODE); } catch { return null; } // Claude not set up: search without
     try {
-      // Claude sees pictures at most 1568 px long anyway; sending that size makes its pixel positions exact.
-      let img = nativeImage.createFromPath(path.join(store.mapsDir, m.file));
-      const full = img.getSize();
-      const f = Math.min(1, 1568 / Math.max(full.width, full.height));
-      if (f < 1) img = img.resize({ width: Math.round(full.width * f), height: Math.round(full.height * f), quality: 'best' });
-      const size = img.getSize();
-      const read = await readMapStreets(auth, { mediaType: 'image/jpeg', base64: img.toJPEG(88).toString('base64') }, store.data.settings.model, size);
-      const streets = read.streets.slice(0, 12);
-      // each name once for the address service
-      const names = [...new Set(streets.map((s) => s.name))];
-      const found = await geocodeAll(fetchNet, names.map((n) => ({ street: n, number: streets.find((s) => s.name === n).number || '1' })), store.data.geocache);
-      const byName = new Map(names.map((n, i) => [n, found[i]]));
-      const hits = found.filter((r) => r?.ok && !r.corrected);
-      const where = locateFromHits(hits, names);
-      if (where) {
-        // where each label is written + where its street runs: lets the app check a placement
-        try {
-          store.data.streetcache ||= {};
-          const official = [...new Set(hits.map((h) => h.street))];
-          const lines = await streetLines(fetchNet, official, store.data.streetcache);
-          const near = ([lon, lat]) => Math.hypot((lon - where.center[0]) * 74.4, (lat - where.center[1]) * 111.2) < 2.5;
-          where.labels = streets.flatMap((s) => {
-            const h = byName.get(s.name);
-            if (!h?.ok || h.corrected || !Number.isFinite(s.x) || !Number.isFinite(s.y)) return [];
-            const parts = (lines[h.street.toLowerCase()] || []).filter((l) => l.some(near));
-            return parts.length ? [{ street: h.street, x: s.x / f, y: s.y / f, lines: parts }] : [];
-          });
-        } catch { /* offline: the hint alone still helps */ }
-      }
+      store.data.streetcache ||= {};
+      const where = await locateMap({
+        auth, file: path.join(store.mapsDir, m.file), model: store.data.settings.model,
+        fetchFn: fetchNet, geocache: store.data.geocache, streetcache: store.data.streetcache,
+      });
       store.save();
       return where;
     } catch (err) {

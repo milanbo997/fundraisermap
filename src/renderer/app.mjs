@@ -532,7 +532,7 @@ function renderMapPanel() {
   st.textContent = job ? job.text
     : !m.affine ? 'Noch nicht eingepasst'
       : m.georefMethod === 'manual' ? `Von Hand eingepasst (± ${m.rmsMeters?.toFixed(1)} m)`
-      : m.georefMethod === 'labels' ? 'Ungefähr über die Straßennamen eingepasst – bitte kurz prüfen' : 'Automatisch eingepasst';
+      : m.georefMethod === 'labels' ? 'Ungefähr eingepasst – bitte kurz prüfen' : 'Automatisch eingepasst';
   $('#btnAuto').disabled = placing.has(m.id);
   const [x0, y0, x1, y1] = m.crop;
   const set = (id, max, val) => { const i = $(id); i.max = max; i.value = val; };
@@ -625,6 +625,7 @@ async function addMapFiles(files) {
 
 /** Automatic placements running or just failed: map id -> { text, error? } (shown in the map panel). */
 const georefs = new Map();
+window.__georefs = georefs; // read by the end-to-end test (test/e2e/harness.cjs)
 
 /** Placements wait in a queue; a few run at the same time (each matches in its own worker, i.e. on
  *  its own processor core). `placing`: map id -> what the list shows ("wartet …", "wird eingepasst …"). */
@@ -680,7 +681,7 @@ async function placeMap(m, { quiet = false } = {}) {
     georefs.delete(m.id);
     await patchMap(m.id, { affine: res.affine, rmsMeters: null, georefMethod: res.approx ? 'labels' : 'auto' });
     if (ui.selectedMapId === m.id) fitAll();
-    if (res.approx) toast(`${quiet ? `Karte ${m.date}: ` : ''}ungefähr über ${res.labels} Straßennamen eingepasst – bitte kurz prüfen.`);
+    if (res.approx) toast(`${quiet ? `Karte ${m.date}: ` : ''}ungefähr eingepasst (über ${res.via === 'Straßennamen' ? `${res.labels} Straßennamen` : `${res.via} und Straßennamen`}) – bitte kurz prüfen.`);
     else if (!quiet) toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte, über ${res.via}${res.confirmed ? ', Straßennamen passen' : ''}).`);
     return true;
   } catch (err) {

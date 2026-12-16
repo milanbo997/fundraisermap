@@ -53,4 +53,27 @@ test('the labels alone give the placement within a few metres', () => {
 
 test('too few labels: no placement from labels', () => {
   assert.equal(fitFromLabels(labels.slice(0, 2)), null);
+  // 3 names can always be matched by some turned placement: not enough
+  assert.equal(fitFromLabels(labels.slice(0, 3)), null);
+});
+
+test('a turned map (35°) is placed from its labels too', () => {
+  // the same streets, but the screenshot turned: X = tx + p x + q y, Y = ty + q x - p y
+  const a = (35 * Math.PI) / 180, p = s * Math.cos(a), q = s * Math.sin(a);
+  const T = [p, q, 0, q, -p, 0];
+  T[2] = cx - (p * 500 + q * 800);
+  T[5] = cy - (q * 500 - p * 800);
+  const det = -(p * p + q * q);
+  const invT = ([X, Y]) => { const u = X - T[2], w = Y - T[5]; return [(-p * u - q * w) / det, (-q * u + p * w) / det]; };
+  const lab = (name, t) => {
+    const [m0, m1] = streets[name][0].map(toMerc);
+    const [x, y] = invT([m0[0] + (m1[0] - m0[0]) * t, m0[1] + (m1[1] - m0[1]) * t]);
+    return { x: x + 4, y: y - 3, lines: streets[name] };
+  };
+  const turned = prepareLabels([lab('a', 0.3), lab('b', 0.6), lab('c', 0.7), lab('d', 0.2), lab('e', 0.45)]);
+  const r = fitFromLabels(turned);
+  assert.ok(r, 'found');
+  const err = Math.hypot(...[0, 1].map((i) => applyAffine(r.affine, [500, 800])[i] - applyAffine(T, [500, 800])[i])) * k;
+  assert.ok(err < 25, `centre off by ${err.toFixed(1)} m`);
+  assert.ok(Math.abs(r.angle - 35) <= 3, `angle ${r.angle}`);
 });

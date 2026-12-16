@@ -77,6 +77,7 @@ function plausible([a, b, , d, e], minScale = 0.2, maxScale = 5) {
 
 const GOOD_ENOUGH = 40; // inliers at which we stop trying further references
 const MIN_INLIERS = 15;
+const WEAK_INLIERS = 9; // enough together with street names that lie on their streets
 const CONFIRMED_ENOUGH = 25; // inliers enough when the street labels agree too
 // Two screenshots of different areas still share Google Maps' buttons and match there. A real
 // overlap agrees all over the picture: at least this many of 4 x 4 cells.
@@ -102,14 +103,14 @@ const cropCenter = (affine, crop) => toLonLat(applyAffine(affine, [(crop[0] + cr
 export async function autoGeoref({ img, crop, center, hint = null, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
   const shot = imageData(img);
   const worker = new Worker(new URL('./georef-worker.js', import.meta.url));
-  /** Best plausible match of the screenshot (tried at several sizes) inside `ref`, or null. */
-  const match = (ref, refCrop, scales, minScale, maxScale, minCells = 0) => new Promise((resolve) => {
+  /** Plausible matches of the screenshot (tried at several sizes) inside `ref`, best first. */
+  const match = (ref, refCrop, scales, minScale, maxScale, minCells = 0, minInliers = MIN_INLIERS) => new Promise((resolve) => {
     worker.onmessage = (ev) => {
       if (ev.data.progress) return;
-      const ok = (ev.data.results || []).filter((r) => r.inliers >= MIN_INLIERS && r.cells >= minCells && plausible(r.affine, minScale, maxScale));
-      resolve(ok.reduce((x, y) => (!x || y.inliers > x.inliers ? y : x), null));
+      const ok = (ev.data.results || []).filter((r) => r.inliers >= minInliers && r.cells >= minCells && plausible(r.affine, minScale, maxScale));
+      resolve(ok.sort((x, y) => y.inliers - x.inliers));
     };
-    worker.onerror = () => resolve(null);
+    worker.onerror = () => resolve([]);
     const copy = new Uint8ClampedArray(shot.data);
     worker.postMessage(
       { shot: { data: copy, width: shot.width, height: shot.height }, mosaic: { data: ref.data, width: ref.width, height: ref.height }, crop, refCrop, scales },
@@ -126,22 +127,26 @@ export async function autoGeoref({ img, crop, center, hint = null, assetBase, re
   const best = () => found.reduce((x, y) => (!x || score(y) > score(x) ? y : x), null);
   const done = () => { const b = best(); return !!b && (b.inliers >= GOOD_ENOUGH || (b.confirmed && b.inliers >= CONFIRMED_ENOUGH)); };
   let labels = [];
+  let fromLabels = null;
+  let near = null;
   const add = (cand) => {
-    if (labels.length >= 3) {
-      if (contradicts(cand.affine, labels)) return;
+    if (labels.length >= 3 && contradicts(cand.affine, labels)) return;
+    if (labels.length >= 2) {
       const f = labelFit(cand.affine, labels);
-      cand.confirmed = f.good >= 3 && f.good / f.n >= 0.6;
+      cand.confirmed = f.n >= 3 ? f.good >= 3 && f.good / f.n >= 0.6 : f.good === f.n;
     }
+    // a weak match (zoomed-out maps match only a little) counts only if the street names agree
+    if (cand.inliers < MIN_INLIERS && !cand.confirmed) return;
     found.push(cand);
   };
   try {
     // Where the street names on the map are (Claude takes a few seconds; never wait forever).
     if (hint) onProgress('Lese die Straßennamen auf der Karte …');
-    const near = hint ? await within(hint, 40000) : null;
+    near = hint ? await within(hint, 90000) : null;
     labels = prepareLabels(near?.labels);
     // Where the labels alone put the map: a better middle for the aerial search than the addresses
     // (house number 1 is where a street starts, not where the map is).
-    const fromLabels = fitFromLabels(labels);
+    fromLabels = fitFromLabels(labels);
     const labelCenter = fromLabels ? cropCenter(fromLabels.affine, crop) : null;
     // Earlier maps: only those near the street names (others cannot match and only cost time;
     // a "match" with one far away would be wrong anyway: Google Maps looks the same everywhere).
@@ -152,44 +157,53 @@ export async function autoGeoref({ img, crop, center, hint = null, assetBase, re
       onProgress(`Vergleich mit früherer Karte ${i + 1} …`);
       const refImg = await ref.load().catch(() => null);
       if (!refImg) continue;
-      const r = await match(imageData(refImg), ref.crop, [1, 2, 0.5], 0.2, 5, MIN_CELLS_EARLIER);
-      if (!r) continue;
-      add({ affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' });
+      for (const r of await match(imageData(refImg), ref.crop, [1, 2, 0.5], 0.2, 5, MIN_CELLS_EARLIER)) {
+        add({ affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' });
+      }
       if (done()) break;
     }
     if (near?.center) {
       for (let i = found.length - 1; i >= 0; i--) if (kmApart(near.center, cropCenter(found[i].affine, crop)) > 2) found.splice(i, 1);
     }
-    // Around the street names first – a small area, the place is roughly known –, then around the
-    // current view; if nothing fits, a wider search.
+    // Where to search the aerial photo: where the street names put the map (then nowhere else – a
+    // search all over Vienna would only cost minutes), else around the streets found, else around
+    // the current view and then all over Vienna.
     const VIENNA = [16.3725, 48.2085];
-    const stages = [
-      ...(near?.center ? [{ z: 17, at: labelCenter || near.center, radius: radiusM * 0.6 }, { z: 16, at: near.center, radius: radiusM }] : []),
-      { z: 17, at: center, radius: radiusM },
-      { z: 16, at: center, radius: radiusM },
-      { z: 16, at: center, radius: radiusM * 2.2, wide: true },
-      { z: 16, at: VIENNA, radius: radiusM * 2.6, wide: true },
-    ];
+    const stages = labelCenter
+      ? [{ z: 17, at: labelCenter, radius: radiusM * 0.6 }, { z: 16, at: labelCenter, radius: radiusM }]
+      : near?.center
+        ? [{ z: 17, at: near.center, radius: radiusM * 0.6 }, { z: 16, at: near.center, radius: radiusM * 1.6 }]
+        : [
+          { z: 17, at: center, radius: radiusM },
+          { z: 16, at: center, radius: radiusM },
+          { z: 16, at: center, radius: radiusM * 2.2, wide: true },
+          { z: 16, at: VIENNA, radius: radiusM * 2.6, wide: true },
+        ];
     for (const st of stages) {
       if (done()) break;
       if (st.wide && best()) break; // a normal match exists, no need to search wider
       onProgress(st.wide ? 'Größere Suche über Wien …' : `Vergleich mit dem Luftbild (Stufe ${st.z}) …`);
       const m = await orthoMosaic(assetBase, st.z, toMerc(st.at), st.radius / groundScale(st.at[1]));
-      const res = await match(m.data, null, sizes, 0.2, 5);
-      if (!res) continue;
-      add({ affine: mosaicAffineToMerc(res.affine, st.z, m.tx0, m.ty0), inliers: res.inliers, via: 'Luftbild' });
+      for (const res of await match(m.data, null, sizes, 0.2, 5, 0, labels.length >= 2 ? WEAK_INLIERS : MIN_INLIERS)) {
+        add({ affine: mosaicAffineToMerc(res.affine, st.z, m.tx0, m.ty0), inliers: res.inliers, via: 'Luftbild' });
+      }
     }
   } finally {
     worker.terminate();
   }
   let result = best();
+  if (result && result.inliers < MIN_INLIERS) result = { ...result, approx: true }; // weak match: to be checked
   if (!result) {
     // No picture match: the street labels alone still give the place (to ~10–30 m), to be checked.
-    const lf = fitFromLabels(labels);
-    if (lf) result = { affine: lf.affine, inliers: 0, labels: lf.good, via: 'Straßennamen', approx: true };
+    if (fromLabels) result = { affine: fromLabels.affine, inliers: 0, labels: fromLabels.good, via: 'Straßennamen', approx: true };
   }
   if (!result) {
-    throw new Error('Keine sichere Übereinstimmung gefunden. Bitte von Hand einpassen oder die Karte näher an das Gebiet schieben und erneut versuchen.');
+    // say why, so it is clear what helps
+    const why = !hint ? ''
+      : !near ? ' Die Straßennamen konnten nicht gelesen werden (Claude nicht erreichbar?).'
+        : !near.center ? ' Auf der Karte waren keine Straßennamen zu finden, die zusammenpassen.'
+          : ` Auf der Karte sind nur ${labels.length} Straßennamen lesbar – zu wenige, um sie allein damit einzupassen.`;
+    throw new Error(`Keine sichere Übereinstimmung gefunden.${why} Bitte von Hand einpassen.`);
   }
   return result;
 }

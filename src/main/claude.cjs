@@ -188,18 +188,26 @@ const MAP_SYSTEM = `Du siehst einen Kartenausschnitt (Google Maps, oft Satellite
 Schreibe die Straßen- und Platznamen ab, die als Beschriftung auf der Karte stehen – möglichst aus verschiedenen Teilen des Bildes.
 Gib zu jedem Namen die Mitte seiner Beschriftung als Pixelkoordinate an (x nach rechts, y nach unten, 0,0 = links oben).
 Steht ein Name mehrmals da, nimm ihn bis zu zweimal mit verschiedenen Stellen.
-Keine Geschäfte, Lokale, Haltestellen oder Sehenswürdigkeiten. Nichts raten: nur, was klar zu lesen ist.`;
+Straßennamen stehen in kleiner Schrift entlang der Straße, oft schräg oder senkrecht – auch am Bildrand, dort teilweise abgeschnitten.
+Nicht nehmen: Namen neben einem U-Bahn-, Bahn- oder Straßenbahn-Symbol (das sind Haltestellen, auch wenn sie wie eine Straße heißen, z.B. „Längenfeldgasse“ mit U-Symbol),
+Geschäfte, Lokale, Hotels, Sehenswürdigkeiten, Parks, Bezirks- und Grätzlnamen in GROSSBUCHSTABEN und die Suchleiste oben.
+Nichts raten: nur, was eindeutig zu lesen ist.`;
+
+const MAP_SYSTEM_MORE = `${MAP_SYSTEM}
+Lies diesmal besonders gründlich: auch kleine, blasse und schräge Straßennamen im ganzen Bild. Es geht darum, möglichst viele (mindestens 4) verschiedene Straßen zu finden.`;
 
 /** Street names written on a map screenshot, to find roughly where it lies. */
-async function readMapStreets(auth, image, model = DEFAULT_MODEL, size = null) {
+async function readMapStreets(auth, image, model = DEFAULT_MODEL, size = null, { thorough = false } = {}) {
   const m = modelOrDefault(model);
   const text = `Welche Straßennamen stehen auf dieser Karte?${size ? ` Das Bild ist ${size.width} × ${size.height} Pixel groß.` : ''}`;
-  if (viaCode(auth)) return (await claudeCode.askWithImage({ system: MAP_SYSTEM, image, text, schema: MapStreets, model: m, effort: 'low' })).data;
+  const system = thorough ? MAP_SYSTEM_MORE : MAP_SYSTEM;
+  const effort = thorough ? 'medium' : 'low';
+  if (viaCode(auth)) return (await claudeCode.askWithImage({ system, image, text, schema: MapStreets, model: m, effort })).data;
   const response = await clientFor(auth).beta.messages.parse({
     model: m,
-    max_tokens: 2000,
-    output_config: { format: betaZodOutputFormat(MapStreets), effort: 'low' },
-    system: MAP_SYSTEM,
+    max_tokens: 4000,
+    output_config: { format: betaZodOutputFormat(MapStreets), effort },
+    system,
     messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.base64 } }, { type: 'text', text }] }],
   });
   if (!response.parsed_output) throw new Error('Straßennamen konnten nicht gelesen werden.');

@@ -74,70 +74,111 @@ export function contradicts(affine, labels) {
 }
 
 /**
- * Placement from the labels alone (north-up, as Google Maps shows it): for a range of scales every
- * label votes for the positions along its street; the scale and position most labels agree on wins,
- * then it is refined. null if fewer than 3 labels (and 60 %) agree.
- * @returns {{ affine, good, n } | null}
+ * Placement from the labels alone. Google Maps is usually north-up, but the leader may have turned the
+ * map: first north-up is tried, then all directions. For each direction and scale every label votes
+ * for the positions along its street; the combination most labels agree on wins, then it is refined.
+ * null unless 4 labels (north-up) or 5 (turned) and 60 % of them agree.
+ * @returns {{ affine, good, n, angle } | null}  angle in degrees the map is turned
  */
 export function fitFromLabels(labels) {
-  if (labels.length < 3) return null;
+  if (labels.length < 4) return null;
+  const northUp = fitAt(labels, [0]);
+  if (northUp && northUp.good === northUp.n) return northUp; // all labels on their streets: done
+  const angles = [];
+  for (let a = 0; a < 360; a += 5) angles.push(a);
+  const any = fitAt(labels, angles);
+  // north-up wins unless a turned placement puts clearly more labels on their streets
+  if (!any) return northUp;
+  if (!northUp) return any;
+  return any.good > northUp.good ? any : northUp;
+}
+
+function fitAt(labels, angles) {
   const lat = toLonLat([labels[0].segs[0][0], labels[0].segs[0][1]])[1];
   const k = groundScale(lat); // metres per mercator unit
-  // points along each street every ~12 m
+  // points along each street every ~15 m
   const samples = labels.map((l) => {
     const pts = [];
     for (const [ax, ay, bx, by] of l.segs) {
-      const n = Math.max(1, Math.ceil((Math.hypot(bx - ax, by - ay) * k) / 12));
+      const n = Math.max(1, Math.ceil((Math.hypot(bx - ax, by - ay) * k) / 15));
       for (let i = 0; i < n; i++) pts.push([ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
     }
     return pts;
   });
-  const CELL = 30 / k; // vote cells of ~30 m
-  let best = null;
-  // screenshots show roughly 0.4 – 6 metres per pixel
-  for (let s = 0.4 / k; s <= 6 / k; s *= 1.06) {
-    const votes = new Map();
-    labels.forEach((l, i) => {
-      const seen = new Set();
-      for (const [px, py] of samples[i]) {
-        // north-up: X = tx + s*x, Y = ty - s*y
-        const tx = px - s * l.x, ty = py + s * l.y;
-        const key = `${Math.round(tx / CELL)},${Math.round(ty / CELL)}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const v = votes.get(key) || { n: 0, tx: 0, ty: 0 };
-        v.n++; v.tx += tx; v.ty += ty;
-        votes.set(key, v);
-      }
-    });
-    for (const v of votes.values()) {
-      if (!best || v.n > best.n) best = { n: v.n, s, tx: v.tx / v.n, ty: v.ty / v.n };
+  const CELL = 35 / k; // vote cells of ~35 m
+  // the best few vote winners (different places, scales, directions) are refined and compared:
+  // a single winner can be pulled off by a few wrongly read names (e.g. station names)
+  const TOP = 30;
+  let top = [];
+  const offer = (c) => {
+    if (top.length >= TOP && c.n <= top[top.length - 1].n) return;
+    top.push(c);
+    top.sort((a, b) => b.n - a.n);
+    if (top.length > TOP) top.length = TOP;
+  };
+  for (const deg of angles) {
+    const c = Math.cos((deg * Math.PI) / 180), sn = Math.sin((deg * Math.PI) / 180);
+    // screenshots show roughly 0.4 – 6 metres per pixel
+    for (let s = 0.4 / k; s <= 6 / k; s *= 1.07) {
+      const p = s * c, q = s * sn;
+      const votes = new Map();
+      labels.forEach((l, i) => {
+        const seen = new Set();
+        // X = tx + p x + q y,  Y = ty + q x - p y   (y of the picture points down)
+        const ox = p * l.x + q * l.y, oy = q * l.x - p * l.y;
+        for (const [px, py] of samples[i]) {
+          const tx = px - ox, ty = py - oy;
+          const key = `${Math.round(tx / CELL)},${Math.round(ty / CELL)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const v = votes.get(key);
+          if (v) { v.n++; v.tx += tx; v.ty += ty; } else votes.set(key, { n: 1, tx, ty });
+        }
+      });
+      let local = null;
+      for (const v of votes.values()) if (!local || v.n > local.n) local = v;
+      if (local && local.n >= 3) offer({ n: local.n, p, q, tx: local.tx / local.n, ty: local.ty / local.n });
     }
   }
-  if (!best || best.n < 3) return null;
-  // refine: least squares of scale and shift against the nearest street points of the agreeing labels
-  let A = [best.s, 0, best.tx, 0, -best.s, best.ty];
+  const fixedTurn = angles.length === 1 && angles[0] === 0;
+  let result = null;
+  for (const cand of top) {
+    const A = refine([cand.p, cand.q, cand.tx, cand.q, -cand.p, cand.ty], labels, lat, k, fixedTurn);
+    const f = labelFit(A, labels);
+    if (!result || f.good > result.f.good || (f.good === result.f.good && f.median < result.f.median)) result = { A, f };
+  }
+  if (!result) return null;
+  const { A, f } = result;
+  // north-up has 3 unknowns (scale, shift), turned 4: enough labels must agree beyond that,
+  // otherwise some placement always "fits"
+  if (f.good < (fixedTurn ? 4 : 5) || f.good / f.n < 0.6) return null;
+  const angle = Math.round(((Math.atan2(A[1], A[0]) * 180) / Math.PI + 360) % 360);
+  return { affine: A, good: f.good, n: f.n, median: f.median, angle };
+}
+
+/** Least squares of turn, scale and shift against the nearest street points of the agreeing labels. */
+function refine(A, labels, lat, k, fixedTurn) {
   for (let it = 0; it < 8; it++) {
     const tol = tolerance(A, lat) / k;
     const pairs = [];
     for (const l of labels) {
-      const p = applyAffine(A, [l.x, l.y]);
-      const q = nearestOnSegs(p, l.segs);
-      if (q && Math.hypot(p[0] - q[0], p[1] - q[1]) <= 2 * tol) pairs.push([l.x, l.y, q[0], q[1]]);
+      const pt = applyAffine(A, [l.x, l.y]);
+      const qq = nearestOnSegs(pt, l.segs);
+      if (qq && Math.hypot(pt[0] - qq[0], pt[1] - qq[1]) <= 2 * tol) pairs.push([l.x, l.y, qq[0], qq[1]]);
     }
     if (pairs.length < 3) break;
-    // X = tx + s x, Y = ty - s y  ->  linear least squares in (s, tx, ty)
     const m = pairs.length;
-    const mx = pairs.reduce((a, p) => a + p[0], 0) / m, my = pairs.reduce((a, p) => a + p[1], 0) / m;
-    const mX = pairs.reduce((a, p) => a + p[2], 0) / m, mY = pairs.reduce((a, p) => a + p[3], 0) / m;
-    let num = 0, den = 0;
-    for (const [x, y, X, Y] of pairs) { num += (x - mx) * (X - mX) - (y - my) * (Y - mY); den += (x - mx) ** 2 + (y - my) ** 2; }
-    if (!den) break;
-    const s = num / den;
-    if (!(s > 0)) break;
-    A = [s, 0, mX - s * mx, 0, -s, mY + s * my];
+    const mx = pairs.reduce((a, r) => a + r[0], 0) / m, my = pairs.reduce((a, r) => a + r[1], 0) / m;
+    const mX = pairs.reduce((a, r) => a + r[2], 0) / m, mY = pairs.reduce((a, r) => a + r[3], 0) / m;
+    let sp = 0, sq = 0, rr = 0;
+    for (const [x, y, X, Y] of pairs) {
+      const u = x - mx, w = y - my, U = X - mX, W = Y - mY;
+      sp += U * u - W * w; sq += U * w + W * u; rr += u * u + w * w;
+    }
+    if (!rr) break;
+    const p = sp / rr, q = fixedTurn ? 0 : sq / rr;
+    if (!(Math.hypot(p, q) > 0)) break;
+    A = [p, q, mX - p * mx - q * my, q, -p, mY - q * mx + p * my];
   }
-  const f = labelFit(A, labels);
-  if (f.good < 3 || f.good / f.n < 0.6) return null;
-  return { affine: A, good: f.good, n: f.n };
+  return A;
 }

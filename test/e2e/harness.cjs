@@ -42,6 +42,15 @@ const api = {
   // HINT=lon,lat: where the street names on a map are (as Claude + address service would say)
   // HINT=lon,lat or HINT=<picture width>:lon,lat;<width>:lon,lat (per picture); answers after ~4 s like Claude
   locateMap: async (id) => {
+    if (process.env.LOCATE) {
+      // LOCATE=<json file> {"<map date>": {center, labels:[{street,x,y}]}} – real answers recorded earlier
+      const e = JSON.parse(fs.readFileSync(process.env.LOCATE, 'utf8'))[db.maps.find((m) => m.id === id)?.date];
+      await new Promise((r) => setTimeout(r, (e?.secs || 4) * 1000));
+      if (!e?.center) return null;
+      const lines = await streetLines(fetch, e.labels.map((l) => l.street), db.streetcache);
+      const near = ([lon, lat]) => Math.hypot((lon - e.center[0]) * 74.4, (lat - e.center[1]) * 111.2) < 2.5;
+      return { center: e.center, streets: 5, labels: e.labels.map((l) => ({ ...l, lines: (lines[l.street.toLowerCase()] || []).filter((p) => p.some(near)) })) };
+    }
     if (!process.env.HINT) return null;
     await new Promise((r) => setTimeout(r, 4000));
     const w = db.maps.find((m) => m.id === id)?.width;
@@ -223,7 +232,18 @@ async function route(r) {
     for (let i = 0; i < 60 && db.maps.length < want; i++) await page.waitForTimeout(500);
     console.log('in der Liste nach', ((Date.now() - t0) / 1000).toFixed(0), 's:', db.maps.length - before, 'Karten, Daten:', db.maps.slice(before).map((m) => m.date).join(', '));
     await page.screenshot({ path: path.join(outDir, 'drop-list.png') });
-    for (let i = 0; i < 600 && !(db.maps.length >= want && db.maps.slice(before).every((m) => m.affine)); i++) await page.waitForTimeout(1000);
+    // WAIT=<seconds> how long to wait for all placements; each map's time is noted
+    const when = new Map();
+    const settled = () => db.maps.slice(before).every((m) => m.affine || /Keine sichere/.test(m.lastError || ''));
+    for (let i = 0; i < Number(process.env.WAIT || 600) && !(db.maps.length >= want && settled()); i++) {
+      await page.waitForTimeout(1000);
+      for (const m of db.maps.slice(before)) if (m.affine && !when.has(m.date)) when.set(m.date, (Date.now() - t0) / 1000);
+      for (const [id, text] of await page.evaluate(() => [...(window.__georefs || new Map())].filter(([, g]) => g.error).map(([id, g]) => [id, g.text]))) {
+        const m = db.maps.find((x) => x.id === id);
+        if (m && !m.lastError) { m.lastError = text; when.set(m.date, (Date.now() - t0) / 1000); }
+      }
+    }
+    for (const m of db.maps.slice(before)) console.log('  ', m.date, m.affine ? m.georefMethod : 'NICHT', when.has(m.date) ? `nach ${when.get(m.date).toFixed(0)} s` : 'noch nicht fertig', m.lastError || '');
     console.log('placed:', db.maps.slice(before).map((m) => (m.affine ? 'ja' : 'nein')).join(', '), `${((Date.now() - t0) / 1000).toFixed(0)} s`, '|', await page.textContent('#toast'));
     await page.waitForTimeout(1500);
     console.log('maps before/after:', before, await page.evaluate(() => document.querySelectorAll('#mapList li').length));
