@@ -179,17 +179,21 @@ const MapStreets = z.object({
   streets: z.array(z.object({
     name: z.string().describe('Straßenname exakt wie beschriftet, z.B. "Laxenburger Straße"'),
     number: z.string().nullable().describe('Hausnummer, nur wenn direkt an dieser Straße eine steht; sonst null'),
-  })).describe('Bis zu 10 gut lesbare Straßen- und Platznamen, über die ganze Karte verteilt'),
+    x: z.number().nullable().describe('Mitte der Beschriftung: Pixel von links'),
+    y: z.number().nullable().describe('Mitte der Beschriftung: Pixel von oben'),
+  })).describe('Bis zu 12 gut lesbare Straßen- und Platznamen, über die ganze Karte verteilt'),
 });
 
 const MAP_SYSTEM = `Du siehst einen Kartenausschnitt (Google Maps, oft Satellitenansicht) eines Gebiets in Wien.
 Schreibe die Straßen- und Platznamen ab, die als Beschriftung auf der Karte stehen – möglichst aus verschiedenen Teilen des Bildes.
+Gib zu jedem Namen die Mitte seiner Beschriftung als Pixelkoordinate an (x nach rechts, y nach unten, 0,0 = links oben).
+Steht ein Name mehrmals da, nimm ihn bis zu zweimal mit verschiedenen Stellen.
 Keine Geschäfte, Lokale, Haltestellen oder Sehenswürdigkeiten. Nichts raten: nur, was klar zu lesen ist.`;
 
 /** Street names written on a map screenshot, to find roughly where it lies. */
-async function readMapStreets(auth, image, model = DEFAULT_MODEL) {
+async function readMapStreets(auth, image, model = DEFAULT_MODEL, size = null) {
   const m = modelOrDefault(model);
-  const text = 'Welche Straßennamen stehen auf dieser Karte?';
+  const text = `Welche Straßennamen stehen auf dieser Karte?${size ? ` Das Bild ist ${size.width} × ${size.height} Pixel groß.` : ''}`;
   if (viaCode(auth)) return (await claudeCode.askWithImage({ system: MAP_SYSTEM, image, text, schema: MapStreets, model: m, effort: 'low' })).data;
   const response = await clientFor(auth).beta.messages.parse({
     model: m,

@@ -40,7 +40,21 @@ const api = {
   setSettings: (p) => { db.settings = { ...db.settings, ...p }; return state(); },
   claudeCodeStatus: async () => ({ ok: true, version: '2.1.347', path: '/usr/bin/claude' }),
   // HINT=lon,lat: where the street names on a map are (as Claude + address service would say)
-  locateMap: async () => (process.env.HINT ? { center: process.env.HINT.split(',').map(Number), streets: 5 } : null),
+  // HINT=lon,lat or HINT=<picture width>:lon,lat;<width>:lon,lat (per picture); answers after ~4 s like Claude
+  locateMap: async (id) => {
+    if (!process.env.HINT) return null;
+    await new Promise((r) => setTimeout(r, 4000));
+    const w = db.maps.find((m) => m.id === id)?.width;
+    const entry = process.env.HINT.split(';').map((e) => e.split(':')).find((e) => e.length === 1 || Number(e[0]) === w);
+    if (!entry) return null;
+    const center = entry.at(-1).split(',').map(Number);
+    // LABELS=<json file> {"<picture width>": [{ "street": official name, "x", "y" }]}: where Claude read the names
+    const labels = process.env.LABELS ? JSON.parse(fs.readFileSync(process.env.LABELS, 'utf8'))[w] : null;
+    if (!labels) return { center, streets: 5 };
+    const lines = await streetLines(fetch, labels.map((l) => l.street), db.streetcache);
+    const near = ([lon, lat]) => Math.hypot((lon - center[0]) * 74.4, (lat - center[1]) * 111.2) < 2.5;
+    return { center, streets: 5, labels: labels.map((l) => ({ ...l, lines: (lines[l.street.toLowerCase()] || []).filter((p) => p.some(near)) })) };
+  },
   setApiKey: () => state(),
   updateStatus: () => ({ state: 'dev', current: '0.3.0' }),
   checkUpdates: () => ({ state: 'dev', current: '0.3.0' }),
@@ -124,6 +138,7 @@ async function route(r) {
     }
     if (parts[0] === 'tiles') {
       const [, layer, z, y, xf] = parts;
+      if (process.env.NO_ORTHO && layer === 'ortho') return reply('tile', 'text/plain', 404); // picture matching cannot work
       const cached = path.join(TILE_CACHE, layer, z, y, xf);
       if (!fs.existsSync(cached)) {
         const up = layer === 'ortho'
@@ -213,6 +228,7 @@ async function route(r) {
     await page.waitForTimeout(1500);
     console.log('maps before/after:', before, await page.evaluate(() => document.querySelectorAll('#mapList li').length));
     await page.screenshot({ path: path.join(outDir, 'drop-after.png') });
+    fs.writeFileSync(path.join(outDir, 'maps.json'), JSON.stringify(db.maps.slice(before), null, 1));
     await browser.close();
     return;
   }

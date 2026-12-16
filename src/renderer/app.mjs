@@ -527,12 +527,13 @@ function renderMapPanel() {
   if (!m) return;
   $('#mapDate').value = m.date;
   const st = $('#georefStatus');
-  const job = georef?.id === m.id ? georef : null;
+  const job = georefs.get(m.id) || (placing.has(m.id) ? { text: placing.get(m.id) === 'wartet …' ? 'Wartet, bis andere Karten eingepasst sind …' : 'Wird eingepasst …' } : null);
   st.className = `pill ${job ? (job.error ? 'bad' : 'busy') : m.affine ? 'ok' : 'warn'}`;
   st.textContent = job ? job.text
     : !m.affine ? 'Noch nicht eingepasst'
-      : m.georefMethod === 'manual' ? `Von Hand eingepasst (± ${m.rmsMeters?.toFixed(1)} m)` : 'Automatisch eingepasst';
-  $('#btnAuto').disabled = !!georef && !georef.error;
+      : m.georefMethod === 'manual' ? `Von Hand eingepasst (± ${m.rmsMeters?.toFixed(1)} m)`
+      : m.georefMethod === 'labels' ? 'Ungefähr über die Straßennamen eingepasst – bitte kurz prüfen' : 'Automatisch eingepasst';
+  $('#btnAuto').disabled = placing.has(m.id);
   const [x0, y0, x1, y1] = m.crop;
   const set = (id, max, val) => { const i = $(id); i.max = max; i.value = val; };
   set('#cropTop', m.height / 2, y0);
@@ -622,54 +623,65 @@ async function addMapFiles(files) {
   for (const m of added) runAutoGeoref(m, { quiet: true });
 }
 
-/** The automatic placement that is running or has just failed: { id, text, error? } */
-let georef = null;
+/** Automatic placements running or just failed: map id -> { text, error? } (shown in the map panel). */
+const georefs = new Map();
 
-/** Placements run one after another: a map added while another is being placed waits for its turn.
- *  `placing`: map id -> what the list shows meanwhile ("wartet …", "wird eingepasst …"). */
-let georefQueue = Promise.resolve();
+/** Placements wait in a queue; a few run at the same time (each matches in its own worker, i.e. on
+ *  its own processor core). `placing`: map id -> what the list shows ("wartet …", "wird eingepasst …"). */
+const PARALLEL = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+const georefWaiting = [];
+let georefActive = 0;
 function runAutoGeoref(m, { quiet = false } = {}) {
+  if (placing.has(m.id)) return Promise.resolve(false); // already waiting or running
   placing.set(m.id, 'wartet …');
   renderMapList();
-  const run = georefQueue.then(async () => {
-    if (!mapById(m.id)) return false; // deleted while waiting
-    placing.set(m.id, 'wird eingepasst …');
-    renderMapList();
-    return placeMap(m, { quiet });
-  }).finally(() => {
-    placing.delete(m.id);
-    renderMapList();
-    if (!placing.size && quiet) {
-      const open = state.maps.filter((x) => !x.affine).length;
-      toast(open ? `Fertig – ${open} Karte(n) konnten nicht eingepasst werden (in der Liste gelb markiert).` : 'Fertig – alle Karten sind eingepasst.', !!open);
-    }
-  });
-  georefQueue = run.catch(() => false);
-  return run;
+  return new Promise((resolve) => { georefWaiting.push({ m, quiet, resolve }); pumpGeoref(); });
+}
+
+function pumpGeoref() {
+  while (georefActive < PARALLEL && georefWaiting.length) {
+    const { m, quiet, resolve } = georefWaiting.shift();
+    georefActive++;
+    (async () => {
+      if (!mapById(m.id)) return false; // deleted while waiting
+      placing.set(m.id, 'wird eingepasst …');
+      renderMapList();
+      return placeMap(m, { quiet });
+    })().catch(() => false).then((ok) => {
+      georefActive--;
+      placing.delete(m.id);
+      renderMapList();
+      if (!placing.size && quiet) {
+        const open = state.maps.filter((x) => !x.affine).length;
+        toast(open ? `Fertig – ${open} Karte(n) konnten nicht eingepasst werden (in der Liste gelb markiert).` : 'Fertig – alle Karten sind eingepasst.', !!open);
+      }
+      resolve(ok);
+      pumpGeoref();
+    });
+  }
 }
 
 /** Finds where the screenshot lies and saves the placement. Resolves to true if it worked. */
 async function placeMap(m, { quiet = false } = {}) {
-  const progress = (text, error = false) => { georef = { id: m.id, text, error }; renderMapPanel(); };
+  const progress = (text, error = false) => { georefs.set(m.id, { text, error }); if (ui.selectedMapId === m.id) renderMapPanel(); };
   progress('Suche, wo der Screenshot liegt …');
   try {
     // meanwhile Claude reads the street names on it (tells where in Vienna it is, even far from here)
     const hint = state.claudeReady ? fm.locateMap(m.id).catch(() => null) : null;
     const img = await loadMapImage(m);
-    // Earlier placed screenshots look like the new one (same Google Maps style) -> try them first.
-    const refs = [];
-    for (const x of newestFirst(state.maps.filter((x) => x.id !== m.id && x.affine)).slice(0, 3)) {
-      const refImg = await loadMapImage(x).catch(() => null);
-      if (refImg) refs.push({ img: refImg, crop: x.crop, affine: x.affine });
-    }
+    // Earlier placed screenshots look like the new one (same Google Maps style) -> tried first if
+    // near; their pictures are only loaded when needed.
+    const refs = newestFirst(state.maps.filter((x) => x.id !== m.id && x.affine))
+      .map((x) => ({ crop: x.crop, affine: x.affine, load: () => loadMapImage(x) }));
     const res = await autoGeoref({
       img, crop: m.crop, center: toLonLat([view.cx, view.cy]), hint, assetBase: state.assetBase, refs,
       onProgress: progress,
     });
-    georef = null;
-    await patchMap(m.id, { affine: res.affine, rmsMeters: null, georefMethod: 'auto' });
+    georefs.delete(m.id);
+    await patchMap(m.id, { affine: res.affine, rmsMeters: null, georefMethod: res.approx ? 'labels' : 'auto' });
     if (ui.selectedMapId === m.id) fitAll();
-    if (!quiet) toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte, über ${res.via}).`);
+    if (res.approx) toast(`${quiet ? `Karte ${m.date}: ` : ''}ungefähr über ${res.labels} Straßennamen eingepasst – bitte kurz prüfen.`);
+    else if (!quiet) toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte, über ${res.via}${res.confirmed ? ', Straßennamen passen' : ''}).`);
     return true;
   } catch (err) {
     progress(err.message, true); // stays until the next try or a placement by hand
@@ -697,7 +709,7 @@ $('#btnManual').addEventListener('click', async () => {
   openManualGeoref({
     img: await loadMapImage(m), assetBase: state.assetBase, center: [view.cx, view.cy], res: view.res,
     onApply: async ({ affine, rmsMeters }) => {
-      if (georef?.id === m.id) georef = null;
+      georefs.delete(m.id);
       await patchMap(m.id, { affine, rmsMeters, georefMethod: 'manual' });
       fitAll();
       toast(`Eingepasst (Abweichung ± ${rmsMeters.toFixed(1)} m).`);

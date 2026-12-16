@@ -313,13 +313,37 @@ function registerIpc() {
     let auth;
     try { auth = store.claudeAuth(CLAUDE_CODE); } catch { return null; } // Claude not set up: search without
     try {
-      const bytes = fs.readFileSync(path.join(store.mapsDir, m.file));
-      const mediaType = /\.png$/i.test(m.file) ? 'image/png' : /\.webp$/i.test(m.file) ? 'image/webp' : 'image/jpeg';
-      const read = await readMapStreets(auth, { mediaType, base64: bytes.toString('base64') }, store.data.settings.model);
-      const items = read.streets.slice(0, 10).map((s) => ({ street: s.name, number: s.number || '1' }));
-      const hits = (await geocodeAll(fetchNet, items, store.data.geocache)).filter((r) => r?.ok && !r.corrected);
+      // Claude sees pictures at most 1568 px long anyway; sending that size makes its pixel positions exact.
+      let img = nativeImage.createFromPath(path.join(store.mapsDir, m.file));
+      const full = img.getSize();
+      const f = Math.min(1, 1568 / Math.max(full.width, full.height));
+      if (f < 1) img = img.resize({ width: Math.round(full.width * f), height: Math.round(full.height * f), quality: 'best' });
+      const size = img.getSize();
+      const read = await readMapStreets(auth, { mediaType: 'image/jpeg', base64: img.toJPEG(88).toString('base64') }, store.data.settings.model, size);
+      const streets = read.streets.slice(0, 12);
+      // each name once for the address service
+      const names = [...new Set(streets.map((s) => s.name))];
+      const found = await geocodeAll(fetchNet, names.map((n) => ({ street: n, number: streets.find((s) => s.name === n).number || '1' })), store.data.geocache);
+      const byName = new Map(names.map((n, i) => [n, found[i]]));
+      const hits = found.filter((r) => r?.ok && !r.corrected);
+      const where = locateFromHits(hits, names);
+      if (where) {
+        // where each label is written + where its street runs: lets the app check a placement
+        try {
+          store.data.streetcache ||= {};
+          const official = [...new Set(hits.map((h) => h.street))];
+          const lines = await streetLines(fetchNet, official, store.data.streetcache);
+          const near = ([lon, lat]) => Math.hypot((lon - where.center[0]) * 74.4, (lat - where.center[1]) * 111.2) < 2.5;
+          where.labels = streets.flatMap((s) => {
+            const h = byName.get(s.name);
+            if (!h?.ok || h.corrected || !Number.isFinite(s.x) || !Number.isFinite(s.y)) return [];
+            const parts = (lines[h.street.toLowerCase()] || []).filter((l) => l.some(near));
+            return parts.length ? [{ street: h.street, x: s.x / f, y: s.y / f, lines: parts }] : [];
+          });
+        } catch { /* offline: the hint alone still helps */ }
+      }
       store.save();
-      return locateFromHits(hits, read.streets.map((s) => s.name));
+      return where;
     } catch (err) {
       console.log('map:locate', err?.message || err);
       return null;

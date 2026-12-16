@@ -1,5 +1,6 @@
 // Automatic and manual georeferencing of the team leader's map screenshots.
 import { mosaicAffineToMerc, tileXY, toMerc, applyAffine, groundScale, toLonLat, composeAffine } from '../core/geo.mjs';
+import { prepareLabels, labelFit, contradicts, fitFromLabels } from '../core/label-fit.mjs';
 
 /** Guesses the map area of a phone screenshot (cuts status bar, search bar, chips and bottom sheet). */
 export function guessCrop(img) {
@@ -76,18 +77,27 @@ function plausible([a, b, , d, e], minScale = 0.2, maxScale = 5) {
 
 const GOOD_ENOUGH = 40; // inliers at which we stop trying further references
 const MIN_INLIERS = 15;
+const CONFIRMED_ENOUGH = 25; // inliers enough when the street labels agree too
 // Two screenshots of different areas still share Google Maps' buttons and match there. A real
 // overlap agrees all over the picture: at least this many of 4 x 4 cells.
 const MIN_CELLS_EARLIER = 7;
 
+/** Waits for a promise, but at most `ms`; then null. */
+const within = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
+
+/** Centre (lon/lat) of the cropped part of a placed screenshot. */
+const cropCenter = (affine, crop) => toLonLat(applyAffine(affine, [(crop[0] + crop[2]) / 2, (crop[1] + crop[3]) / 2]));
+
 /**
- * Finds where the screenshot lies. Tries, in this order, until one match is clearly good:
- *   1. earlier, already placed screenshots (same Google Maps look -> matches best),
- *   2. orthophoto tiles at zoom 17 and 16 around `hint` (where the street names on the map are),
+ * Finds where the screenshot lies. First it waits for `hint` (where the street names on the map are,
+ * read by Claude), then tries, in this order, until one match is clearly good:
+ *   1. earlier, already placed screenshots near the hint (same Google Maps look -> matches best);
+ *      without a hint the newest ones,
+ *   2. orthophoto tiles around the hint – a small area, since the place is roughly known –,
  *      then around `center` (the current view) and Vienna.
- * @param hint Promise of { center: [lon, lat] } | null – read from the map's street names
- * @param refs [{ img, crop, affine }] earlier georeferenced maps, most recent first
- * @returns {Promise<{affine, inliers, via}>}
+ * @param hint Promise of { center: [lon, lat] } | null
+ * @param refs [{ load: () => Promise<img>, crop, affine }] earlier georeferenced maps, most recent first
+ * @returns {Promise<{affine, inliers, via, confirmed?, approx?}>}
  */
 export async function autoGeoref({ img, crop, center, hint = null, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
   const shot = imageData(img);
@@ -110,44 +120,74 @@ export async function autoGeoref({ img, crop, center, hint = null, assetBase, re
   const sizes = shot.width < 700 ? [2, 1.4, 1, 0.75] : [1, 0.75, 1.4, 0.5, 2];
 
   const found = [];
-  const best = () => found.reduce((x, y) => (!x || y.inliers > x.inliers ? y : x), null);
+  // A match the street labels confirm counts double; one they clearly contradict is dropped
+  // (Google Maps looks alike everywhere, so image matching alone can land in the wrong street).
+  const score = (c) => c.inliers * (c.confirmed ? 2 : 1);
+  const best = () => found.reduce((x, y) => (!x || score(y) > score(x) ? y : x), null);
+  const done = () => { const b = best(); return !!b && (b.inliers >= GOOD_ENOUGH || (b.confirmed && b.inliers >= CONFIRMED_ENOUGH)); };
+  let labels = [];
+  const add = (cand) => {
+    if (labels.length >= 3) {
+      if (contradicts(cand.affine, labels)) return;
+      const f = labelFit(cand.affine, labels);
+      cand.confirmed = f.good >= 3 && f.good / f.n >= 0.6;
+    }
+    found.push(cand);
+  };
   try {
-    for (const [i, ref] of refs.slice(0, 3).entries()) {
+    // Where the street names on the map are (Claude takes a few seconds; never wait forever).
+    if (hint) onProgress('Lese die Straßennamen auf der Karte …');
+    const near = hint ? await within(hint, 40000) : null;
+    labels = prepareLabels(near?.labels);
+    // Where the labels alone put the map: a better middle for the aerial search than the addresses
+    // (house number 1 is where a street starts, not where the map is).
+    const fromLabels = fitFromLabels(labels);
+    const labelCenter = fromLabels ? cropCenter(fromLabels.affine, crop) : null;
+    // Earlier maps: only those near the street names (others cannot match and only cost time;
+    // a "match" with one far away would be wrong anyway: Google Maps looks the same everywhere).
+    const candidates = near?.center
+      ? refs.map((r) => ({ r, km: kmApart(near.center, cropCenter(r.affine, r.crop)) })).filter((x) => x.km <= 2).sort((a, b) => a.km - b.km).map((x) => x.r).slice(0, 2)
+      : refs.slice(0, 3);
+    for (const [i, ref] of candidates.entries()) {
       onProgress(`Vergleich mit früherer Karte ${i + 1} …`);
-      const r = await match(imageData(ref.img), ref.crop, [1, 2, 0.5], 0.2, 5, MIN_CELLS_EARLIER);
+      const refImg = await ref.load().catch(() => null);
+      if (!refImg) continue;
+      const r = await match(imageData(refImg), ref.crop, [1, 2, 0.5], 0.2, 5, MIN_CELLS_EARLIER);
       if (!r) continue;
-      found.push({ affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' });
-      if (r.inliers >= GOOD_ENOUGH) break;
+      add({ affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' });
+      if (done()) break;
     }
-    // Where the street names on the map are: a match of an earlier map far away from there is wrong
-    // (Google Maps looks the same everywhere), and the aerial search starts there.
-    const near = await Promise.resolve(hint).catch(() => null);
     if (near?.center) {
-      const far = (f) => kmApart(near.center, toLonLat(applyAffine(f.affine, [(crop[0] + crop[2]) / 2, (crop[1] + crop[3]) / 2]))) > 2;
-      for (let i = found.length - 1; i >= 0; i--) if (far(found[i])) found.splice(i, 1);
+      for (let i = found.length - 1; i >= 0; i--) if (kmApart(near.center, cropCenter(found[i].affine, crop)) > 2) found.splice(i, 1);
     }
-    // Near the street names, then near the current view; if nothing fits, a wider search.
+    // Around the street names first – a small area, the place is roughly known –, then around the
+    // current view; if nothing fits, a wider search.
     const VIENNA = [16.3725, 48.2085];
     const stages = [
-      ...(near?.center ? [{ z: 17, at: near.center, radius: radiusM }, { z: 16, at: near.center, radius: radiusM }] : []),
+      ...(near?.center ? [{ z: 17, at: labelCenter || near.center, radius: radiusM * 0.6 }, { z: 16, at: near.center, radius: radiusM }] : []),
       { z: 17, at: center, radius: radiusM },
       { z: 16, at: center, radius: radiusM },
       { z: 16, at: center, radius: radiusM * 2.2, wide: true },
       { z: 16, at: VIENNA, radius: radiusM * 2.6, wide: true },
     ];
     for (const st of stages) {
-      if ((best()?.inliers || 0) >= GOOD_ENOUGH) break;
+      if (done()) break;
       if (st.wide && best()) break; // a normal match exists, no need to search wider
       onProgress(st.wide ? 'Größere Suche über Wien …' : `Vergleich mit dem Luftbild (Stufe ${st.z}) …`);
       const m = await orthoMosaic(assetBase, st.z, toMerc(st.at), st.radius / groundScale(st.at[1]));
       const res = await match(m.data, null, sizes, 0.2, 5);
       if (!res) continue;
-      found.push({ affine: mosaicAffineToMerc(res.affine, st.z, m.tx0, m.ty0), inliers: res.inliers, via: 'Luftbild' });
+      add({ affine: mosaicAffineToMerc(res.affine, st.z, m.tx0, m.ty0), inliers: res.inliers, via: 'Luftbild' });
     }
   } finally {
     worker.terminate();
   }
-  const result = best();
+  let result = best();
+  if (!result) {
+    // No picture match: the street labels alone still give the place (to ~10–30 m), to be checked.
+    const lf = fitFromLabels(labels);
+    if (lf) result = { affine: lf.affine, inliers: 0, labels: lf.good, via: 'Straßennamen', approx: true };
+  }
   if (!result) {
     throw new Error('Keine sichere Übereinstimmung gefunden. Bitte von Hand einpassen oder die Karte näher an das Gebiet schieben und erneut versuchen.');
   }
