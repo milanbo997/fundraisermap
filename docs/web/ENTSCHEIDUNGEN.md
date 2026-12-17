@@ -315,6 +315,13 @@ Bildschirm weiter; dafür sorgt das kleine Skript `web/site/ablauf.js` (reines E
 einem Mausrad-Schritt zurück). Ohne Skript scrollt das Handy stufenlos. Wo der Browser das
 nicht kann oder „weniger Bewegung“ eingestellt ist, stehen weiter drei Handys nebeneinander.
 
+**Nachtrag Daten-Abschnitt (17.12.2026):** Der Eigentümer hat Variante 3 gewählt: zwei Felder „Bleibt"
+(Adresse, Lage auf der Karte, Tag) und „Bleibt nicht" (Namen, Uhrzeiten, Nachrichten), darunter 24 Stunden,
+90 Tage und auf seinen Wunsch „DSGVO-konform" statt der Nennung von Anthropic. Der Anbieter des
+Sprachmodells und die mögliche Verarbeitung in den USA stehen weiter in den häufigen Fragen und in der
+Datenschutzerklärung. [OFFEN] Die Aussage „DSGVO-konform" ist nicht fachlich geprüft und muss vor der
+Veröffentlichung mit den Rechtstexten bestätigt werden.
+
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
 **Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
 Screenshot sichtbar sein, auch nicht in der App. Entschieden: Stufe 2 als Versuch –

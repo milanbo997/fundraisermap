@@ -193,27 +193,21 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .daten { padding-top: 24px; padding-bottom: 80px; }
 .daten-kopf { display: grid; gap: 18px; margin-bottom: 36px; }
 .daten-kopf p { color: var(--muted); margin: 0; }
-/* Das Beispiel: eine Meldung, was davon bleibt und was nicht */
-.beispiel { margin-bottom: 40px; }
-.beispiel-reihe { display: grid; gap: 14px; }
-.beispiel-teil { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px 22px 24px; }
-.beispiel-teil .stand-zeile { margin-bottom: 14px; }
-.beispiel-teil > p:last-child { margin: 12px 0 0; }
-.blase { background: var(--hover); border-radius: 4px 16px 16px 16px; padding: 12px 14px 13px; max-width: 19em; }
-.blase-kopf { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 2px; font-size: .9375rem; color: var(--muted); }
-.blase-kopf b { color: var(--text); font-weight: 600; }
-.eintraege, .verworfen { list-style: none; }
-.eintraege li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--line); }
-.eintraege li:last-child { border-bottom: 1px solid var(--line); }
-.eintraege span { color: var(--muted); font-variant-numeric: tabular-nums; }
-.verworfen li { padding: 9px 0; border-top: 1px solid var(--line); color: var(--muted); }
-.verworfen li:last-child { border-bottom: 1px solid var(--line); }
-.verworfen s { color: var(--text); text-decoration-thickness: 2px; margin-right: 6px; }
-.verworfen span { font-size: .9375rem; }
-.zeilen > div { display: grid; gap: 4px 24px; padding: 18px 0; border-top: 1px solid var(--line); }
-.zeilen > div:last-child { border-bottom: 1px solid var(--line); }
-.zeilen dt { font-weight: 600; }
-.zeilen dd { color: var(--muted); max-width: 36em; }
+/* Zwei Felder: was bleibt und was nicht; darunter die Fristen */
+.bilanz { display: grid; gap: 14px; }
+.bilanz > div { border-radius: 18px; padding: 28px; }
+.bleibt { background: var(--band); color: var(--band-text); }
+.geht { background: var(--card); border: 1px solid var(--line); }
+.bilanz .stand-zeile { margin: 0; }
+.bleibt .stand-zeile { color: var(--band-muted); }
+.worte { font: 400 clamp(2rem, 1.4rem + 2.4vw, 3.1rem)/1.08 var(--serif); letter-spacing: -.015em; margin: 10px 0 0; }
+.worte span { display: block; width: fit-content; }
+.geht .worte { color: var(--muted); }
+.geht .worte span { text-decoration: line-through; text-decoration-thickness: 2px; }
+.fristen { display: grid; gap: 0 32px; margin-top: 26px; }
+.fristen > div { padding: 16px 0; border-top: 1px solid var(--line-strong); }
+.fristen b { display: block; font: 400 clamp(1.9rem, 1.5rem + 1.4vw, 2.5rem)/1.05 var(--serif); margin-bottom: 6px; }
+.fristen span { color: var(--muted); font-size: 1.0625rem; }
 .daten-mehr { margin: 22px 0 0; }
 
 /* ---------- Was Dorvomap nicht macht */
@@ -285,11 +279,10 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .kopf-anfrage { display: inline-flex; }
   .schritte { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
   .karten-paar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
+  .bilanz { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fristen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .schritte li { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .schritte .geraet { max-width: 250px; }
-  .zeilen > div { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
-  .beispiel-reihe { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; }
-  .beispiel-teil:nth-child(2)::before { content: "→"; position: absolute; left: -27px; top: 50%; margin-top: -.8em; font-size: 1.2rem; color: var(--muted); }
 }
 @media (min-width: 940px) {
   .einstieg { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: center; padding-top: 48px; padding-bottom: 96px; }
