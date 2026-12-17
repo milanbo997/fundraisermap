@@ -1,6 +1,7 @@
 # Draws the app icon: the dotted ring of the "Knecht" mark, light on a very dark rounded square.
 #   python3 tools/build-icon.py      -> build/icon.png (1024 px; electron-builder makes .ico and .icns
 #                                        from it) and src/renderer/icon.png (256 px, window icon)
+# The small symbol next to the clock (TRAY_ICON in src/main/auto-setup.cjs) is the same picture at 32 px.
 from PIL import Image, ImageDraw
 
 INK, PAPER = (35, 31, 30, 255), (244, 243, 240, 255)
