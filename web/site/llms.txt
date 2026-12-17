@@ -1,0 +1,52 @@
+# Dorvomap
+
+> Dorvomap ist eine Web-App für Teamleitungen im Door-to-Door-Fundraising in Wien. Sie liest die Screenshots aus der WhatsApp-Gruppe des Teams und zeichnet die besuchten Häuser auf die Einsatzkarte. Dorvomap wird derzeit bei einem Team erprobt; einen Preis gibt es noch nicht.
+
+Adresse: https://{{DOMAIN}}/
+
+Stand: {{STAND_ISO}}
+
+### Fakten
+- Name: Dorvomap (ein Wort, großes D)
+- Art: Web-App im Browser, für Handy, Tablet und PC. Keine App aus einem Store.
+- Zielgruppe: Teamleitungen von Door-to-Door-Teams (Fundraising) in Wien
+- Sprache: Deutsch
+- Stand: in Erprobung bei einem Team in Wien, nicht öffentlich zugänglich
+- Preis: noch keiner; eine Bezahlversion ist für später geplant
+- Kontakt und Betreiber: https://{{DOMAIN}}/impressum
+
+### So läuft ein Abend
+1. Die Teamleitung wählt am Handy die Screenshots aus der WhatsApp-Gruppe aus; bei einem neuen Gebiet zusätzlich den Karten-Screenshot mit der eingezeichneten Grenze.
+2. Dorvomap liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo der Karten-Screenshot in Wien liegt.
+3. Unsichere Adressen zeigt die App zum Prüfen an. Danach gibt sie die Tageskarte als Bild aus, das zurück in die Gruppe geht.
+
+### Datenschutz
+- Gespeichert: Adresse, Lage auf der Karte und Tag jedes besuchten Hauses.
+- Nicht gespeichert: Namen, Telefonnummern, Uhrzeiten, Nachrichtentexte. Keine Auswertung pro Person.
+- Screenshots werden nach dem Auswerten gelöscht, spätestens nach 24 Stunden.
+- Besuche werden nach 90 Tagen gelöscht.
+- Zum Lesen gehen die Screenshots an ein Sprachmodell von Anthropic; die Verarbeitung kann auch in den USA stattfinden.
+
+### Was Dorvomap nicht macht
+- Es hat keinen Zugang zu WhatsApp und liest keine Gruppe mit.
+- Es zählt nicht, wer wie viele Häuser gemacht hat.
+- Es funktioniert derzeit nur in Wien.
+- Es gibt keine Konten für Teammitglieder.
+
+### Häufige Fragen
+#### Muss mein Team etwas installieren?
+Nein. Das Team schreibt weiter in die WhatsApp-Gruppe, welche Häuser es besucht hat. Dorvomap benutzt nur die Teamleitung, im Browser.
+
+#### Liest Dorvomap die WhatsApp-Gruppe mit?
+Nein. Es sieht nur die Screenshots, die die Teamleitung selbst hochlädt.
+
+#### Funktioniert Dorvomap außerhalb von Wien?
+Derzeit nicht. Die Adressen kommen aus dem Adressdienst der Stadt Wien. Ob andere Städte folgen, ist offen.
+
+#### Was kostet Dorvomap?
+Es gibt noch keinen Preis. Dorvomap wird derzeit erprobt.
+
+## Seiten
+- [Startseite](https://{{DOMAIN}}/): was Dorvomap ist, wie ein Abend abläuft, was gespeichert wird, häufige Fragen
+- [Datenschutz](https://{{DOMAIN}}/datenschutz): welche Daten anfallen und was mit ihnen geschieht
+- [Impressum](https://{{DOMAIN}}/impressum): Betreiber und Kontakt

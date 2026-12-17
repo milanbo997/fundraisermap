@@ -87,3 +87,11 @@ E-Mail-Versand der Codes, Lesen der Straßennamen, Löschfrist; Anleitung in
 `docs/web/BETRIEB.md`. Stand der Tests: 22 Tests ohne Browser (19 zum Server, 3 zu E-Mail und
 Kartenlesen), 14 Prüfungen im Ablauf-Test. Einzelheiten und was nicht geprüft ist:
 ENTSCHEIDUNGEN E-16. H2 (Freigabe des Abendablaufs) ist noch offen.
+
+**17.12.2026 – Hauptwebsite neu gebaut** (eigene Sitzung, Freigabe des Eigentümers für Aufbau und Text).
+`web/site`: Startseite mit echten App-Ansichten aus den Testdaten, Fragen und Antworten, Fehlerseite,
+`robots.txt`, `sitemap.xml`, `llms.txt`, Logo, Vorschaubild. Beleg: gebaut mit `seite-bauen.sh`, im
+Browser fotografiert bei 1440, 820, 390 und 320 Punkten Breite, hell und dunkel – kein seitliches
+Scrollen, keine Fehler in der Konsole, genau eine Hauptüberschrift je Seite; mit caddy:2 im Behälter:
+alle Adressen 200, unbekannte Adresse 404 mit eigener Seite. Einzelheiten und Offenes: ENTSCHEIDUNGEN E-17.
+Impressum und Datenschutz bleiben ein Entwurf.

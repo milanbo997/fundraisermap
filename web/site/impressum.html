@@ -5,14 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Impressum – Dorvomap</title>
   <meta name="robots" content="noindex" />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/seite.css" />
 </head>
 <body>
-  <div class="wrap narrow">
-    <header class="top"><a class="brand" href="/">Dorvomap</a></header>
-    <main class="text">
+  <a class="sprung" href="#inhalt">Zum Inhalt</a>
+  <header class="kopf">
+    <div class="wrap kopf-zeile">
+      <a class="marke" href="/" aria-label="Dorvomap, Startseite"><img src="/logo.svg" alt="" width="34" height="34" /><span>Dorvomap</span></a>
+    </div>
+  </header>
+  <div class="wrap">
+    <main id="inhalt" class="text">
       <h1>Impressum</h1>
-      <p class="muted">Offenlegung nach § 25 Mediengesetz und Angaben nach § 5 E-Commerce-Gesetz</p>
+      <p class="leise-text">Offenlegung nach § 25 Mediengesetz und Angaben nach § 5 E-Commerce-Gesetz</p>
 
       <h2>Medieninhaber und Betreiber</h2>
       <p>{{NAME}}<br />{{ANSCHRIFT}}</p>
@@ -32,9 +38,13 @@
         <li>Schriften: Instrument Serif und Inter Tight (SIL Open Font License)</li>
       </ul>
 
-      <p class="muted">Stand: {{STAND}}</p>
+      <p class="leise-text">Stand: {{STAND}}</p>
     </main>
-    <footer><nav aria-label="Rechtliches"><a href="/">Startseite</a><a href="/datenschutz">Datenschutz</a></nav></footer>
   </div>
+  <footer class="fuss">
+    <div class="wrap fuss-zeile">
+      <nav aria-label="Rechtliches"><a href="/">Startseite</a><a href="/datenschutz">Datenschutz</a></nav>
+    </div>
+  </footer>
 </body>
 </html>

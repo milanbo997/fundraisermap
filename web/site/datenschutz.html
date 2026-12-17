@@ -5,19 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Datenschutz – Dorvomap</title>
   <meta name="robots" content="noindex" />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/seite.css" />
 </head>
 <body>
+  <a class="sprung" href="#inhalt">Zum Inhalt</a>
   <!--
     ENTWURF. Dieser Text beschreibt, was die App technisch tut (Stand des Codes). Vor der Veröffentlichung
     bitte fachkundig prüfen lassen – vor allem: wer Verantwortlicher ist (Betreiber, Teamleitung oder deren
     Organisation), die Rechtsgrundlagen und die Angaben zu den Dienstleistern. Siehe docs/web/BETRIEB.md.
   -->
-  <div class="wrap narrow">
-    <header class="top"><a class="brand" href="/">Dorvomap</a></header>
-    <main class="text">
+  <header class="kopf">
+    <div class="wrap kopf-zeile">
+      <a class="marke" href="/" aria-label="Dorvomap, Startseite"><img src="/logo.svg" alt="" width="34" height="34" /><span>Dorvomap</span></a>
+    </div>
+  </header>
+  <div class="wrap">
+    <main id="inhalt" class="text">
       <h1>Datenschutz</h1>
-      <p class="lead">Kurz gesagt: Dorvomap zeigt, welche Häuser besucht wurden – nicht, wer wann wo war. Diese Seite erklärt, welche Daten dabei anfallen und was mit ihnen geschieht.</p>
+      <p class="vorspann">Kurz gesagt: Dorvomap zeigt, welche Häuser besucht wurden – nicht, wer wann wo war. Diese Seite erklärt, welche Daten dabei anfallen und was mit ihnen geschieht.</p>
 
       <h2>Wer verantwortlich ist</h2>
       <p>{{NAME}}<br />{{ANSCHRIFT}}<br />E-Mail: <a href="mailto:{{EMAIL}}">{{EMAIL}}</a></p>
@@ -66,9 +72,13 @@
       <h2>Deine Rechte</h2>
       <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch. Schreib dafür an <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>. Du kannst dich außerdem bei der Österreichischen Datenschutzbehörde beschweren (dsb.gv.at).</p>
 
-      <p class="muted">Stand: {{STAND}}</p>
+      <p class="leise-text">Stand: {{STAND}}</p>
     </main>
-    <footer><nav aria-label="Rechtliches"><a href="/">Startseite</a><a href="/impressum">Impressum</a></nav></footer>
   </div>
+  <footer class="fuss">
+    <div class="wrap fuss-zeile">
+      <nav aria-label="Rechtliches"><a href="/">Startseite</a><a href="/impressum">Impressum</a></nav>
+    </div>
+  </footer>
 </body>
 </html>

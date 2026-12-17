@@ -1,0 +1,17 @@
+# Suchmaschinen und die Suchdienste von KI-Assistenten dürfen alles lesen.
+User-agent: *
+Allow: /
+
+# Sammler für das Trainieren von KI-Modellen: Startseite ja, die Seiten mit Name und Anschrift
+# des Betreibers nicht.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: meta-externalagent
+User-agent: Bytespider
+Disallow: /impressum
+Disallow: /datenschutz
+
+Sitemap: https://{{DOMAIN}}/sitemap.xml

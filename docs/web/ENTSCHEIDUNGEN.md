@@ -236,3 +236,26 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
 - **Offen:** Browser-Abschottung im Behälter (läuft als Benutzer ohne Rechte, aber ohne
   Chromium-Sandbox); SSH nur mit Schlüssel; Überwachung von außen; geübte
   Wiederherstellung.
+
+## E-17 Hauptwebsite (17.12.2026)
+- **Eine Hauptseite** plus Impressum, Datenschutz und Fehlerseite (`web/site`). Weitere Seiten erst,
+  wenn es echten Inhalt dafür gibt. Weiterhin fertige Dateien ohne Bauschritt, ohne Skript, ohne Cookies.
+- **Aussehen wie die App** (Farben, Instrument Serif, Inter Tight, Logo), hell und dunkel. Abweichung:
+  keine kleine Zeile in Großbuchstaben über Überschriften. Bilder der App stammen aus dem Ablauf-Test
+  (`web/test/e2e/abend.mjs`, Testdaten) und liegen in `web/site/bilder`; die Commit-Sperre erlaubt
+  diesen Ordner (Zustimmung des Eigentümers).
+- **Nur Wahres:** keine Preise, Kundenstimmen oder Zahlen; die Desktop-App wird nicht beworben
+  (Entscheidung des Eigentümers); Gebietsinfos stehen als „in Arbeit" da; keine Zeitangabe für den Abend,
+  solange sie nicht auf einem echten Handy gemessen ist.
+- **Auffindbarkeit:** Titel, Beschreibung, feste Adresse, Vorschaubild, `robots.txt`, `sitemap.xml`,
+  `llms.txt`, strukturierte Angaben (WebSite, WebPage, SoftwareApplication, FAQPage – jede Frage steht
+  wortgleich sichtbar auf der Seite). Kein „Organization"-Eintrag, weil der Betreiber eine Person ist und
+  nur im Impressum steht. Google zeigt FAQ-Kästen seit Mai 2026 nicht mehr an (laut Fachberichten); die
+  Auszeichnung bleibt für andere Dienste.
+- **KI-Sammler:** Suchdienste und Trainings-Sammler dürfen die Startseite lesen (Entscheidung des
+  Eigentümers; statische Seite, keine Last, keine Personendaten). Impressum und Datenschutz sind für
+  Trainings-Sammler gesperrt, weil dort Name und Anschrift stehen.
+- **Server:** `seite-bauen.sh` setzt die Platzhalter auch in `.txt` und `.xml` ein (neu: `{{STAND_ISO}}`);
+  `seite.caddy` liefert bei unbekannten Adressen `404.html` mit Status 404 und lässt Bilder eine Woche
+  zwischenspeichern. Geprüft mit caddy:2 im Behälter gegen `localhost`. **Nicht geprüft:** echter Server,
+  echte Geräte, Safari, Lighthouse, Prüfwerkzeuge von Google.
