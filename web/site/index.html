@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/seite.css" />
   <script type="module" src="/rechner.js"></script>
   <script type="module" src="/ablauf.js"></script>
+  <script type="module" src="/daten.js"></script>
   <link rel="describedby" type="text/plain" href="/llms.txt" title="Kurzfassung für KI-Assistenten" />
   <script type="application/ld+json">
   {
@@ -247,9 +248,17 @@
         <h2 id="daten-titel">Welche Daten speichert Dorvomap?</h2>
         <p>Häuser, nicht Personen. Auf den Screenshots stehen Namen und Nachrichten von Kolleginnen und Kollegen, die Dorvomap nie selbst benutzen. Davon bleibt nichts: Die App merkt sich nur, welches Haus an welchem Tag besucht wurde.</p>
       </div>
-      <div class="bilanz">
-        <div class="bleibt"><p class="stand-zeile">Bleibt</p><p class="worte"><span>Adresse.</span> <span>Lage auf der Karte.</span> <span>Tag.</span></p></div>
-        <div class="geht"><p class="stand-zeile">Bleibt nicht</p><p class="worte"><span>Namen.</span> <span>Uhrzeiten.</span> <span>Nachrichten.</span></p></div>
+      <div class="zerlegen">
+        <div class="meldung" aria-hidden="true">
+          <div class="blase"><div class="blase-inhalt"><span class="blase-kopf"><b class="wer">Person A</b><span class="zeit">17:42</span></span><span class="text"><b class="adr">Albertgasse 26</b> und <b class="adr">24</b> <span class="rest">erledigt</span></span></div><i class="scan"></i></div>
+          <span class="flug l f1">Albertgasse 26</span><span class="flug l f2">Albertgasse 24</span>
+          <span class="flug r f3">Person A</span><span class="flug r f4">17:42</span><span class="flug r f5">„… erledigt“</span>
+        </div>
+        <div class="bilanz">
+          <div class="bleibt"><p class="stand-zeile">Bleibt</p><p class="worte"><span>Adresse.</span> <span>Lage auf der Karte.</span> <span>Tag.</span></p></div>
+          <div class="geht"><p class="stand-zeile">Bleibt nicht</p><p class="worte"><span>Namen.</span> <span>Uhrzeiten.</span> <span>Nachrichten.</span></p></div>
+        </div>
+        <button class="nochmal" type="button" hidden>Nochmal ansehen</button>
       </div>
       <div class="fristen">
         <div><b>24 Stunden</b><span>Spätestens dann sind die Screenshots gelöscht, meist gleich nach dem Auswerten.</span></div>
