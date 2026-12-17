@@ -1,0 +1,140 @@
+# Technische Entscheidungen der Web-App
+
+Stand: 17.12.2026. Jede Entscheidung mit Grund, Alternative und Prüfstand.
+„[ungeprüft]" heißt: Die Originalseite war in der Sitzung nicht erreichbar; vor dem
+Festlegen nachlesen. Status: **Vorschlag** bis zur Freigabe H1.
+
+## E-01 Wiederverwenden statt neu schreiben (weicht vom ersten Vorschlag ab)
+**Entscheidung:** Die Web-App nutzt den vorhandenen Code der Desktop-App weiter:
+`src/core` (Logik), `src/renderer/render.mjs` (zeichnet Karte und Bild),
+`src/renderer/georef*.js` (Einpassen), `src/main/{claude,geocode,streets,layers,map-locate}.cjs`
+(Dienste). Neu geschrieben werden nur die Handy-Oberfläche und ein kleiner Server.
+Kein Next.js, kein MapLibre, kein TypeScript-Umbau.
+
+**Grund:** Beim Lesen des Codes zeigte sich: Die Desktop-App zeichnet ihre Karte
+selbst auf eine Zeichenfläche und passt im Browser-Teil ein – sie benutzt keinen
+Karten-Baukasten. Dieser Teil läuft schon heute ohne Electron in einem normalen
+Browser (so arbeitet `test/e2e/harness.cjs`). Ein Umbau auf Next.js und MapLibre
+hieße, Zeichnen, Bild-Export und Einpassen neu zu schreiben – genau die Teile, deren
+Ergebnisse als richtig gelten. Wiederverwenden hält das Versprechen „bei keinem
+Testfall schlechter" am sichersten und ist deutlich weniger Code zum Warten.
+
+**Alternative:** Next.js 16 + MapLibre 6 + TypeScript (erster Vorschlag). Vorteil:
+verbreiteter Baukasten. Nachteil: Neuschreiben der geprüften Teile, Bauschritt,
+zweite Zeichen-Logik neben der Desktop-App.
+
+**Folge:** `src/renderer/*.mjs` wird von beiden Apps genutzt. Änderungen dort gehören
+zum Desktop-Code und brauchen die Zustimmung des Eigentümers (siehe AGENTS.md).
+
+## E-02 Einpassen auf dem Server im unsichtbaren Browser
+**Entscheidung:** Der Rechen-Worker startet auf dem Server einen Browser ohne Fenster
+(Chromium über Playwright) und lässt darin dieselben Einpass-Module laufen wie die
+Desktop-App. Das Handy lädt nur das Bild hoch.
+
+**Grund:** Der Einpass-Code braucht Browser-Funktionen (Zeichenfläche, Bild-Dekoder,
+mehrere Hintergrund-Rechner). Im unsichtbaren Browser läuft er unverändert – so macht
+es der feste Testsatz schon heute. Ergebnis: gleicher Code, gleiche Ergebnisse, ein
+Weg für alle Geräte.
+
+**Zu prüfen in Phase 1:** Arbeitsspeicher und Zeit auf der gewählten Servergröße
+(Ziel: 90 s pro Karte). **Alternative**, falls zu schwer: Portierung nach Node.js mit
+einer Zeichenflächen-Bibliothek – mehr Aufwand, Risiko abweichender Ergebnisse.
+
+## E-03 Betrieb: ein Server in der EU plus Supabase
+**Entscheidung:** Ein Mietserver in der EU mit zwei Prozessen (Webseite und
+Rechen-Worker). Supabase in einer EU-Region für Anmeldung, Datenbank und privaten
+Dateispeicher. Budget laut Eigentümer: bis etwa 30 € im Monat.
+
+**Grund:** Lange Rechnungen (bis 90 s, mehrere Kerne, Browser im Hintergrund) passen
+nicht in kurzlebige Cloud-Funktionen; ein kleiner Server ist dafür die einfachste
+Form. Supabase nimmt Anmeldung, E-Mail-Versand und Zugriffsschutz ab.
+
+**Offen [ungeprüft]:**
+- Servergröße und Anbieter. Richtwert: 4 Kerne, 8 GB. Preise laut Suchausschnitten
+  im Bereich 6–15 €/Monat; Hetzner hatte 2026 Preiserhöhungen. Heute neu prüfen.
+- Supabase „Free" oder „Pro" (laut Drittquellen etwa 25 US-$/Monat). Free: Projekt
+  kann nach 7 ruhigen Tagen pausieren, keine herunterladbaren Sicherungen (aus der
+  Supabase-Dokumentation gelesen). Mit Pro plus Server wird das Budget knapp.
+  **Vorschlag:** mit Free starten und die Datenbank täglich selbst auf den Server
+  sichern (Phase 4); auf Pro wechseln, wenn die App fest im Einsatz ist.
+
+## E-04 Daten ohne PostGIS
+**Entscheidung:** Lage als Länge/Breite in normalen Spalten, Geometrie (Linien,
+Einpassung) als JSON – wie in der Desktop-App. Kein PostGIS in Phase 1.
+
+**Grund:** Die Datenmenge ist winzig (ein Team), alle Geo-Rechnungen stecken bereits
+geprüft in `src/core`. PostGIS brächte eine zweite Rechen-Logik. Nachrüsten ist
+möglich, falls später Abfragen über viele Teams nötig werden.
+
+## E-05 Anmeldung
+**Entscheidung:** Einmal-Code oder Link per E-Mail (Supabase Auth), nur für vorab
+eingetragene Adressen (keine Selbst-Registrierung). Sitzung bleibt lange gültig.
+
+**Grund:** Keine Passwörter zu verwalten; ein bis drei Personen. Ein Code zum
+Eintippen ist robuster als ein Link, weil E-Mail-Programme Links manchmal vorab
+öffnen und verbrauchen (aus der Supabase-Dokumentation gelesen).
+
+## E-06 Der Lauf als Auftrag auf dem Server
+**Entscheidung:** Tabelle `runs` (ein Abendlauf) und `run_items` (ein Bild) mit
+Status und Fortschritt. Der Worker holt sich offene Aufträge, schreibt Fortschritt
+in die Zeile; die Seite fragt den Stand alle paar Sekunden ab. Adresse `/lauf/<id>`.
+Jeder Schritt ist wiederholbar, ohne etwas doppelt einzutragen.
+
+**Grund:** Handys frieren Seiten im Hintergrund ein. Abfragen statt Dauerverbindung
+ist am robustesten und am einfachsten zu testen.
+
+## E-07 Auslesen mit KI
+- Direkte Claude-Schnittstelle, nur vom Server, mit festem Antwortformat; der
+  Abbruchgrund jeder Antwort wird geprüft. Bilder direkt in der Anfrage.
+- Ein schmaler Zugang (`readChat`, `readMap`) kapselt den Anbieter, damit der spätere
+  Wechsel auf einen EU-Weg (Entscheidung des Eigentümers: „erst direkt, später EU")
+  nur diese Stelle betrifft.
+- Modellkennung an einer Stelle der Konfiguration, mit jedem Ergebnis gespeichert.
+  Kandidaten: die drei Modelle, die die Desktop-App anbietet. Gewählt wird nach
+  einem Lauf über Testdaten und echte Screenshots (E-02 der Abnahme). Kein Modell,
+  bei dem der Anbieter Eingaben 30 Tage aufbewahrt (laut Anbieter-Dokumentation die
+  Fable-Reihe).
+- Lange Screenshots zerlegen wie die Desktop-App; `oversized_image: "error"`, damit
+  nichts still verkleinert wird. Keine Verkleinerung vor dem Hochladen, solange die
+  Grenzen eingehalten sind.
+- „Unsicher" entscheiden feste Regeln aus `src/core/addresses.mjs` und dem
+  Adressregister, keine Prozentangabe des Modells.
+
+## E-08 Was gespeichert wird
+Pro Besuch: Adresse, Länge/Breite, Tag, Kürzel, Status, Gebiet. Keine Uhrzeit, kein
+Name, kein Nachrichtentext (Entscheidungen des Eigentümers). Löschfrist 90 Tage,
+einstellbar. WhatsApp-Screenshots: privater Speicher, Löschung beim Abschluss des
+Laufs, spätestens nach 24 Stunden durch einen Aufräum-Auftrag.
+
+## E-09 Versionen
+- Node.js 22 (wie die Desktop-App und ihre automatische Prüfung). In dieser Sitzung
+  installiert: v22.23.5. Ein Wechsel auf 24 erfolgt für beide Apps gemeinsam.
+- Aktuelle Paketstände laut npm-Verzeichnis am 17.12.2026 (selbst abgefragt):
+  playwright 1.66.0, @supabase/supabase-js 2.120.1, hono 5.0.3. (Zum Vergleich, nicht
+  verwendet: next 16.5.3, maplibre-gl 6.22.0.)
+- Versionen werden fest eingetragen (Sperrdatei); Updates als wöchentlicher Vorschlag.
+
+## E-10 Server-Baukasten
+**Vorschlag:** Hono (klein, wenige Abhängigkeiten) auf Node.js; statische Dateien für
+die Oberfläche ohne Bauschritt (ES-Module wie in der Desktop-App). Wird in Phase 1
+bestätigt oder durch `node:http` ersetzt, falls das genügt.
+
+## E-11 Sicherheit
+- Zugriffsschutz pro Zeile auf jeder Tabelle; Test mit zwei Konten (P1-01).
+- Hochgeladene Bilder: Name vom Server, Größenlimit, Typ-Prüfung am Inhalt,
+  Neu-Kodierung vor der Weiterverarbeitung.
+- Zwischenspeicher für Karten und Daten ruft nur fest eingetragene Adressen ab.
+- Geheimnisse nur in der Umgebung des Servers, nie im Repository.
+- Automatische Prüfung hat nur Leserechte. [OFFEN] Fremdbausteine der Prüfung auf
+  feste Stände fixieren – betrifft auch `build.yml` der Desktop-App.
+
+## E-12 Technische Sperren (klein gehalten)
+1. `tools/check-commit.cjs` – verweigert private Dateien, Schlüssel-ähnlichen Text
+   und Web-Änderungen, die bestehende Tests/Testdaten im selben Schritt anfassen.
+   Läuft beim Commit (`.githooks/pre-commit`) und bei jedem Push (`web.yml`).
+2. Bestehende Tests laufen bei jedem Push.
+
+**Grenze, ehrlich benannt:** Die Sperre erkennt keine echten Namen in normalem Text,
+und sie kann einen Schritt, der *nur* Tests ändert, nicht von Arbeit an der
+Desktop-App unterscheiden. Dafür gibt es die Prüfung durch einen zweiten Durchgang
+vor jeder Freigabe und die Regel in AGENTS.md.

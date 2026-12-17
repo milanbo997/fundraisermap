@@ -1,0 +1,46 @@
+name: Web-App
+
+# Every push: the guard for the public repository (no private files, no keys, the reference tests stay
+# untouched by web changes), the existing tests and the tests of the web app. Nothing is published here.
+on:
+  push:
+    branches: ['main', 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Schutz des öffentlichen Repositorys
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # a new branch (or a manual run) has no "before": check the newest commit only
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            RANGE="HEAD~1..HEAD"
+          else
+            RANGE="$BEFORE..HEAD"
+          fi
+          node tools/check-commit.cjs "$RANGE"
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Bestehende Tests (Maßstab)
+        run: npm test
+
+      - name: Tests der Web-App
+        run: node --test web/test/*.test.mjs
