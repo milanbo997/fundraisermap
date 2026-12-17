@@ -21,8 +21,9 @@ if (!local) throw new Error('Der Versand der Anmelde-Codes per E-Mail ist noch n
 const auth = createAuth({ dir: dataDir, teams: teamList, sendCode: async (email, code) => log(`Anmelde-Code (nur lokal sichtbar): ${code}`) });
 const teams = createTeams({ dir: dataDir, onLog: log });
 const runs = createRuns({ dir: dataDir, teams, reader: claudeReader({ apiKey: env.ANTHROPIC_API_KEY, model: env.DORVOMAP_MODEL }), onLog: log });
+runs.sweep(); // at every start and every quarter of an hour: no screenshot outlives 24 hours
 runs.resume();
-setInterval(() => runs.sweep(), 3600_000).unref();
+setInterval(() => runs.sweep(), 900_000).unref();
 
 const port = Number(env.PORT || 8080);
 createApp({ auth, runs, teams, dataDir, secure: !local, onLog: log }).listen(port, local ? '127.0.0.1' : '0.0.0.0', () => log(`Dorvomap läuft auf Port ${port}`));

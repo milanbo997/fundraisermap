@@ -176,10 +176,19 @@ await check('Adressen wie die Logik der Desktop-App', () => {
 await check('Gespeichert sind nur Haus und Tag; Screenshots sind gelöscht', () => {
   for (const v of store.data.visits) assert.deepEqual(Object.keys(v).sort(), ['date', 'id', 'label', 'lat', 'lon', 'number', 'status', 'street']);
   assert.equal(fs.existsSync(path.join(work, 'runs', runId)), false);
-  const names = [...new Set(fixture.flat().map((m) => m.sender).filter((s) => s && s.length > 2))];
-  const files = fs.readdirSync(work, { recursive: true }).map((f) => path.join(work, f)).filter((f) => fs.statSync(f).isFile() && /\.(json|log|txt)$/.test(f) && !/chat-|cache/.test(f));
-  for (const f of files) for (const n of names) assert.equal(fs.readFileSync(f, 'utf8').includes(`"${n}"`), false, `${n} in ${path.basename(f)}`);
-  assert.deepEqual(log.filter((l) => names.some((n) => l.includes(n))), [], 'no name in the log');
+  // every text file the server wrote, the caches included: no sender's name, no message text, no time of day
+  const names = [...new Set(fixture.flat().flatMap((m) => [m.sender, m.quote?.sender]).filter((s) => s && s.length > 3 && s !== 'Teamleiter'))];
+  const texts = [...new Set(fixture.flat().map((m) => m.text).filter((x) => x && x.split(' ').length > 3))]; // chatter, not bare addresses
+  const files = fs.readdirSync(work, { recursive: true }).map((f) => path.join(work, f)).filter((f) => fs.statSync(f).isFile() && /\.(json|log|txt)$/.test(f));
+  assert.ok(files.length >= 3 && names.length >= 3 && texts.length >= 3, 'the check looks at something');
+  for (const f of files) {
+    const content = fs.readFileSync(f, 'utf8');
+    for (const n of names) assert.equal(new RegExp(`\\b${n}\\b`).test(content), false, `Name in ${path.basename(f)}`);
+    for (const x of texts) assert.equal(content.includes(x), false, `Nachrichtentext in ${path.basename(f)}`);
+    if (path.basename(f) === 'data.json') assert.equal(/"(time|person|text|note)"/.test(content), false, 'Uhrzeit, Person, Text oder Notiz in data.json');
+  }
+  assert.deepEqual(log.filter((l) => names.some((n) => l.includes(n)) || texts.some((x) => l.includes(x))), [], 'nothing of it in the log');
+  return `${files.length} Dateien durchsucht nach ${names.length} Namen und ${texts.length} Nachrichtentexten`;
 });
 
 await check('Teilen übergibt nur die Bilddatei; Speichern geht ohne Teilen', async () => {

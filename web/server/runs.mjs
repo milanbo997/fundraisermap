@@ -47,7 +47,15 @@ export function createRuns({ dir, teams, reader, now = Date.now, onLog = () => {
     try {
       set({ status: 'läuft', step: 'start', error: null, startedAt: now() });
       // 1. a new map of the area, if one came along
-      for (const item of run.items.filter((i) => i.kind === 'karte' && i.status === 'wartet')) {
+      const mapItems = run.items.filter((i) => i.kind === 'karte' && i.status === 'wartet');
+      // a map that was added but never placed (an earlier try was cut off) would make the renderer take
+      // the same picture for a duplicate: it is removed, the picture is placed afresh
+      const stale = mapItems.length ? team.store.data.maps.filter((m) => !m.affine) : [];
+      if (stale.length) {
+        for (const m of stale) team.store.deleteMap(m.id);
+        await team.withWindow((w) => w.refresh());
+      }
+      for (const item of mapItems) {
         set({ step: 'karte' });
         const r = await team.withWindow((w) => w.placeMap({ bytes: bytesOf(item), name: `Karte-${run.date}.${item.file.split('.').pop()}`, type: item.type, lastModified: Date.parse(`${run.date}T08:00:00Z`) }));
         item.status = r.ok ? 'gelesen' : 'fehler';
@@ -80,10 +88,11 @@ export function createRuns({ dir, teams, reader, now = Date.now, onLog = () => {
       if (res.image) fs.writeFileSync(resultFile(run), Buffer.from(res.image.split(',')[1], 'base64'));
       const failed = run.items.filter((i) => i.status === 'fehler').length;
       set({ status: 'fertig', step: 'fertig', finishedAt: now(), model: reader.model, result: { image: !!res.image, today: res.info?.today || 0, total: res.info?.total || 0, unsure: res.info?.unsure || 0, notFound: res.info?.notFound || 0, failed } });
-      // the chat screenshots are no longer needed – unless one failed and may be tried again
+      // the screenshots are no longer needed – only one that failed stays for another try
       if (!failed) dropPictures(run.id);
+      else for (const i of run.items.filter((x) => x.status === 'gelesen')) fs.rmSync(path.join(folder(run.id), i.file), { force: true });
     } catch (err) {
-      onLog(`Lauf ${run.id}: ${err.message}`);
+      onLog(`Lauf ${run.id} fehlgeschlagen im Schritt „${run.step}" (${err.name || 'Fehler'})`); // no free text in the log
       set({ status: 'fehler', error: String(err.message || err).slice(0, 300), finishedAt: now() });
     } finally {
       active.delete(run.id);
@@ -125,9 +134,12 @@ export function createRuns({ dir, teams, reader, now = Date.now, onLog = () => {
       if (active.has(run.id)) return;
       if (run.status === 'fertig' && !run.items.some((i) => i.status === 'fehler')) return;
       if (!run.items.length) throw new Error('Bitte zuerst Bilder auswählen.');
-      // a run interrupted by a restart reads everything again (what was read lived in memory only)
-      const again = run.status === 'läuft' ? ['fehler', 'liest', 'gelesen'] : ['fehler', 'liest'];
-      for (const i of run.items) if (again.includes(i.status) && !(i.kind === 'karte' && i.status === 'gelesen')) i.status = 'wartet';
+      // What was read lives in memory only until the houses are entered. So a run that did not get
+      // that far (interrupted by a restart, or failed) reads everything again; a finished run only
+      // the pictures that failed.
+      const again = run.status === 'fertig' ? ['fehler', 'liest'] : ['fehler', 'liest', 'gelesen'];
+      const there = (i) => fs.existsSync(path.join(folder(run.id), i.file)); // a picture already removed cannot be read again
+      for (const i of run.items) if (again.includes(i.status) && !(i.kind === 'karte' && i.status === 'gelesen') && there(i)) i.status = 'wartet';
       active.set(run.id, run);
       work(run);
     },
@@ -135,6 +147,7 @@ export function createRuns({ dir, teams, reader, now = Date.now, onLog = () => {
     async redraw(run) {
       const team = teams.get(run.team);
       const res = await team.withWindow(async (w) => { await w.refresh(); return w.evening({ batches: [], date: run.date }); });
+      if (!res?.ok) throw new Error('Das Bild konnte nicht neu gezeichnet werden.');
       if (res?.image) fs.writeFileSync(resultFile(run), Buffer.from(res.image.split(',')[1], 'base64'));
       else fs.rmSync(resultFile(run), { force: true });
       run.result = { ...run.result, image: !!res?.image, today: res?.info?.today || 0, total: res?.info?.total || run.result?.total || 0, unsure: team.store.data.visits.filter((v) => v.date === run.date && v.status === 'unsicher').length };
@@ -152,7 +165,10 @@ export function createRuns({ dir, teams, reader, now = Date.now, onLog = () => {
     sweep() {
       for (const f of fs.readdirSync(home).filter((x) => x.endsWith('.json'))) {
         const run = load(f.slice(0, -5));
-        if (run && !active.has(run.id) && now() - run.createdAt > KEEP_MS) dropPictures(run.id);
+        if (!run || active.has(run.id) || now() - run.createdAt <= KEEP_MS) continue;
+        dropPictures(run.id);
+        // error texts are for the person looking at the run; they are not kept either
+        if (run.error || run.items.some((i) => i.error)) { run.error = run.error && 'Fehlgeschlagen.'; for (const i of run.items) if (i.error) i.error = 'Nicht gelesen.'; save(run); }
       }
     },
   };

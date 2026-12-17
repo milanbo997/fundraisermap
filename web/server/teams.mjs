@@ -24,6 +24,8 @@ export function createTeams({ dir, locate = null, fetchFn = fetch, onLog = () =>
       withWindow(fn) {
         const run = queue.then(async () => {
           clearTimeout(timer);
+          // a window that crashed or never opened is replaced, not kept
+          if (win) { const w = await win.catch(() => null); if (!w || w.alive?.() === false) { await w?.close().catch(() => {}); win = null; } }
           win ||= open({ store, tilesDir: path.join(dir, 'tiles'), locate, fetchFn, onLog });
           try { return await fn(await win); } finally {
             timer = setTimeout(() => team.close(), IDLE_MS);

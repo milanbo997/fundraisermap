@@ -249,6 +249,9 @@ export async function openWindow({ store, tilesDir, locate = null, fetchFn = fet
       await page.waitForFunction(() => window.__fmReady === true, null, { timeout: 60000 });
     },
 
+    /** false once the headless browser is gone (crashed or closed) */
+    alive: () => browser.isConnected() && !page.isClosed(),
+
     screenshot: (file) => page.screenshot({ path: file }),
     exported,
     close: () => browser.close(),

@@ -66,3 +66,16 @@ und behoben: Nach dem Entfernen eines Hauses zeichnete das Fenster mit altem Sta
 Abweichungen vom Plan stehen in ENTSCHEIDUNGEN, Abschnitt „Nach Phase 1" (E-13 bis
 E-15). Nicht geprüft: echtes Sprachmodell (kein Schlüssel in der Sitzung), echte
 Handys, Safari, Zielserver. Nächster Schritt: H2.
+
+**17.12.2026 – Unabhängiger Prüf-Durchgang zu Phase 1.** Ein zweiter Durchgang (nur
+lesend) hat den neuen Code mit der Spezifikation verglichen. Behoben, jeweils mit Test:
+ein nach dem Lesen fehlgeschlagener Lauf verlor beim zweiten Versuch die Nachrichten;
+eine nicht fertig eingepasste Karte galt beim zweiten Versuch als erledigt; ein
+abgestürztes Fenster blieb hängen; Anmelde-Codes ließen sich über viele neue Codes
+durchprobieren (jetzt Sperre nach 10 Fehlversuchen je Stunde); Screenshots konnten
+länger als 24 h liegen (Aufräumen jetzt beim Start und alle 15 Minuten, gelesene
+Bilder sofort nach Abschluss); Fehlertexte im Protokoll (jetzt nur Schritt und Art);
+drei Fehler der Handy-Seite (Anmeldung ging beim Wechsel zur Mail-App verloren, späte
+Antwort überschrieb die Startseite, Teilen prüfte das Bild nicht). Vier Tests, die
+weniger prüften als behauptet, sind verschärft. Stand: 18 Server-Tests, 14 Prüfungen
+im Ablauf-Test, alle bestanden.

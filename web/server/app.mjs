@@ -129,9 +129,10 @@ export function createApp({ auth, runs, teams, dataDir, secure = true, onLog = (
         return send(res, 200, store.data.visits.filter((v) => v.date === run.date && v.status === 'unsicher').map((v) => ({ id: v.id, label: v.label })));
       }
       if (parts[3] === 'unsicher' && parts[4] && method === 'DELETE') {
+        // also when the house is gone already (a second tap, or the drawing failed the first time):
+        // the picture is drawn again, so that it never shows a house that was taken out
         const v = store.data.visits.find((x) => x.id === parts[4] && x.date === run.date);
-        if (!v) throw new HttpError(404, 'Diesen Eintrag gibt es nicht.');
-        store.deleteVisits([v.id]);
+        if (v) store.deleteVisits([v.id]);
         await runs.redraw(run);
         return send(res, 200, runs.view(run));
       }

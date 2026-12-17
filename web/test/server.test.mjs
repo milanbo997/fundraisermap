@@ -223,10 +223,90 @@ test('pages: security headers, no page for unknown paths', async (t) => {
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
   assert.equal((await s.call(null, 'GET', '/lauf/abc')).status, 200, 'the page of a run is the app itself');
-  assert.equal((await s.call(null, 'GET', '/../server/app.mjs')).status, 404);
+  for (const p of ['/..%2f..%2fserver%2fapp.mjs', '/%2e%2e/server/app.mjs', '/schrift/..%2f..%2f..%2fpackage.json']) assert.equal((await s.call(null, 'GET', p)).status, 404, p);
   assert.equal((await s.call(null, 'GET', '/schrift/InterTight-Variable.woff2')).status, 200);
   // a change asked for by another site's page is refused
   const a = await s.signIn('teamleiter@example.org');
   const foreign = await fetch(`${s.base}/api/laeufe`, { method: 'POST', headers: { cookie: a, origin: 'https://example.com', 'content-type': 'application/json' }, body: '{}' });
   assert.equal(foreign.status, 403);
+});
+
+test('what is kept of a visit: the house and the day, nothing else', () => {
+  const full = { date: '2026-11-19', time: '14:02', person: 'Anna', text: 'bin jetzt Testgasse 1', note: 'schon besucht: 18.11. (Berta)', label: 'Testgasse 1', street: 'Testgasse', number: '1', lon: 16.35, lat: 48.22, status: 'ok', extra: 'x' };
+  assert.deepEqual(minimalVisit(full), { date: '2026-11-19', label: 'Testgasse 1', street: 'Testgasse', number: '1', lon: 16.35, lat: 48.22, status: 'ok' });
+});
+
+test('sign-in: ten wrong codes lock the address for an hour, also across new codes', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorvo-lock-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let clock = Date.parse('2026-11-19T18:00:00Z'), code = null;
+  const auth = createAuth({ dir, teams: TEAMS, sendCode: async (_e, c) => { code = c; }, now: () => clock });
+  const email = 'teamleiter@example.org';
+  for (let round = 0; round < 2; round++) {
+    await auth.requestCode(email);
+    for (let i = 0; i < 5; i++) assert.equal(auth.verifyCode(email, code === '000000' ? '111111' : '000000'), null);
+    clock += 61_000;
+  }
+  code = null;
+  await auth.requestCode(email);
+  assert.equal(code, null, 'no new code while locked');
+  clock += 3600_000;
+  await auth.requestCode(email);
+  assert.ok(auth.verifyCode(email, code), 'works again after the hour');
+});
+
+test('a run that failed before the houses were entered reads the messages again', async (t) => {
+  let broken = true;
+  const s = await setup(t, { evening: (args, store) => {
+    if (broken) throw new Error('Fenster abgestürzt');
+    for (const [i, m] of args.batches.flat().entries()) store.addVisits([minimalVisit({ date: args.date, label: `${m.text} ${i}`, street: 'Testgasse', number: String(i), lon: 16.35, lat: 48.22, status: 'ok' })]);
+    const today = store.data.visits.length;
+    return { ok: true, image: `data:image/jpeg;base64,${PNG.toString('base64')}`, info: { today, total: today } };
+  } });
+  const a = await s.signIn('teamleiter@example.org');
+  const run = (await s.call(a, 'POST', '/api/laeufe', { date: '2026-11-19' })).data;
+  await s.call(a, 'POST', `/api/laeufe/${run.id}/bilder?art=karte`, PNG);
+  for (let i = 0; i < 2; i++) await s.call(a, 'POST', `/api/laeufe/${run.id}/bilder?art=chat`, PNG);
+  await s.call(a, 'POST', `/api/laeufe/${run.id}/start`);
+  const first = await s.finished(a, run.id);
+  assert.equal(first.status, 'fehler');
+  assert.equal(fs.readdirSync(path.join(s.dir, 'runs', run.id)).length, 3, 'pictures kept for the second try');
+  broken = false;
+  await s.call(a, 'POST', `/api/laeufe/${run.id}/start`);
+  const second = await s.finished(a, run.id);
+  assert.equal(second.status, 'fertig');
+  assert.equal(second.result.today, 2, 'both pictures were read again');
+  assert.equal(s.seen.placed, 1);
+});
+
+test('after a restart a run that was under way starts again', async (t) => {
+  const s = await setup(t);
+  const a = await s.signIn('teamleiter@example.org');
+  const run = (await s.call(a, 'POST', '/api/laeufe', { date: '2026-11-19' })).data;
+  await s.call(a, 'POST', `/api/laeufe/${run.id}/bilder?art=karte`, PNG);
+  await s.call(a, 'POST', `/api/laeufe/${run.id}/bilder?art=chat`, PNG);
+  // as the file looks when the server was stopped in the middle of reading
+  const file = path.join(s.dir, 'runs', `${run.id}.json`);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  saved.status = 'läuft'; saved.items[1].status = 'gelesen';
+  fs.writeFileSync(file, JSON.stringify(saved));
+  s.runs.resume();
+  const done = await s.finished(a, run.id);
+  assert.equal(done.status, 'fertig');
+  assert.equal(done.result.today, 1);
+});
+
+test('old runs lose their error texts with their pictures', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorvo-scrub-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let clock = Date.parse('2026-11-19T18:00:00Z');
+  const runs = createRuns({ dir, teams: { get: () => ({ home: dir }) }, reader: {}, now: () => clock });
+  const run = runs.create('team-wien', '2026-11-19');
+  runs.addPicture(run, 'chat', PNG);
+  const file = path.join(dir, 'runs', `${run.id}.json`);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  saved.status = 'fehler'; saved.error = 'etwas mit Inhalt'; saved.items[0].error = 'etwas mit Inhalt';
+  fs.writeFileSync(file, JSON.stringify(saved));
+  clock += 25 * 3600_000; runs.sweep();
+  assert.equal(fs.readFileSync(file, 'utf8').includes('mit Inhalt'), false);
 });

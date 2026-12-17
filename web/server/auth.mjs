@@ -7,6 +7,8 @@ import path from 'node:path';
 const CODE_MINUTES = 10;
 const CODE_TRIES = 5;
 const SESSION_DAYS = 60;
+const LOCK_FAILS = 10; // wrong codes for one address, over all its codes ...
+const LOCK_MS = 3600_000; // ... within an hour: no sign-in for that address until the hour is over
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const norm = (email) => String(email || '').trim().toLowerCase();
 
@@ -24,6 +26,9 @@ export function createAuth({ dir, teams, sendCode, now = Date.now }) {
   try { sessions = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
   const save = () => { fs.writeFileSync(`${file}.tmp`, JSON.stringify(sessions)); fs.renameSync(`${file}.tmp`, file); };
   const codes = new Map(); // email -> { hash, until, tries, sentAt }
+  const fails = new Map(); // email -> { n, since }
+  const locked = (e) => { const f = fails.get(e); if (f && now() - f.since > LOCK_MS) fails.delete(e); return (fails.get(e)?.n || 0) >= LOCK_FAILS; };
+  const failed = (e) => { const f = fails.get(e) || { n: 0, since: now() }; f.n++; fails.set(e, f); };
   const teamOf = (email) => teams.find((t) => t.emails.map(norm).includes(norm(email))) || null;
 
   return {
@@ -33,7 +38,7 @@ export function createAuth({ dir, teams, sendCode, now = Date.now }) {
       const e = norm(email);
       const last = codes.get(e);
       if (last && now() - last.sentAt < 60_000) return { ok: true }; // at most one code a minute
-      if (!teamOf(e)) return { ok: true };
+      if (!teamOf(e) || locked(e)) return { ok: true };
       const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
       codes.set(e, { hash: sha(code), until: now() + CODE_MINUTES * 60_000, tries: 0, sentAt: now() });
       await sendCode(e, code);
@@ -43,10 +48,11 @@ export function createAuth({ dir, teams, sendCode, now = Date.now }) {
     verifyCode(email, code) {
       const e = norm(email);
       const c = codes.get(e);
-      if (!c || now() > c.until || c.tries >= CODE_TRIES) return null;
+      if (!c || now() > c.until || c.tries >= CODE_TRIES || locked(e)) return null;
       c.tries++;
       const given = Buffer.from(sha(String(code || '').trim()));
-      if (!crypto.timingSafeEqual(given, Buffer.from(c.hash))) return null;
+      if (!crypto.timingSafeEqual(given, Buffer.from(c.hash))) { failed(e); return null; }
+      fails.delete(e);
       codes.delete(e);
       const team = teamOf(e);
       if (!team) return null;

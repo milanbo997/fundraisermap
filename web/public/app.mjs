@@ -45,6 +45,8 @@ const fmtDate = (iso) => { const [y, m, d] = iso.split('-'); return `${Number(d)
 
 // ---------------------------------------------------------------- sign-in
 function signInView(email = '') {
+  stopPolling();
+  shown++;
   $('#signOut').hidden = true;
   const input = el('input', { type: 'email', autocomplete: 'email', inputmode: 'email', required: true, value: email, id: 'email' });
   const form = el('form', { onsubmit: async (e) => {
@@ -136,6 +138,8 @@ async function beginRun(chatFiles, date) {
 
 // ---------------------------------------------------------------- a run: progress, then the result
 let poll = null;
+let shown = 0; // counts the views: an answer that arrives after the person moved on is dropped
+const stopPolling = () => { clearInterval(poll); poll = null; };
 const STEP_TEXT = { hochladen: 'Wartet auf den Start …', start: 'Geht gleich los …', karte: 'Das Gebiet wird eingepasst …', lesen: 'Die Nachrichten werden gelesen …', 'karte-zeichnen': 'Die Karte wird gezeichnet …' };
 
 function share(file) {
@@ -146,16 +150,20 @@ function share(file) {
 }
 
 async function doneView(run) {
+  const mine = ++shown;
   const id = run.id, r = run.result || {};
   const failed = run.items.filter((i) => i.status === 'fehler');
   const unsure = r.unsure ? await api(`laeufe/${id}/unsicher`) : [];
   // the file for sharing is ready before the button is tapped (sharing must follow the tap at once)
   let file = null;
   if (r.image) {
-    const blob = await (await fetch(`/api/laeufe/${id}/bild`)).blob();
-    const f = new File([blob], `Dorvomap-${run.date}.jpg`, { type: 'image/jpeg' });
-    if (navigator.canShare?.({ files: [f] })) file = f;
+    const res = await fetch(`/api/laeufe/${id}/bild`).catch(() => null);
+    if (res?.ok) {
+      const f = new File([await res.blob()], `Dorvomap-${run.date}.jpg`, { type: 'image/jpeg' });
+      if (navigator.canShare?.({ files: [f] })) file = f;
+    }
   }
+  if (mine !== shown) return;
   const remove = async (v, li) => {
     li.querySelector('button').disabled = true;
     try { doneView(await api(`laeufe/${id}/unsicher/${v.id}`, { method: 'DELETE' })); } catch (err) { toast(err.message); li.querySelector('button').disabled = false; }
@@ -185,7 +193,8 @@ async function doneView(run) {
 }
 
 async function runView(id) {
-  clearInterval(poll);
+  stopPolling();
+  const mine = ++shown;
   const bar = el('progress', { max: 100, value: 2 });
   const text = el('p', {}, 'Geht gleich los …');
   const rest = el('p', { class: 'muted' }, '');
@@ -194,12 +203,14 @@ async function runView(id) {
   const tick = async () => {
     let run;
     try { run = await api(`laeufe/${id}`); } catch (err) {
-      if (err instanceof NotSignedIn) { clearInterval(poll); return signInView(); }
+      if (mine !== shown) return;
+      if (err instanceof NotSignedIn) { stopPolling(); return signInView(); }
       rest.textContent = err.message; return; // e.g. no connection for a moment: keep asking
     }
-    if (run.status === 'fertig') { clearInterval(poll); return doneView(run).catch(fail); }
+    if (mine !== shown) return;
+    if (run.status === 'fertig') { stopPolling(); return doneView(run).catch(fail); }
     if (run.status === 'fehler') {
-      clearInterval(poll);
+      stopPolling();
       return show(el('h1', {}, 'Das hat nicht geklappt'), el('div', { class: 'card bad' }, run.error || 'Unbekannter Fehler'),
         el('div', { class: 'actions' }, el('div', {},
           el('button', { class: 'btn primary', onclick: async () => { try { await api(`laeufe/${id}/start`, { method: 'POST' }); runView(id); } catch (e) { toast(e.message); } } }, 'Nochmal versuchen'),
@@ -225,7 +236,8 @@ function fail(err) {
     el('div', { class: 'actions' }, el('div', {}, el('button', { class: 'btn primary', onclick: () => route() }, 'Noch einmal versuchen'))));
 }
 function route() {
-  clearInterval(poll);
+  stopPolling();
+  shown++;
   const m = /^\/lauf\/([a-f0-9]{32})$/.exec(location.pathname);
   (m ? runView(m[1]) : startView()).catch(fail);
 }
