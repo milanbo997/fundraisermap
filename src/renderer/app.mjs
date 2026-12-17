@@ -7,11 +7,12 @@ import { streetSegments, streetKey, chainLines, snapToStreets, pathAlong } from 
 import { areaSummary } from '../core/summary.mjs';
 import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, renderDetailMap, dayColorMap } from './render.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
-import { $, $$, IS_MAC, PASTE_KEYS, el, icon, setChildren, today, fmtDate, formatCost, toast, confirmDialog, dialogOpen, readFileAsDataUrl, loadImg, imageFiles, dropTarget, onClick } from './dom.mjs';
+import { $, $$, IS_MAC, PASTE_KEYS, el, icon, setChildren, today, fmtDate, formatCost, toast, confirmDialog, dialogOpen, showDialog, hideDialog, readFileAsDataUrl, loadImg, imageFiles, dropTarget, onClick } from './dom.mjs';
 import { openManualGeoref } from './manual-georef.mjs';
 import { setupEnrichDialog, enrichDialogOpen, enrichFromDataUrl } from './enrich-dialog.mjs';
 import { setupAutomationSettings } from './automation-settings.mjs';
 import { setupUpdates } from './updates.mjs';
+import { DISTRICTS, districtAt } from '../core/districts.mjs';
 
 const fm = window.fm;
 
@@ -538,7 +539,10 @@ onClick($('#btnDrawDone'), finishDrawing);
 // ---------------------------------------------------------------- sidebar: the team leader's maps
 function renderMapList() {
   const maps = [...state.maps].sort(byDateAsc).reverse();
-  setChildren($('#mapList'), maps.map((m) => el('li', { class: m.id === ui.selectedMapId ? 'sel' : '', onclick: () => selectMap(m.id) },
+  setChildren($('#mapList'), maps.map((m) => el('li', {
+    class: m.id === ui.selectedMapId ? 'sel' : '', title: 'Doppelklick: groß ansehen · Rechtsklick: Menü',
+    onclick: () => mapClicked(m.id), oncontextmenu: (e) => { e.preventDefault(); showMapMenu(e, m.id); },
+  },
     el('img', { src: mapUrl(m), alt: '', loading: 'lazy', decoding: 'async' }),
     el('div', { class: 'meta' },
       el('span', {}, fmtDate(m.date)),
@@ -546,6 +550,110 @@ function renderMapList() {
         ? el('span', { class: 'chip' }, placing.get(m.id))
         : el('span', { class: `chip ${m.affine ? 'ok' : 'warn'}` }, m.affine ? 'eingepasst' : 'nicht eingepasst')))));
 }
+
+/** A click selects; a second click on the same map right after opens it large. (The list is drawn
+ *  anew on the first click, so the browser's own double-click would not arrive.) */
+let lastMapClick = { id: null, at: 0 };
+function mapClicked(id) {
+  const twice = lastMapClick.id === id && Date.now() - lastMapClick.at < 450;
+  lastMapClick = { id, at: twice ? 0 : Date.now() };
+  if (twice) openMapView(id); else selectMap(id);
+}
+
+// ---- right-click menu of a map in the list
+function hideMenu() { $('#ctxMenu').hidden = true; }
+function showMapMenu(e, id) {
+  const m = mapById(id);
+  if (!m) return;
+  const item = (ic, text, fn, cls = '') => el('button', { class: cls, onclick: () => { hideMenu(); fn(); } }, icon(ic), text);
+  const menu = $('#ctxMenu');
+  setChildren(menu,
+    item('image', 'Groß ansehen', () => openMapView(id)),
+    el('hr', {}),
+    item('magic', m.affine ? 'Neu automatisch einpassen' : 'Automatisch einpassen', async () => { await selectMap(id); runAutoGeoref(mapById(id)); }),
+    item('pin', 'In einem Bezirk suchen …', () => openMapView(id)),
+    item('target', 'Von Hand einpassen', async () => { await selectMap(id); $('#btnManual').click(); }),
+    el('hr', {}),
+    item('trash', 'Karte löschen', async () => { await selectMap(id); $('#btnDeleteMap').click(); }, 'danger'));
+  menu.hidden = false;
+  const r = menu.getBoundingClientRect();
+  menu.style.left = `${Math.min(e.clientX, window.innerWidth - r.width - 8)}px`;
+  menu.style.top = `${Math.min(e.clientY, window.innerHeight - r.height - 8)}px`;
+}
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#ctxMenu')) hideMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenu(); });
+window.addEventListener('blur', hideMenu);
+
+// ---- a map in large, with the choice of a district to search in
+let viewId = null;
+let viewDistrictChosen = false;
+setChildren($('#viewDistrict'), el('option', { value: '' }, '– wählen –'), DISTRICTS.map((d) => el('option', { value: d.nr }, `${d.nr}. ${d.name}`)));
+const viewDistrict = () => DISTRICTS.find((d) => String(d.nr) === $('#viewDistrict').value) || null;
+function showViewButtons() {
+  const d = viewDistrict();
+  for (const id of ['#btnViewSearch', '#btnViewManual', '#btnViewJump']) $(id).disabled = !d;
+}
+$('#viewDistrict').addEventListener('change', () => { viewDistrictChosen = true; showViewButtons(); });
+
+async function openMapView(id) {
+  const m = mapById(id);
+  if (!m) return;
+  if (ui.selectedMapId !== id) await selectMap(id);
+  viewId = id;
+  viewDistrictChosen = false;
+  $('#viewTitle').textContent = `Karte vom ${fmtDate(m.date)}`;
+  $('#viewSub').textContent = m.affine
+    ? 'Diese Karte ist eingepasst. Liegt sie falsch: den Bezirk wählen und dort neu suchen oder von Hand einpassen.'
+    : 'Nicht eingepasst. Den Bezirk ablesen (oben im Suchfeld der Karte steht oft „1210 Wien“ = 21. Bezirk), hier wählen und dort suchen lassen.';
+  $('#viewImg').src = mapUrl(m);
+  $('#viewScroll').classList.remove('zoom');
+  // the district of the map's place if it is placed, else where Claude read the street names
+  $('#viewDistrict').value = m.affine ? String(districtAt(mapCenter(m))?.nr || '') : '';
+  showViewButtons();
+  showDialog($('#viewModal'));
+  if (!m.affine && state.claudeReady) {
+    fm.locateMap(id).then((where) => {
+      if (viewId !== id || viewDistrictChosen || !where?.center) return;
+      const d = districtAt(where.center);
+      if (d) { $('#viewDistrict').value = String(d.nr); showViewButtons(); $('#viewSub').textContent += ` Vorschlag nach den Straßennamen: ${d.nr}. ${d.name}.`; }
+    }).catch(() => {});
+  }
+}
+$('#viewScroll').addEventListener('click', () => $('#viewScroll').classList.toggle('zoom'));
+$('#btnViewClose').addEventListener('click', () => hideDialog($('#viewModal')));
+
+/** Moves the map view to a district. */
+function jumpToDistrict(d) {
+  const [cx, cy] = toMerc(d.center);
+  view = { ...view, cx, cy, res: Math.max(1, (2.2 * d.radiusM / Math.cos((d.center[1] * Math.PI) / 180)) / Math.max(200, Math.min(view.w, view.h))) };
+  redraw();
+}
+$('#btnViewJump').addEventListener('click', () => {
+  const d = viewDistrict();
+  if (!d) return;
+  hideDialog($('#viewModal'));
+  showTab('map');
+  jumpToDistrict(d);
+  toast(`Kartenansicht zeigt jetzt den ${d.nr}. Bezirk (${d.name}).`);
+});
+$('#btnViewSearch').addEventListener('click', () => {
+  const d = viewDistrict();
+  const m = mapById(viewId);
+  if (!d || !m) return;
+  hideDialog($('#viewModal'));
+  showTab('map');
+  if (placing.has(m.id)) { toast('Diese Karte wird gerade eingepasst – bitte kurz warten und dann noch einmal suchen.', true); return; }
+  toast(`Suche die Karte im ${d.nr}. Bezirk (${d.name}) … das kann ein paar Minuten dauern.`);
+  runAutoGeoref(m, { area: { center: d.center, radiusM: d.radiusM + 800, name: `${d.nr}. Bezirk` } });
+});
+$('#btnViewManual').addEventListener('click', () => {
+  const d = viewDistrict();
+  if (!d) return;
+  hideDialog($('#viewModal'));
+  showTab('map');
+  jumpToDistrict(d);
+  $('#btnManual').click();
+});
 
 function renderMapPanel() {
   const m = selectedMap();
@@ -674,22 +782,22 @@ let georefActive = 0;
 const batch = new Set(); // maps of the running bulk add
 const batchFailed = new Set(); // ... that could not be placed (for the closing message)
 const handPlaced = new Set(); // placed by hand while their automatic placement was waiting or running
-function runAutoGeoref(m, { quiet = false } = {}) {
+function runAutoGeoref(m, { quiet = false, area = null } = {}) {
   if (placing.has(m.id)) return Promise.resolve(false); // already waiting or running
   placing.set(m.id, 'wartet …');
   renderMapList();
-  return new Promise((resolve) => { georefWaiting.push({ m, quiet, resolve }); pumpGeoref(); });
+  return new Promise((resolve) => { georefWaiting.push({ m, quiet, area, resolve }); pumpGeoref(); });
 }
 
 function pumpGeoref() {
   while (georefActive < PARALLEL && georefWaiting.length) {
-    const { m, quiet, resolve } = georefWaiting.shift();
+    const { m, quiet, area, resolve } = georefWaiting.shift();
     georefActive++;
     (async () => {
       if (!mapById(m.id)) return false; // deleted while waiting
       placing.set(m.id, 'wird eingepasst …');
       renderMapList();
-      return placeMap(m, { quiet });
+      return placeMap(m, { quiet, area });
     })().catch(() => false).then((ok) => {
       if (!ok && quiet && mapById(m.id) && !mapById(m.id).affine) batchFailed.add(m.id);
       georefActive--;
@@ -710,7 +818,7 @@ function pumpGeoref() {
 }
 
 /** Finds where the screenshot lies and saves the placement. Resolves to true if it worked. */
-async function placeMap(m, { quiet = false } = {}) {
+async function placeMap(m, { quiet = false, area = null } = {}) {
   const progress = (text, error = false) => { georefs.set(m.id, { text, error }); if (ui.selectedMapId === m.id) renderMapPanel(); };
   const gone = () => !mapById(m.id) || handPlaced.has(m.id); // deleted, or placed by hand meanwhile
   m = mapById(m.id) || m; // the saved data may have been loaded anew while this map was waiting
@@ -724,15 +832,16 @@ async function placeMap(m, { quiet = false } = {}) {
     const refs = newestFirst(state.maps.filter((x) => x.id !== m.id && x.affine))
       .map((x) => ({ crop: x.crop, affine: x.affine, load: () => loadMapImage(x) }));
     const res = await autoGeoref({
-      img, crop: m.crop, center: toLonLat([view.cx, view.cy]), hint, assetBase: state.assetBase, refs,
+      img, crop: m.crop, center: toLonLat([view.cx, view.cy]), hint, area, assetBase: state.assetBase, refs,
       onProgress: progress,
     });
     georefs.delete(m.id);
     if (gone()) return !!mapById(m.id); // what was done by hand stays
     await patchMap(m.id, { affine: res.affine, rmsMeters: null, georefMethod: res.approx ? 'labels' : 'auto' });
     if (ui.selectedMapId === m.id) fitAll();
-    if (res.approx) toast(`${quiet ? `Karte ${m.date}: ` : ''}ungefähr eingepasst (über ${res.via === 'Straßennamen' ? `${res.labels} Straßennamen` : `${res.via} und Straßennamen`}) – bitte kurz prüfen.`);
-    else if (!quiet) toast(`Karte eingepasst (${res.inliers} übereinstimmende Punkte, über ${res.via}${res.confirmed ? ', Straßennamen passen' : ''}).`);
+    const how = res.via === 'Gesamtbild' ? `Vergleich des ganzen Bildes mit dem Luftbild, ${Math.round(res.score * 100)} % Übereinstimmung` : null;
+    if (res.approx) toast(`${quiet ? `Karte ${fmtDate(m.date)}: ` : ''}ungefähr eingepasst (${how || `über ${res.via === 'Straßennamen' ? `${res.labels} Straßennamen` : `${res.via} und Straßennamen`}`}) – bitte kurz prüfen.`);
+    else if (!quiet) toast(`Karte eingepasst (${how || `${res.inliers} übereinstimmende Punkte, über ${res.via}`}${res.confirmed ? ', Straßennamen passen' : ''}).`);
     return true;
   } catch (err) {
     if (gone()) { georefs.delete(m.id); return false; }

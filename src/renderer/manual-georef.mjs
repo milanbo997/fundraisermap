@@ -138,7 +138,7 @@ export function openManualGeoref({ img, assetBase, center, res, onApply }) {
   const [mw, mh] = sizeCanvas($('#manualMap'));
   const fit = Math.max(img.naturalWidth / sw, img.naturalHeight / sh);
   st.shotView = { cx: img.naturalWidth / 2, cy: img.naturalHeight / 2, res: fit, w: sw, h: sh, minRes: 0.1, maxRes: fit * 2 };
-  st.mapView = { cx: center[0], cy: center[1], res: Math.max(0.5, Math.min(res, 2)), w: mw, h: mh };
+  st.mapView = { cx: center[0], cy: center[1], res: Math.max(0.5, Math.min(res, 10)), w: mw, h: mh };
   draw();
 }
 

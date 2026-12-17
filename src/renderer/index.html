@@ -387,6 +387,24 @@
     </div>
   </div>
 
+  <div id="viewModal" class="modal" hidden>
+    <div class="modal-box full" role="dialog" aria-modal="true" aria-labelledby="viewTitle">
+      <div class="modal-head">
+        <div><h2 id="viewTitle">Karte</h2><p id="viewSub" class="sub"></p></div>
+        <div class="row wrap">
+          <label class="row">Bezirk <select id="viewDistrict"></select></label>
+          <button id="btnViewSearch" class="btn primary small"><svg class="ic"><use href="#i-magic" /></svg>In diesem Bezirk suchen</button>
+          <button id="btnViewManual" class="btn small"><svg class="ic"><use href="#i-target" /></svg>Dort von Hand einpassen</button>
+          <button id="btnViewJump" class="btn ghost small"><svg class="ic"><use href="#i-pin" /></svg>Zum Bezirk springen</button>
+          <button id="btnViewClose" class="btn ghost small">Schließen</button>
+        </div>
+      </div>
+      <div id="viewScroll" class="viewer" title="Klicken: vergrößern / verkleinern"><img id="viewImg" alt="Karte des Teamleiters" /></div>
+    </div>
+  </div>
+
+  <div id="ctxMenu" class="ctx" hidden></div>
+
   <script type="module" src="app.mjs"></script>
 </body>
 </html>

@@ -210,6 +210,29 @@ async function route(r) {
     await browser.close();
     return;
   }
+  // VIEW=<district number>: right-click menu of a map, its large view, search in the chosen district
+  if (process.env.VIEW) {
+    await page.locator('#mapList li').first().click({ button: 'right' });
+    await page.waitForSelector('#ctxMenu:not([hidden])');
+    await page.screenshot({ path: path.join(outDir, 'view-menu.png') });
+    await page.locator('#ctxMenu button').first().click();
+    await page.waitForSelector('#viewModal:not([hidden])');
+    await page.selectOption('#viewDistrict', process.env.VIEW);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(outDir, 'view-large.png') });
+    const t0 = Date.now();
+    await page.click('#btnViewSearch');
+    for (let i = 0; i < Number(process.env.WAIT || 600); i++) {
+      await page.waitForTimeout(1000);
+      if (db.maps[0].affine || (await page.evaluate(() => [...(window.__georefs || new Map())].some(([, g]) => g.error)))) break;
+    }
+    console.log('district search:', db.maps[0].affine ? db.maps[0].georefMethod : 'NICHT', `${((Date.now() - t0) / 1000).toFixed(0)} s`, '|', await page.textContent('#georefStatus'), '|', await page.textContent('#toast'));
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: path.join(outDir, 'view-after.png') });
+    fs.writeFileSync(path.join(outDir, 'maps.json'), JSON.stringify(db.maps, null, 1));
+    await browser.close();
+    return;
+  }
   // DROP=<picture>: drag a leader's screenshot from the "desktop" onto the map tab
   if (process.env.DROP) {
     // several pictures: DROP=a.jpg|b.jpg|… (the file names count: the app reads the date from them)

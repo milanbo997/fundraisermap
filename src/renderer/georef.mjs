@@ -1,5 +1,5 @@
 // Automatic and manual georeferencing of the team leader's map screenshots.
-import { mosaicAffineToMerc, tileXY, toMerc, applyAffine, groundScale, toLonLat, composeAffine } from '../core/geo.mjs';
+import { mosaicAffineToMerc, tileXY, toMerc, applyAffine, groundScale, toLonLat, composeAffine, TILE_RES0 } from '../core/geo.mjs';
 import { prepareLabels, labelFit, contradicts, fitFromLabels } from '../core/label-fit.mjs';
 
 /** Guesses the map area of a phone screenshot (cuts status bar, search bar, chips and bottom sheet). */
@@ -100,7 +100,17 @@ const cropCenter = (affine, crop) => toLonLat(applyAffine(affine, [(crop[0] + cr
  * @param refs [{ load: () => Promise<img>, crop, affine }] earlier georeferenced maps, most recent first
  * @returns {Promise<{affine, inliers, via, confirmed?, approx?}>}
  */
-export async function autoGeoref({ img, crop, center, hint = null, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
+// Whole-picture comparison (see georef-worker.js): how alike the map and the aerial photo must be.
+// Right placements score 0.35-0.40 and about twice the next best direction; wrong ones about 0.1.
+const WHOLE_MIN = 0.22; // below: not found
+const WHOLE_SURE = 0.3; // from here, and clearly ahead of the next best, no further check is needed
+const WHOLE_AHEAD = 1.5;
+
+/**
+ * @param area { center: [lon, lat], radiusM } search only there with the whole-picture comparison
+ *             (the user chose a district)
+ */
+export async function autoGeoref({ img, crop, center, hint = null, area = null, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
   const shot = imageData(img);
   const worker = new Worker(new URL('./georef-worker.js', import.meta.url));
   /** Plausible matches of the screenshot (tried at several sizes) inside `ref`, best first. */
@@ -122,6 +132,57 @@ export async function autoGeoref({ img, crop, center, hint = null, assetBase, re
       [copy.buffer, ref.data.buffer],
     );
   });
+  /** Whole-picture comparison of the map with an aerial mosaic; `o` see denseSearch in the worker. */
+  const dense = (ref, o, say) => new Promise((resolve) => {
+    if (stuck) { resolve([]); return; }
+    const timer = setTimeout(() => { stuck = true; worker.terminate(); resolve([]); }, 600000);
+    worker.onmessage = (ev) => {
+      if (typeof ev.data.progress === 'number') { if (say) onProgress(`${say} ${Math.round(ev.data.progress * 100)} %`); return; }
+      if (ev.data.progress) return;
+      clearTimeout(timer);
+      resolve(ev.data.dense || []);
+    };
+    worker.onerror = () => { clearTimeout(timer); resolve([]); };
+    const copy = new Uint8ClampedArray(shot.data);
+    worker.postMessage({ dense: o, shot: { data: copy, width: shot.width, height: shot.height }, mosaic: { data: ref.data, width: ref.width, height: ref.height }, crop }, [copy.buffer, ref.data.buffer]);
+  });
+  const steps = (from, to, by) => Array.from({ length: Math.round((to - from) / by) + 1 }, (_, i) => from + i * by);
+  /**
+   * Looks for the map within `aroundM` metres of `at`: first roughly in all directions and sizes,
+   * then twice more exactly around the best. null if nothing stands out.
+   * @returns {Promise<{ affine, score, ahead } | null>}
+   */
+  async function wholePicture(at, aroundM, say) {
+    const ground = groundScale(at[1]);
+    const pixelOf = (lonlat, mo, z) => { const [tx, ty] = tileXY(toMerc(lonlat), z); return [(tx - mo.tx0) * 256, (ty - mo.ty0) * 256]; };
+    const resM = (z) => (TILE_RES0 / 2 ** z) * ground;
+    const z = aroundM > 2600 ? 14 : 15; // a whole district: coarser tiles are enough for the rough search
+    const m = await orthoMosaic(assetBase, z, toMerc(at), (aroundM + 2800) / ground);
+    const scales = [];
+    for (let g = 0.6; g <= 5; g *= 1.04) scales.push(g);
+    const rough = await dense(m.data, { angles: steps(0, 357, 3), scales, tw: 64, maxDist: aroundM, hint: pixelOf(at, m, z), resM: resM(z), top: 2 }, say);
+    if (rough.length < 2 || rough[0].score < 0.15) return null;
+    const ahead = rough[0].score / Math.max(0.01, rough[1].score);
+    if (ahead < 1.15) return null; // no direction stands out: the map is not here
+    let c = rough[0];
+    let affine = mosaicAffineToMerc(c.affine, z, m.tx0, m.ty0);
+    const mid = [(crop[0] + crop[2]) / 2, (crop[1] + crop[3]) / 2];
+    const halfDiag = Math.hypot(crop[2] - crop[0], crop[3] - crop[1]) / 2;
+    for (const [tw, da, ds, dist] of [[200, 1, 1.012, 400], [440, 0.25, 1.004, 150]]) {
+      if (say) onProgress('Genaue Lage wird bestimmt …');
+      const mc = toLonLat(applyAffine(affine, mid));
+      const m2 = await orthoMosaic(assetBase, 15, toMerc(mc), (halfDiag * c.scale + dist + 300) / ground);
+      const r = await dense(m2.data, {
+        angles: steps(-3, 3, 1).map((i) => c.angle + i * da), scales: steps(-4, 4, 1).map((i) => c.scale * ds ** i),
+        tw, maxDist: dist + halfDiag * c.scale, hint: pixelOf(mc, m2, 15), resM: resM(15), top: 1,
+      });
+      if (!r.length) return null;
+      [c] = r;
+      affine = mosaicAffineToMerc(c.affine, 15, m2.tx0, m2.ty0);
+    }
+    return c.score >= WHOLE_MIN ? { affine, score: c.score, ahead } : null;
+  }
+
   // Small screenshots (WhatsApp shrinks them) are enlarged, big ones reduced, until features match.
   const sizes = shot.width < 700 ? [2, 1.4, 1, 0.75] : [1, 0.75, 1.4, 0.5, 2];
 
@@ -132,6 +193,7 @@ export async function autoGeoref({ img, crop, center, hint = null, assetBase, re
   const best = () => found.reduce((x, y) => (!x || score(y) > score(x) ? y : x), null);
   const done = () => { const b = best(); return !!b && (b.inliers >= GOOD_ENOUGH || (b.confirmed && b.inliers >= CONFIRMED_ENOUGH)); };
   let labels = [];
+  let whole = null; // result of the whole-picture comparison
   let fromLabels = null;
   let near = null;
   const add = (cand) => {
@@ -153,6 +215,23 @@ export async function autoGeoref({ img, crop, center, hint = null, assetBase, re
     // (house number 1 is where a street starts, not where the map is).
     fromLabels = fitFromLabels(labels);
     const labelCenter = fromLabels ? cropCenter(fromLabels.affine, crop) : null;
+    // The whole picture against the aerial photo, around the street names (or in the district the
+    // user chose). Clearly found and not against the street names: done, without the slower search.
+    if (area || near?.center) {
+      const say = area ? 'Suche im gewählten Bezirk …' : 'Vergleiche das ganze Kartenbild mit dem Luftbild …';
+      onProgress(say);
+      const w = area ? await wholePicture(area.center, area.radiusM, say) : await wholePicture(labelCenter || near.center, labelCenter ? 1500 : 2500, say);
+      if (w && !(labels.length >= 3 && contradicts(w.affine, labels))) {
+        const f = labels.length >= 2 ? labelFit(w.affine, labels) : null;
+        const confirmed = !!f && (f.n >= 3 ? f.good >= 3 && f.good / f.n >= 0.6 : f.good === f.n);
+        whole = { affine: w.affine, inliers: 0, score: w.score, via: 'Gesamtbild', confirmed, approx: !(confirmed || (w.score >= WHOLE_SURE && w.ahead >= WHOLE_AHEAD)) };
+      }
+      if (area) {
+        if (!whole) throw new Error('Im gewählten Bezirk wurde die Karte nicht gefunden. Anderen Bezirk wählen oder von Hand einpassen.');
+        return whole;
+      }
+      if (whole && !whole.approx) return whole;
+    }
     // Earlier maps: only those near the street names (others cannot match and only cost time;
     // a "match" with one far away would be wrong anyway: Google Maps looks the same everywhere).
     const candidates = near?.center
@@ -198,6 +277,8 @@ export async function autoGeoref({ img, crop, center, hint = null, assetBase, re
   }
   let result = best();
   if (result && result.inliers < MIN_INLIERS) result = { ...result, approx: true }; // weak match: to be checked
+  // no matching points, but the whole picture looked alike somewhere: that place, to be checked
+  if (!result && whole) result = whole;
   if (!result) {
     // No picture match: the street labels alone still give the place (to ~10–30 m), to be checked.
     if (fromLabels) result = { affine: fromLabels.affine, inliers: 0, labels: fromLabels.good, via: 'Straßennamen', approx: true };
