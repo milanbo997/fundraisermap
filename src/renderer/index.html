@@ -126,9 +126,9 @@
         <div class="card-head"><h2><svg class="ic"><use href="#i-share" /></svg>Teilen</h2></div>
         <label class="field">Bild
           <select id="exportFrame">
-            <option value="screenshot">Screenshot des Teamleiters</option>
-            <option value="detail">Detailkarte mit allen Gassennamen</option>
-            <option value="surroundings">Luftbild mit Umgebung</option>
+            <option value="detail">Detailkarte mit allen Gassennamen (empfohlen)</option>
+            <option value="screenshot">Screenshot des Teamleiters (enthält das Google-Maps-Bild)</option>
+            <option value="surroundings">Luftbild mit Umgebung (enthält das Google-Maps-Bild)</option>
           </select>
         </label>
         <div class="row">
@@ -251,6 +251,7 @@
         </div>
         <div id="viaCode" hidden>
           <p class="hint">Nutzt das auf diesem Computer installierte und angemeldete <b>Claude Code</b> – kein API-Schlüssel nötig, es zählt zum Nutzungslimit deines Claude-Abos. Installieren und einmal anmelden: im Terminal <code>claude</code> starten.</p>
+          <p class="hint"><b>Datenschutz:</b> Die Screenshots (mit den Namen und Nachrichten deines Teams) gehen zum Auslesen an Anthropic. Beim Abo gelten die Bedingungen für Privatkunden: Dort darf Anthropic Inhalte zum Trainieren verwenden, solange du das nicht abschaltest – in den Einstellungen von Claude (claude.ai) unter Datenschutz die Verwendung deiner Inhalte zum Verbessern von Claude ausschalten. Über einen API-Schlüssel werden Inhalte nicht zum Trainieren verwendet. Sag deinem Team, dass die Screenshots so verarbeitet werden.</p>
           <div class="row"><span id="ccStatus" class="pill grow">Noch nicht geprüft</span><button id="btnCcCheck" class="btn">Prüfen</button></div>
         </div>
         <div id="viaApi" hidden>
@@ -329,6 +330,12 @@
           <button id="btnBackupExport" class="btn"><svg class="ic"><use href="#i-save" /></svg>Sicherung speichern</button>
           <button id="btnBackupImport" class="btn"><svg class="ic"><use href="#i-upload" /></svg>Sicherung importieren</button>
         </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2><svg class="ic"><use href="#i-box" /></svg>Diagnose</h2></div>
+        <p class="hint lead">Wenn etwas nicht klappt: Die App schreibt Fehler und Zeiten (z.B. wie lange eine Karte zum Einpassen brauchte) in ein Protokoll auf diesem Computer. „Diagnose exportieren“ speichert es als Textdatei, die du weitergeben kannst. Sie enthält keine Adressen, keine Namen, keine Screenshots und keinen API-Schlüssel.</p>
+        <button id="btnDiagnose" class="btn"><svg class="ic"><use href="#i-save" /></svg>Diagnose exportieren</button>
       </section>
     </div>
   </section>

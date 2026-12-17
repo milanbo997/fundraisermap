@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld('fm', {
   copyText: (text) => ipcRenderer.invoke('clipboard:text', text),
   exportBackup: () => ipcRenderer.invoke('backup:export'),
   importBackup: () => ipcRenderer.invoke('backup:import'),
+  exportDiagnose: () => ipcRenderer.invoke('diagnose:export'),
+  log: (kind, message) => ipcRenderer.send('log', kind, message),
   // WhatsApp automation
   autoStatus: () => ipcRenderer.invoke('auto:status'),
   autoConfig: (patch) => ipcRenderer.invoke('auto:config', patch),

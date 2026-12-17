@@ -29,7 +29,7 @@ const ui = {
   areaOnly: true, // show only what lies in the area of the selected map
   labels: false, // house numbers next to the visits
   mode: 'lines', // 'lines' = red lines along the street, 'points'
-  frame: 'screenshot', // picture for sharing: 'screenshot' | 'detail' | 'surroundings'
+  frame: 'detail', // picture for sharing: 'detail' (only basemap.at, nothing of Google Maps) | 'screenshot' | 'surroundings'
   hoverId: null,
   selected: null, // { kind: 'visit' | 'drawing' | 'council', id }
   draw: null, // { points: [merc], snaps, steps, streets } while drawing a street by hand
@@ -824,6 +824,8 @@ async function placeMap(m, { quiet = false, area = null } = {}) {
   const gone = () => !mapById(m.id) || handPlaced.has(m.id); // deleted, or placed by hand meanwhile
   m = mapById(m.id) || m; // the saved data may have been loaded anew while this map was waiting
   progress('Suche, wo der Screenshot liegt …');
+  const began = performance.now();
+  const took = () => `${((performance.now() - began) / 1000).toFixed(1)} s`;
   try {
     // meanwhile Claude reads the street names on it (tells where in Vienna it is, even far from here)
     const hint = state.claudeReady ? fm.locateMap(m.id).catch(() => null) : null;
@@ -840,6 +842,7 @@ async function placeMap(m, { quiet = false, area = null } = {}) {
       onProgress: progress,
     });
     georefs.delete(m.id);
+    fm.log?.('einpassen', `${m.date} ${took()} über ${res.via}${res.approx ? ' (ungefähr)' : ''}${res.score ? ` ${Math.round(res.score * 100)} %` : ''}`);
     if (gone()) return !!mapById(m.id); // what was done by hand stays
     await patchMap(m.id, { affine: res.affine, rmsMeters: null, georefMethod: res.approx ? 'labels' : 'auto' });
     if (ui.selectedMapId === m.id) fitAll();
@@ -849,6 +852,7 @@ async function placeMap(m, { quiet = false, area = null } = {}) {
     return true;
   } catch (err) {
     if (gone()) { georefs.delete(m.id); return false; }
+    fm.log?.('einpassen', `${m.date} ${took()} nicht eingepasst: ${err.message}`);
     progress(err.message, true); // stays until the next try or a placement by hand
     return false;
   }
@@ -1605,6 +1609,10 @@ onClick($('#btnBackupExport'), async () => {
   const r = await fm.exportBackup();
   if (r.ok) toast(`Sicherung gespeichert: ${r.filePath}`);
 });
+onClick($('#btnDiagnose'), async () => {
+  const r = await fm.exportDiagnose();
+  if (r.ok) toast(`Diagnose gespeichert: ${r.filePath}`);
+});
 onClick($('#btnBackupImport'), async () => {
   const r = await fm.importBackup();
   if (!r.ok) return;
@@ -1779,7 +1787,8 @@ async function init() {
   if (IS_MAC) adaptTextsForMac();
   $('#appVersion').textContent = state.version ? `v${state.version}` : '';
   ui.mode = state.settings.displayMode === 'points' ? 'points' : 'lines';
-  ui.frame = ['surroundings', 'detail'].includes(state.settings.exportFrame) ? state.settings.exportFrame : 'screenshot';
+  // the detailed map is the default: what goes out contains nothing of the leader's Google Maps picture
+  ui.frame = ['surroundings', 'screenshot'].includes(state.settings.exportFrame) ? state.settings.exportFrame : 'detail';
   $('#exportFrame').value = ui.frame;
   $('#msgDate').value = today();
   showMode();

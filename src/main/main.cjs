@@ -1,7 +1,9 @@
 const { app, BrowserWindow, ipcMain, protocol, net, safeStorage, dialog, clipboard, nativeImage, nativeTheme, powerMonitor, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const { Store, writeAtomic } = require('./store.cjs');
+const log = require('./log.cjs');
 const { CLAUDE_CODE, transcribeScreenshot, describeError, MODELS, modelOrDefault } = require('./claude.cjs');
 const claudeCode = require('./claude-code.cjs');
 const { geocodeAll } = require('./geocode.cjs');
@@ -226,8 +228,13 @@ function setupUpdates() {
     sendUpdate();
   });
   autoUpdater.on('download-progress', (p) => { update.percent = Math.round(p.percent); sendUpdate(); });
-  autoUpdater.on('update-downloaded', (info) => { update.state = 'ready'; update.version = info.version; sendUpdate(); });
-  autoUpdater.on('error', (err) => { update.state = 'error'; update.error = String(err?.message || err).split('\n')[0].slice(0, 200); sendUpdate(); });
+  autoUpdater.on('update-downloaded', (info) => {
+    // a copy of the data as it was before the new version touches it
+    store.backupBefore(`${app.getVersion()}-auf-${info.version}`);
+    log.write('update', `${info.version} geladen`);
+    update.state = 'ready'; update.version = info.version; sendUpdate();
+  });
+  autoUpdater.on('error', (err) => { log.write('update-fehler', log.describe(err)); update.state = 'error'; update.error = String(err?.message || err).split('\n')[0].slice(0, 200); sendUpdate(); });
   setTimeout(checkForUpdates, 5000);
   setInterval(checkForUpdates, 4 * 60 * 60 * 1000);
   // Running in the tray, the app is hardly ever closed: install a ready update when nobody uses the PC
@@ -304,7 +311,7 @@ function registerIpc() {
     if ('liftOverrides' in patch && patch.liftOverrides && typeof patch.liftOverrides === 'object') {
       clean.liftOverrides = Object.fromEntries(Object.entries(patch.liftOverrides).filter(([, v]) => v === 'ja' || v === 'nein'));
     }
-    if ('exportFrame' in patch) clean.exportFrame = ['surroundings', 'detail'].includes(patch.exportFrame) ? patch.exportFrame : 'screenshot';
+    if ('exportFrame' in patch) clean.exportFrame = ['surroundings', 'screenshot'].includes(patch.exportFrame) ? patch.exportFrame : 'detail';
     store.setSettings(clean);
     if ('theme' in clean) applyTheme();
     return publicState();
@@ -381,7 +388,7 @@ function registerIpc() {
         auth, file: path.join(store.mapsDir, m.file), model: store.data.settings.model,
         fetchFn: fetchNet, geocache: store.data.geocache, streetcache: store.data.streetcache,
       }).then((where) => { store.saveCache(); if (!where) locating.delete(key); return where; },
-        (err) => { locating.delete(key); console.log('map:locate', err?.message || err); return null; });
+        (err) => { locating.delete(key); log.write('lesen-fehler', err?.message || err); return null; });
       locating.set(key, run);
     }
     return locating.get(key);
@@ -430,6 +437,22 @@ function registerIpc() {
     return { ok: true, filePath };
   });
 
+  // What the window reports: how long a placement took, errors in the page. Never addresses or names.
+  ipcMain.on('log', (_e, kind, message) => {
+    if (typeof kind === 'string' && /^[\w-]{1,24}$/.test(kind)) log.write(kind, typeof message === 'string' ? message : JSON.stringify(message));
+  });
+
+  ipcMain.handle('diagnose:export', async () => {
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: 'Diagnose speichern',
+      defaultPath: path.join(app.getPath('documents'), `FundraisingKnecht-Diagnose-${new Date().toLocaleDateString('sv-SE')}.txt`),
+      filters: [{ name: 'Text', extensions: ['txt'] }],
+    });
+    if (canceled || !filePath) return { ok: false };
+    writeAtomic(filePath, diagnose());
+    return { ok: true, filePath };
+  });
+
   ipcMain.handle('backup:import', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Sicherung importieren',
@@ -458,6 +481,43 @@ function registerIpc() {
   ipcMain.handle('clipboard:text', (_e, text) => { clipboard.writeText(String(text || '')); return { ok: true }; });
 }
 
+/** What helps to find an error, without addresses, names, the screenshots or the API key. */
+function diagnose() {
+  const s = store.data.settings;
+  const maps = store.data.maps;
+  const count = (list, key) => list.reduce((o, x) => { const k = key(x); o[k] = (o[k] || 0) + 1; return o; }, {});
+  const info = {
+    app: app.getVersion(),
+    electron: process.versions.electron,
+    system: `${process.platform} ${os.release()} ${process.arch}`,
+    cpus: os.cpus().length,
+    memoryGb: Math.round(os.totalmem() / 2 ** 30),
+    packaged: app.isPackaged,
+    claude: store.claudeVia(),
+    model: s.model || null,
+    exportFrame: s.exportFrame || null,
+    automation: !!s.auto?.enabled,
+    maps: maps.length,
+    mapsPlaced: count(maps, (m) => (m.affine ? m.georefMethod || 'ja' : 'nicht eingepasst')),
+    visits: store.data.visits.length,
+    drawings: store.data.drawings.length,
+    update: update.state,
+    recovered: !!store.recovered,
+    restoredFrom: store.restoredFrom || null,
+  };
+  return [
+    'FundraisingKnecht – Diagnose',
+    `erstellt: ${new Date().toISOString()}`,
+    'Enthält keine Adressen, keine Namen, keine Screenshots und keinen API-Schlüssel.',
+    '',
+    JSON.stringify(info, null, 1),
+    '',
+    '--- Protokoll (die letzten Zeilen) ---',
+    ...log.tail(600),
+    '',
+  ].join('\n');
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1400,
@@ -483,6 +543,9 @@ function createWindow() {
   // The window only ever shows the app itself (no links, no dropped files opening as pages).
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('fm://app/')) e.preventDefault(); });
+  win.webContents.on('console-message', (e) => { if (e.level === 'error') log.write('fenster-fehler', `${e.message} (${String(e.sourceId || '').split('/').pop()}:${e.lineNumber})`); });
+  win.webContents.on('render-process-gone', (_e, d) => log.write('fenster-absturz', `${d.reason} ${d.exitCode}`));
+  win.webContents.on('unresponsive', () => log.write('fenster', 'reagiert nicht'));
   win.loadURL('fm://app/renderer/index.html');
   // With the WhatsApp automation on, closing the window keeps the app running in the tray.
   win.on('close', (e) => {
@@ -495,6 +558,8 @@ if (SMOKE) app.setPath('userData', path.join(app.getPath('temp'), `fundraisingkn
 
 async function smokeTest() {
   const js = (code) => win.webContents.executeJavaScript(code);
+  // never hang (the build would wait for its time limit): give up after a minute
+  setTimeout(() => { console.log('SMOKE timeout'); app.exit(1); }, 60000).unref?.();
   const deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
     if (await js('window.__fmReady === true').catch(() => false)) break;
@@ -505,9 +570,31 @@ async function smokeTest() {
     opencv: (await fetch('fm://app/vendor/opencv.js')).status,
     module: (await fetch('fm://app/core/geo.mjs')).status,
     api: typeof window.fm?.transcribe,
+    places: (await (await fetch('fm://app/data/orte.json')).json()).length > 1000,
+    // a real picture comparison in the worker: a cut-out of a pattern must be found where it was cut out
+    match: await new Promise((resolve) => {
+      const W = 256, pic = new Uint8ClampedArray(W * W * 4);
+      let seed = 7;
+      for (let by = 0; by < W; by += 8) for (let bx = 0; bx < W; bx += 8) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        const v = seed % 256;
+        for (let y = by; y < by + 8; y++) for (let x = bx; x < bx + 8; x++) pic.set([v, v, v, 255], (y * W + x) * 4);
+      }
+      const w = new Worker(new URL('./georef-worker.js', location.href));
+      const timer = setTimeout(() => resolve('timeout'), 25000);
+      w.onerror = (e) => { clearTimeout(timer); resolve('error ' + e.message); };
+      w.onmessage = (ev) => {
+        if (!ev.data.dense) return;
+        clearTimeout(timer);
+        const c = ev.data.dense[0];
+        resolve(c && c.score > 0.8 && Math.abs(c.x - 80) < 3 && Math.abs(c.y - 64) < 3 ? 'ok' : 'wrong ' + JSON.stringify(c || ev.data.error));
+      };
+      w.postMessage({ dense: { angles: [0], scales: [1], tw: 96, hint: [128, 112], maxDist: 120, resM: 1, top: 1 },
+        shot: { data: new Uint8ClampedArray(pic), width: W, height: W }, mosaic: { data: pic, width: W, height: W }, crop: [80, 64, 176, 160] });
+    }),
   }))()`).catch((err) => ({ error: String(err) }));
   console.log('SMOKE', JSON.stringify(report));
-  const ok = report.ready && report.opencv === 200 && report.module === 200 && report.api === 'function';
+  const ok = report.ready && report.opencv === 200 && report.module === 200 && report.api === 'function' && report.places === true && report.match === 'ok';
   app.exit(ok ? 0 : 1);
 }
 
@@ -520,8 +607,22 @@ app.on('second-instance', () => {
   win.focus();
 });
 
+// An error nobody caught is written down; the app goes on (the data is saved after every change anyway).
+process.on('uncaughtException', (err) => { log.write('fehler', log.describe(err)); });
+process.on('unhandledRejection', (err) => { log.write('fehler-async', log.describe(err)); });
+app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') log.write('prozess-absturz', `${d.type} ${d.reason} ${d.exitCode}`); });
+
 app.whenReady().then(() => {
+  log.init(app.getPath('userData'));
+  log.write('start', `${app.getVersion()} ${process.platform} ${os.release()} ${process.arch}${SMOKE ? ' selbsttest' : ''}`);
   store = new Store(app.getPath('userData'), safeStorage);
+  if (store.newer) {
+    log.write('fehler', `Daten der Version ${store.newer}, diese App kennt nur ältere`);
+    dialog.showErrorBox(APP_NAME, 'Die gespeicherten Daten stammen aus einer neueren Version von FundraisingKnecht.\n\nBitte die neueste Version installieren. Damit nichts verloren geht, wird diese ältere Version jetzt beendet; an den Daten wurde nichts geändert.');
+    app.exit(1);
+    return;
+  }
+  if (store.recovered) log.write('daten', `data.json war beschädigt${store.restoredFrom ? `, Stand vom ${store.restoredFrom} geladen` : ''}`);
   protocol.handle('fm', handleAsset);
   registerIpc();
   nativeTheme.themeSource = themeOrDefault(store.data.settings.theme);

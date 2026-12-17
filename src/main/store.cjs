@@ -7,7 +7,27 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const EMPTY = () => ({ version: 1, settings: { myName: 'Ich', displayMode: 'lines' }, maps: [], visits: [], drawings: [] });
+// The number of the data.json layout. Raise it together with a new step in MIGRATIONS whenever the
+// layout changes in a way older code could not read.
+const DATA_VERSION = 1;
+// MIGRATIONS[n] turns a file of version n into version n + 1 (files without a number count as 1).
+const MIGRATIONS = {};
+
+/** Brings saved data up to today's layout, one step at a time. Data of a newer app is refused. */
+function migrate(data, target = DATA_VERSION, steps = MIGRATIONS) {
+  let v = Number.isInteger(data.version) && data.version > 0 ? data.version : 1;
+  if (v > target) throw Object.assign(new Error('newer data'), { newer: v });
+  for (; v < target; v++) {
+    if (!steps[v]) throw new Error(`no migration from version ${v}`);
+    data = steps[v](data);
+  }
+  data.version = target;
+  return data;
+}
+
+const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+const EMPTY = () => ({ version: DATA_VERSION, settings: { myName: 'Ich', displayMode: 'lines' }, maps: [], visits: [], drawings: [] });
 const CACHES = ['geocache', 'streetcache', 'layercache'];
 const CACHE_LIMIT = 25e6; // bytes of cache.json above which the big caches start afresh
 const BACKUPS_KEPT = 14;
@@ -23,13 +43,13 @@ function writeAtomic(file, text) {
   } finally {
     fs.closeSync(fd);
   }
-  try {
-    fs.renameSync(tmp, file);
-  } catch {
-    // Windows: a virus scanner or backup tool may hold the file for a moment
-    fs.writeFileSync(file, text);
-    fs.rmSync(tmp, { force: true });
+  // Windows: a virus scanner or backup tool may hold the file for a moment -> try again a few times
+  for (let i = 0; i < 5; i++) {
+    try { fs.renameSync(tmp, file); return; } catch { wait(60 * (i + 1)); }
   }
+  // last resort (not safe against a crash in between, but better than losing the change)
+  fs.writeFileSync(file, text);
+  fs.rmSync(tmp, { force: true });
 }
 
 class Store {
@@ -58,6 +78,20 @@ class Store {
       const old = fs.readdirSync(this.backupDir).filter((f) => /^data-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().slice(0, -BACKUPS_KEPT);
       for (const f of old) fs.rmSync(path.join(this.backupDir, f), { force: true });
     } catch { /* a backup must never stop the app from starting */ }
+  }
+
+  /** Keeps a copy of data.json before an update is installed (the last 3 of these). */
+  backupBefore(tag) {
+    try {
+      if (!fs.existsSync(this.file)) return null;
+      fs.mkdirSync(this.backupDir, { recursive: true });
+      const target = path.join(this.backupDir, `vor-update-${String(tag).replace(/[^\w.-]/g, '')}.json`);
+      fs.copyFileSync(this.file, target);
+      const old = fs.readdirSync(this.backupDir).filter((f) => f.startsWith('vor-update-'))
+        .map((f) => ({ f, t: fs.statSync(path.join(this.backupDir, f)).mtimeMs })).sort((a, b) => a.t - b.t).slice(0, -3);
+      for (const { f } of old) fs.rmSync(path.join(this.backupDir, f), { force: true });
+      return target;
+    } catch { return null; }
   }
 
   /**
@@ -98,12 +132,22 @@ class Store {
     // A virus scanner or cloud sync may hold the file for a moment: that is not a damaged file.
     let text = null;
     for (let i = 0; i < 6 && text === null; i++) {
-      try { text = fs.readFileSync(this.file, 'utf8'); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); }
+      try { text = fs.readFileSync(this.file, 'utf8'); } catch { wait(250); }
     }
     try {
       if (text === null) throw new Error('unreadable');
-      const data = { ...EMPTY(), ...JSON.parse(text) };
-      if (!Array.isArray(data.maps) || !Array.isArray(data.visits)) throw new Error('not a data file');
+      const raw = JSON.parse(text);
+      if (!Array.isArray(raw?.maps) || !Array.isArray(raw.visits)) throw new Error('not a data file');
+      let data;
+      try {
+        data = { ...EMPTY(), ...migrate(raw) };
+      } catch (err) {
+        if (!err.newer) throw err;
+        // Written by a newer app version (e.g. after going back to an old installer): the file is whole,
+        // so it is neither renamed nor overwritten. The app shows a message and saves nothing.
+        this.newer = err.newer;
+        return EMPTY();
+      }
       if (!Array.isArray(data.drawings)) data.drawings = [];
       data.settings = { ...EMPTY().settings, ...data.settings };
       // until 0.6 the area cache also held the council housing polygons; they ship with the app now
@@ -130,6 +174,7 @@ class Store {
   }
 
   save() {
+    if (this.newer) return; // never overwrite data of a newer app version
     writeAtomic(this.file, JSON.stringify(this.data, null, 1));
   }
 
@@ -256,7 +301,7 @@ class Store {
   exportBackup() {
     return {
       app: 'FundraisingKnecht',
-      version: 1,
+      version: DATA_VERSION,
       exportedAt: new Date().toISOString(),
       settings: this.data.settings,
       // a map whose picture file is gone is left out instead of failing the whole backup
@@ -271,6 +316,11 @@ class Store {
   importBackup(backup) {
     // Backups from before the rename ("FundraiserMap") are accepted too.
     if (!['FundraisingKnecht', 'FundraiserMap'].includes(backup?.app)) throw new Error('Das ist keine FundraisingKnecht-Sicherung.');
+    try {
+      backup = migrate({ ...backup });
+    } catch (err) {
+      throw new Error(err.newer ? 'Diese Sicherung stammt aus einer neueren Version von FundraisingKnecht. Bitte zuerst die App aktualisieren.' : 'Diese Sicherung kann nicht gelesen werden.');
+    }
     let maps = 0;
     for (const m of backup.maps || []) {
       if (!m?.id || !m.file || typeof m.image !== 'string' || this.data.maps.some((x) => x.id === m.id)) continue;
@@ -303,4 +353,4 @@ class Store {
   }
 }
 
-module.exports = { Store, writeAtomic };
+module.exports = { Store, writeAtomic, migrate, DATA_VERSION };

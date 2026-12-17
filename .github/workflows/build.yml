@@ -5,19 +5,24 @@ name: Build
 # themselves from there. The Mac app is built afterwards and added to the same release; if no Mac
 # runner is free, Windows is still released. So: raise the version -> new release.
 # A release without Mac files gets them on the next push or with "Run workflow" (Actions tab).
+#
+# Safety: installed apps install a release by themselves, and the builds are not signed. So a
+# release is only ever made from the repository's default branch – a push to any other branch is
+# built and tested, but never published. Only the two jobs that publish may write to the repository.
 on:
   push:
     branches: ['main', 'claude/**']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # Is this version new, and does its release still lack the Mac app?
   check:
     runs-on: ubuntu-latest
     outputs:
+      release: ${{ steps.v.outputs.release }}
       version: ${{ steps.v.outputs.version }}
       new: ${{ steps.v.outputs.new }}
       mac: ${{ steps.v.outputs.mac }}
@@ -26,9 +31,12 @@ jobs:
       - id: v
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # publishing is allowed from the default branch only
+          if [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then echo "release=true" >> "$GITHUB_OUTPUT"; else echo "release=false" >> "$GITHUB_OUTPUT"; fi
           if ASSETS=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); then
             echo "new=false" >> "$GITHUB_OUTPUT"
             if echo "$ASSETS" | grep -q '\.dmg$'; then echo "mac=false" >> "$GITHUB_OUTPUT"; else echo "mac=true" >> "$GITHUB_OUTPUT"; fi
@@ -61,6 +69,13 @@ jobs:
       - name: Installationsprogramm bauen
         run: npx electron-builder --win nsis --publish never
 
+      # the app as it is installed (packed into an archive): does it start, and does the picture comparison work?
+      - name: Selbsttest der verpackten App
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          "dist/win-unpacked/FundraisingKnecht.exe" --smoke-test
+
       - uses: actions/upload-artifact@v4
         with:
           name: FundraisingKnecht-Windows
@@ -73,8 +88,10 @@ jobs:
   # New version number -> GitHub Release with the Windows installer (the installed apps look there).
   release:
     needs: [check, windows]
-    if: needs.check.outputs.new == 'true'
+    if: needs.check.outputs.new == 'true' && needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -101,9 +118,11 @@ jobs:
   # Mac app, added to the release. Runs after the release, so a missing Mac runner never holds up Windows.
   mac:
     needs: [check, release]
-    if: always() && needs.check.outputs.mac == 'true' && needs.release.result != 'failure'
+    if: always() && needs.check.outputs.mac == 'true' && needs.check.outputs.release == 'true' && needs.release.result != 'failure'
     runs-on: macos-15
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -114,6 +133,9 @@ jobs:
 
       - name: Abhängigkeiten installieren
         run: npm ci
+
+      - name: Tests
+        run: npm test
 
       - name: Selbsttest (App starten)
         run: npx electron . --smoke-test
