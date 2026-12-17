@@ -267,7 +267,7 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
   (eigene Adresse, eigenes Cookie).
 - **Nachtrag: Abschnitt „Was im Gebiet auf euch wartet“.** Das Bild `web/site/bilder/gebietsinfos.webp`
   stammt aus dem „Anreichern“-Ablauf der gemeinsamen Zeichen-Logik (`test/e2e/harness.cjs` mit `ENRICH=1`)
-  auf einem künstlichen Gebiet (Luftbild von basemap.at, Grenze von Hand gezeichnet). Auf der Seite steht
+  auf einem künstlichen Gebiet (Luftbild von basemap.at, Grenze von Hand gezeichnet); zwei Durchläufe (farbig und grau) sind zusammengesetzt: innerhalb der Grenze farbig, außerhalb grau. Auf der Seite steht
   es als „kommt als Nächstes“, weil die Web-App Gebietsinfos noch nicht kann (P2-01 offen). **Vor der
   Veröffentlichung klären:** die offenen Lizenzpunkte in QUELLEN.md zu Gemeindebauten und Studentenheimen,
   denn das Bild zeigt diese Daten öffentlich.
