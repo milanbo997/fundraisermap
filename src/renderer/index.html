@@ -117,6 +117,7 @@
           </div>
         </div>
         <label class="switch"><input id="showLabels" type="checkbox" /><span class="track"></span>Hausnummern beschriften</label>
+        <label class="switch" title="Aus: nur die Grenze und die Linien, die der Teamleiter eingezeichnet hat – das Bild enthält dann nichts von Google Maps."><input id="showShot" type="checkbox" checked /><span class="track"></span>Screenshot des Teamleiters zeigen</label>
         <label class="switch" title="Zeichnet die Grenzen und Namen der Bezirke ein – auch im Bild für das Team."><input id="showDistricts" type="checkbox" /><span class="track"></span>Bezirksgrenzen einblenden</label>
         <div id="districtHint" class="hint district-hint" hidden></div>
         <label id="areaOnlyRow" class="switch" hidden title="Besuche aus früheren Gebieten bleiben gespeichert, stören aber auf dieser Karte nicht."><input id="areaOnly" type="checkbox" checked /><span class="track"></span>Nur dieses Gebiet</label>
@@ -143,14 +144,7 @@
 
       <section class="card">
         <div class="card-head"><h2><svg class="ic"><use href="#i-share" /></svg>Teilen</h2></div>
-        <label class="field">Bild
-          <select id="exportFrame">
-            <option value="detail">Detailkarte mit allen Gassennamen (empfohlen)</option>
-            <option value="screenshot">Screenshot des Teamleiters (enthält das Google-Maps-Bild)</option>
-            <option value="surroundings">Luftbild mit Umgebung (enthält das Google-Maps-Bild)</option>
-          </select>
-        </label>
-        <p class="hint"><b>Bild kopieren</b> (oben über der Karte), dann in WhatsApp mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen. Die Detailkarte am besten als <b>HD</b> senden.</p>
+        <p class="hint first">Das Bild sieht genau so aus wie die Karte gerade: derselbe Ausschnitt, derselbe Kartengrund, dieselben Linien und Zeichen – nur schärfer und mit Legende. <b>Bild kopieren</b> (oben über der Karte), dann in WhatsApp mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen, am besten als <b>HD</b>.</p>
       </section>
     </aside>
 
@@ -213,7 +207,23 @@
 
   <!-- NACHRICHTEN -->
   <section id="tab-msgs" class="tab">
-    <div class="page">
+    <div class="page msgs">
+      <aside class="phonecol" aria-label="Screenshot am Handy">
+        <div class="phone">
+          <i class="isl"></i>
+          <div id="phoneScreen" class="phone-screen" title="Scrollen: durch alle Screenshots · Klick: groß ansehen">
+            <div id="phoneList" class="phone-list"></div>
+            <div id="phoneEmpty" class="phone-empty"><svg class="ic big"><use href="#i-chat" /></svg><span>Hier siehst du die eingefügten Screenshots – und zu jeder Adresse den Screenshot, aus dem sie stammt.</span></div>
+          </div>
+          <div class="phone-nav">
+            <button id="phonePrev" title="Vorheriger Screenshot" aria-label="Vorheriger Screenshot">‹</button>
+            <span id="phoneCap">Noch kein Screenshot</span>
+            <button id="phoneNext" title="Nächster Screenshot" aria-label="Nächster Screenshot">›</button>
+          </div>
+        </div>
+        <p id="phoneMsg" class="phone-msg" hidden></p>
+      </aside>
+      <div class="pagemain">
       <div class="pagehead"><span class="lab">Nachrichten</span><h1 id="msgsTitle" class="ser">WhatsApp-Screenshots auslesen.</h1></div>
       <div id="keyNotice" class="notice" hidden>
         <svg class="ic"><use href="#i-key" /></svg>
@@ -247,7 +257,7 @@
       <section class="card step" id="resultBlock" hidden>
         <div class="step-head">
           <span class="num">2</span>
-          <div><h2>Prüfen</h2><p class="sub">Gelb markierte Zeilen bitte ansehen. Adresse und Tag lassen sich direkt ändern.</p></div>
+          <div><h2>Prüfen</h2><p class="sub">Gelb markierte Zeilen bitte ansehen. Adresse und Tag lassen sich direkt ändern. Ein Klick auf eine Zeile zeigt links den Screenshot dazu.</p></div>
           <span class="grow"></span>
           <span id="resultSummary" class="status"></span>
           <button id="btnCommit" class="btn primary"><svg class="ic"><use href="#i-check" /></svg>Auf Karte eintragen</button>
@@ -271,6 +281,7 @@
         </div>
         <div id="savedVisits"></div>
       </section>
+      </div>
     </div>
   </section>
 
@@ -456,5 +467,6 @@
   <div id="ctxMenu" class="ctx" hidden></div>
 
   <script type="module" src="app.mjs"></script>
+<div id="shotView" class="shotview" hidden title="Klick oder Esc: schließen"><img alt="Screenshot in groß" /></div>
 </body>
 </html>

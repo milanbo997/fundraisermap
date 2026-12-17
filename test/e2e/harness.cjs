@@ -25,7 +25,7 @@ const hash = (b64) => crypto.createHash('sha1').update(b64).digest('hex');
 const order = (process.env.SHOT_BATCHES || '').split(',').map(Number);
 waShots.forEach((f, i) => shotBatch.set(hash(fs.readFileSync(f).toString('base64')), fixture[order[i] ?? i]));
 
-const db = { settings: { myName: 'Ich', theme: process.env.THEME || 'dark', drawStyle: process.env.STYLE || 'neu', baseMap: process.env.BASE || 'luft', showDistricts: !!process.env.DISTRICTS, greyMap: !!process.env.GREY, greyShot: !!process.env.GREY_SHOT, ...(process.env.FRAME ? { exportFrame: process.env.FRAME } : {}) }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
+const db = { settings: { myName: 'Ich', theme: process.env.THEME || 'dark', drawStyle: process.env.STYLE || 'neu', baseMap: process.env.BASE || 'luft', showDistricts: !!process.env.DISTRICTS, greyMap: !!process.env.GREY, showShot: process.env.SHOT !== '0', greyShot: !!process.env.GREY_SHOT, ...(process.env.FRAME ? { exportFrame: process.env.FRAME } : {}) }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
 if (process.env.SEED) {
   // start from an earlier backup (e.g. the previous shift)
   const seed = JSON.parse(fs.readFileSync(process.env.SEED, 'utf8'));
@@ -305,15 +305,15 @@ async function route(r) {
       await page.click('#drawStyle button[data-draw="klassisch"]');
       await page.waitForTimeout(800);
       await page.screenshot({ path: path.join(outDir, 'tour-plan-klassisch.png') });
-      await page.selectOption('#exportFrame', 'surroundings');
+      await page.setChecked('#showShot', true);
       await copy('bild-plan-klassisch-umgebung.jpg');
       await page.click('#baseMap button[data-base="luft"]');
       await page.waitForTimeout(2500);
       await page.screenshot({ path: path.join(outDir, 'tour-luft-klassisch.png') });
-      await page.selectOption('#exportFrame', 'screenshot');
+      await page.setChecked('#showShot', true);
       await copy('bild-klassisch-screenshot.jpg');
       // the maps in grey: aerial photo, street map, and the team leader's screenshot as well
-      await page.selectOption('#exportFrame', 'detail');
+      await page.setChecked('#showShot', false);
       await page.click('#btnGrey');
       await page.waitForTimeout(1500);
       await page.screenshot({ path: path.join(outDir, 'tour-luft-grau.png') });
@@ -326,7 +326,7 @@ async function route(r) {
       await page.evaluate(() => document.querySelector('#greyShot').click());
       await page.waitForTimeout(1500);
       await page.screenshot({ path: path.join(outDir, 'tour-plan-grau-screenshot-grau.png') });
-      await page.selectOption('#exportFrame', 'screenshot');
+      await page.setChecked('#showShot', true);
       await copy('bild-screenshot-grau.jpg');
       console.log('settings:', JSON.stringify(db.settings));
     }
@@ -423,6 +423,26 @@ async function route(r) {
     await page.waitForSelector('#resultBlock:not([hidden])', { timeout: 120000 });
     console.log('read:', await page.textContent('#readStatus'), '|', await page.textContent('#resultSummary'));
     await page.screenshot({ path: path.join(outDir, 'review.png'), fullPage: false });
+    // the phone on the left shows the screenshot of the clicked row
+    await page.locator('#resultTable tbody tr').nth(Number(process.env.ROW || 1)).locator('td').nth(2).click();
+    await page.waitForTimeout(400);
+    console.log('phone:', await page.textContent('#phoneCap'), '|', (await page.textContent('#phoneMsg')).trim());
+    await page.screenshot({ path: path.join(outDir, 'review-phone.png') });
+    // scrolling through the phone moves the caption on; the arrow jumps back
+    await page.evaluate(() => { const sc = document.querySelector('#phoneScreen'); sc.scrollTop = sc.scrollHeight; });
+    await page.waitForTimeout(900);
+    await page.evaluate(() => { const sc = document.querySelector('#phoneScreen'); sc.scrollTop = sc.scrollHeight; sc.dispatchEvent(new Event('scroll')); });
+    await page.waitForTimeout(300);
+    console.log('phone after scrolling to the end:', await page.textContent('#phoneCap'));
+    await page.screenshot({ path: path.join(outDir, 'review-scrolled.png') });
+    await page.click('#phonePrev');
+    await page.waitForTimeout(500);
+    console.log('phone after the back arrow:', await page.textContent('#phoneCap'));
+    await page.click('#phoneScreen');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(outDir, 'review-big.png') });
+    await page.keyboard.press('Escape');
+    console.log('big view closed:', await page.locator('#shotView').isHidden());
     await page.setViewportSize({ width: 1440, height: 2500 });
     await page.locator('#resultBlock').screenshot({ path: path.join(outDir, 'review-table.png') });
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -441,7 +461,7 @@ async function route(r) {
   const exportAs = async (mode, labels, frame, file) => {
     await page.click(`.seg button[data-mode="${mode}"]`);
     await page.setChecked('#showLabels', labels);
-    await page.selectOption('#exportFrame', frame);
+    await page.setChecked('#showShot', frame !== 'detail');
     await page.waitForTimeout(800);
     await page.evaluate(() => { document.querySelector('#toast').textContent = ''; });
     await page.click('#btnCopy');

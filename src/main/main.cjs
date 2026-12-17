@@ -316,6 +316,7 @@ function registerIpc() {
     if ('baseMap' in patch) clean.baseMap = patch.baseMap === 'plan' ? 'plan' : 'luft';
     if ('showDistricts' in patch) clean.showDistricts = patch.showDistricts === true;
     if ('greyMap' in patch) clean.greyMap = patch.greyMap === true;
+    if ('showShot' in patch) clean.showShot = patch.showShot !== false;
     if ('greyShot' in patch) clean.greyShot = patch.greyShot === true;
     if ('exportFrame' in patch) clean.exportFrame = ['surroundings', 'screenshot'].includes(patch.exportFrame) ? patch.exportFrame : 'detail';
     store.setSettings(clean);
@@ -531,6 +532,7 @@ function createWindow() {
     minWidth: 1000,
     minHeight: 650,
     title: `${APP_NAME} ${app.getVersion()}`,
+    icon: path.join(__dirname, '..', 'renderer', 'icon.png'), // window and task bar (the installed app carries its own icon)
     backgroundColor: chrome().bg,
     // No separate title bar: the app's own header carries the window buttons
     // (Windows: on the right, drawn in the theme's colours; macOS: the three dots on the left).

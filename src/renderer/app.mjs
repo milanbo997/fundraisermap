@@ -5,7 +5,7 @@ import { toMerc, toLonLat, applyAffine, invertAffine } from '../core/geo.mjs';
 import { detectArea, pointInPolygon } from '../core/area.mjs';
 import { streetSegments, streetKey, chainLines, snapToStreets, pathAlong } from '../core/streets.mjs';
 import { areaSummary } from '../core/summary.mjs';
-import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, renderDetailMap, dayColorMap, setDrawStyle } from './render.mjs';
+import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, renderDetailMap, renderView, dayColorMap, setDrawStyle } from './render.mjs';
 import { districtsIn, withBoxes } from '../core/district-borders.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
 import { $, $$, IS_MAC, PASTE_KEYS, el, icon, setChildren, today, fmtDate, formatCost, toast, confirmDialog, dialogOpen, showDialog, hideDialog, readFileAsDataUrl, loadImg, imageFiles, dropTarget, onClick } from './dom.mjs';
@@ -34,12 +34,14 @@ const ui = {
   base: 'luft', // what lies under them: 'luft' (aerial photo) | 'plan' (street map)
   districts: false, // draw the district borders (also in the pictures for sharing)
   grey: false, // aerial photo and street map in grey
+  showShot: true, // the team leader's screenshot on the map; off: only what he drew into it (nothing of Google Maps)
   greyShot: false, // with `grey`: the team leader's screenshot in grey too (his markings stay in colour)
-  frame: 'detail', // picture for sharing: 'detail' (only basemap.at, nothing of Google Maps) | 'screenshot' | 'surroundings'
   hoverId: null,
   selected: null, // { kind: 'visit' | 'drawing' | 'council', id }
   draw: null, // { points: [merc], snaps, steps, streets } while drawing a street by hand
   shots: [], // WhatsApp screenshots waiting to be read: { dataUrl, error }
+  phoneShot: null, // the screenshot shown on the phone in the messages tab
+  selRow: null, // the row of the check list that was clicked
   rows: null, // addresses read from them, for checking
   geometry: new Map(), // streetKey -> centre lines (lon/lat)
   seg: { segments: [], unmatched: [] }, // marked street sections of the shown visits
@@ -187,10 +189,26 @@ async function reloadState() {
 // ---------------------------------------------------------------- map view
 const canvas = $('#map');
 const ctx = canvas.getContext('2d');
-const liveTiles = { luft: new TileCache('', 'ortho', () => redraw()), plan: new TileCache('', 'map', () => redraw()), grau: new TileCache('', 'grey', () => redraw()) };
+const liveTiles = { luft: new TileCache('', 'ortho', () => redraw()), plan: new TileCache('', 'map', () => redraw()), grau: new TileCache('', 'grey', () => redraw()), namen: new TileCache('', 'overlay', () => redraw()) };
 /** Which tiles lie under the map: aerial photo, street map, or the grey street map of basemap.at. */
 const baseKey = () => (ui.base === 'plan' ? (ui.grey ? 'grau' : 'plan') : 'luft');
 let tiles = liveTiles.luft;
+
+/** What the map shows, for the screen and for the picture for sharing alike (`set` = the tiles to
+ *  take: those of the screen or those kept for pictures). */
+function sceneLayers(set) {
+  return {
+    tiles: set[baseKey()], maps: shownMaps(), marksOnly: !ui.showShot,
+    // without the screenshot the aerial photo would carry no street names
+    names: !ui.showShot && ui.base === 'luft' ? set.namen : null,
+    mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
+    extras: ui.exShown, grey: ui.grey, greyShot: ui.grey && ui.greyShot,
+  };
+}
+/** The pictures with a fixed section (reply to the team leader, automatic posts) follow the same switch. */
+const fixedFrame = () => (ui.showShot ? 'screenshot' : 'detail');
+/** The row for the district borders in the key, when they are shown. */
+const districtRows = () => (ui.districts && districtData.length ? [{ kind: 'district', text: 'Bezirksgrenze' }] : []);
 
 // District borders of Vienna (Stadt Wien, thinned): loaded once, drawn on request.
 let districtData = [];
@@ -217,7 +235,7 @@ function renderHead() {
   const visits = visibleVisits();
   const days = [...new Set([...visits, ...visibleDrawings()].map((v) => v.date))].sort().reverse();
   const n = ui.exShown ? exCounts(ui.exShown) : null;
-  const key = [m?.id, m?.date, m?.affine, districtData.length, !!(m && areas.get(m.id)), visits.length, days.join(), n && JSON.stringify(n), ui.style, ui.mode, JSON.stringify(ui.showEx)].join('|');
+  const key = [ui.districts, m?.id, m?.date, m?.affine, districtData.length, !!(m && areas.get(m.id)), visits.length, days.join(), n && JSON.stringify(n), ui.style, ui.mode, JSON.stringify(ui.showEx)].join('|');
   if (key === headFor) return;
   headFor = key;
   let title = 'Dein Gebiet';
@@ -243,6 +261,7 @@ function renderHead() {
   if (n?.newBuildings && ui.showEx.new) items.push(el('span', {}, el('i', { class: 'sym new' }), 'Neubau'));
   if (n?.dorms && ui.showEx.dorm) items.push(el('span', {}, el('i', { class: 'sym dorm' }, 'S'), 'Heim'));
   if ((n?.council || n?.councilMaybe) && ui.showEx.council) items.push(el('span', {}, el('i', { class: 'sym council' }), 'Lift'));
+  if (ui.districts && districtData.length) items.push(el('span', {}, el('i', { class: 'ln district' }), 'Bezirksgrenze'));
   setChildren($('#mapLegend'), items);
   $('#mapLegend').hidden = items.length === 0;
 }
@@ -276,9 +295,8 @@ function redraw() {
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawScene(ctx, view, {
-      tiles, maps: shownMaps(), visits: visibleVisits(), drawings: visibleDrawings(), labels: ui.labels,
-      highlightId: ui.selected?.id || ui.hoverId, mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
-      extras: ui.exShown, districts: districtsFor(view), grey: ui.grey, greyShot: ui.grey && ui.greyShot,
+      ...sceneLayers(liveTiles), visits: visibleVisits(), drawings: visibleDrawings(), labels: ui.labels,
+      highlightId: ui.selected?.id || ui.hoverId, districts: districtsFor(view),
     });
     showDistrictHint();
     renderHead();
@@ -1126,6 +1144,7 @@ function extraLegendRows(sh) {
 let exTiles = null;
 const exportTiles = () => {
   exTiles ||= { luft: new TileCache(state.assetBase, 'ortho'), plan: new TileCache(state.assetBase, 'map'), grau: new TileCache(state.assetBase, 'grey'), overlay: new TileCache(state.assetBase, 'overlay') };
+  exTiles.namen = exTiles.overlay;
   return { ortho: exTiles[baseKey()], overlay: exTiles.overlay }; // `ortho` = the ground in use (aerial photo or street map)
 };
 const detailTiles = () => exportTiles();
@@ -1133,11 +1152,11 @@ const detailTiles = () => exportTiles();
 const toJpeg = (cv) => cv.toDataURL('image/jpeg', 0.9);
 
 /** Picture for the reply to the team leader: his section with the area info, without visits. */
-async function infoCardDataUrl(frame = ui.frame) {
+async function infoCardDataUrl(frame = fixedFrame()) {
   const m = selectedMap();
   if (!m?.affine || !ui.exShown) throw new Error('Erst eine eingepasste Karte mit geladenen Gebietsinfos wählen.');
   await loadMapImage(m);
-  const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: extraLegendRows(ui.exShown), districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot };
+  const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: [...extraLegendRows(ui.exShown), ...districtRows()], districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot };
   const { canvas: cv } = frame === 'detail'
     ? await renderDetailMap({ ...common, ...detailTiles(), map: shownMaps()[0] })
     : await renderExport({ ...common, tiles: exportTiles().ortho, maps: shownMaps(), frame: 'screenshot' });
@@ -1297,13 +1316,15 @@ $('#showDistricts').addEventListener('change', async (e) => {
   state = await fm.setSettings({ showDistricts: ui.districts });
 });
 $('#areaOnly').addEventListener('change', (e) => { ui.areaOnly = e.target.checked; renderFilter(); fitAll(); });
-$('#exportFrame').addEventListener('change', async (e) => {
-  ui.frame = e.target.value;
-  state = await fm.setSettings({ exportFrame: ui.frame });
+$('#showShot').addEventListener('change', async (e) => {
+  ui.showShot = e.target.checked;
+  redraw();
+  // `exportFrame` is kept for the pictures with a fixed section (automatic posts)
+  state = await fm.setSettings({ showShot: ui.showShot, exportFrame: fixedFrame() });
 });
 
 /** The picture for sharing: { dataUrl, name, outside } (outside = visits that do not fit on it). */
-async function exportPicture({ labels = ui.labels } = {}) {
+async function exportPicture({ labels = ui.labels, fixed = false } = {}) {
   // what was just entered or ticked must be on the picture: wait for its street lines and the screenshot
   await segReady;
   const sel = selectedMap();
@@ -1313,24 +1334,35 @@ async function exportPicture({ labels = ui.labels } = {}) {
   const drawings = visibleDrawings();
   if (!maps.length && !visits.length && !drawings.length) throw new Error('Nichts zum Exportieren.');
   const newest = [...visits, ...drawings].map((v) => v.date).sort().at(-1) || selectedMap()?.date || today();
-  // The team leader's section needs a placed screenshot; otherwise fall back to the aerial photo.
-  const frame = ui.frame !== 'surroundings' && maps.length ? ui.frame : 'surroundings';
-  // On his section only the visits there count (the legend would list other areas' days).
-  const inv = maps.length ? invertAffine(maps[0].affine) : null;
-  const shown = frame === 'surroundings' ? visits : visits.filter((v) => v.date === newest || inCrop(maps[0], [v.lon, v.lat], inv));
-  const common = {
-    visits: shown, drawings, labels, title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
-    mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
-    extras: ui.exShown, extraRows: extraLegendRows(ui.exShown), districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot,
-  };
-  const { canvas: cv, outside } = frame === 'detail'
-    ? await renderDetailMap({ ...common, ...detailTiles(), map: maps[0] })
-    : await renderExport({ ...common, tiles: exportTiles().ortho, maps, frame });
+  const title = `Besuchte Häuser · Stand ${fmtDate(newest)}`;
+  const extraRows = [...extraLegendRows(ui.exShown), ...districtRows()];
+  // `fixed`: the team leader's own section, whatever the map shows (automatic posts have no view)
+  if (fixed && maps.length) {
+    const inv = invertAffine(maps[0].affine);
+    // on his section only the visits there count (the legend would list other areas' days)
+    const shown = visits.filter((v) => v.date === newest || inCrop(maps[0], [v.lon, v.lat], inv));
+    const common = {
+      visits: shown, drawings, labels, title, mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
+      extras: ui.exShown, extraRows, districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot,
+    };
+    const { canvas: cv, outside } = fixedFrame() === 'detail'
+      ? await renderDetailMap({ ...common, ...detailTiles(), map: maps[0] })
+      : await renderExport({ ...common, tiles: exportTiles().ortho, maps, frame: 'screenshot' });
+    return { dataUrl: toJpeg(cv), name: `Karte-${newest}.jpg`, outside };
+  }
+  // otherwise: exactly what the map shows, only sharper and with the key
+  exportTiles();
+  // an automatic post without a map of the team leader has no view to go by: all visits with some room around
+  const ext = fixed ? sceneExtent([], visits, 60, drawings) : null;
+  const { canvas: cv, outside } = await renderView({
+    view: ext ? viewForExtent(ext, 1400, 1000) : view, scene: { ...sceneLayers(exTiles), districts: districtsFor }, visits, drawings, labels, title, mode: ui.mode, extraRows,
+    credit: maps.length ? 'Karte: basemap.at · Gebietsgrenze: Teamleiter' : 'Karte: basemap.at',
+  });
   return { dataUrl: toJpeg(cv), name: `Karte-${newest}.jpg`, outside };
 }
 
 const outsideNote = (outside) => (outside.length
-  ? ` Achtung: ${outside.length} Häuser liegen außerhalb des Ausschnitts – dafür „Luftbild mit Umgebung“ wählen.` : '');
+  ? ` Achtung: ${outside.length} ${outside.length === 1 ? 'Haus liegt' : 'Häuser liegen'} außerhalb des Bildes – die Karte dafür kleiner zoomen (Knopf „Alles anzeigen“).` : '');
 
 onClick($('#btnCopy'), async () => {
   const { dataUrl, outside } = await exportPicture();
@@ -1346,12 +1378,99 @@ onClick($('#btnSave'), async () => {
 // ---------------------------------------------------------------- messages tab: screenshots
 function renderShots() {
   $('#dropzone').classList.toggle('filled', ui.shots.length > 0);
-  setChildren($('#shots'), ui.shots.map((s, i) => el('div', { class: `shot${s.batches ? ' read' : ''}${s.busy ? ' busy' : ''}` },
+  if (!ui.shots.includes(ui.phoneShot)) ui.phoneShot = ui.shots[0] || null;
+  setChildren($('#shots'), ui.shots.map((s, i) => el('div', { class: `shot${s.batches ? ' read' : ''}${s.busy ? ' busy' : ''}${s === ui.phoneShot ? ' shown' : ''}`, title: 'Am Handy links ansehen', onclick: () => showOnPhone(s) },
     el('img', { src: s.dataUrl, alt: `Screenshot ${i + 1}`, decoding: 'async' }),
-    el('button', { title: 'Entfernen', onclick: () => { ui.shots = ui.shots.filter((x) => x !== s); renderShots(); } }, icon('x')),
+    el('button', { title: 'Entfernen', onclick: (e) => { e.stopPropagation(); ui.shots = ui.shots.filter((x) => x !== s); renderShots(); } }, icon('x')),
     s.error ? el('div', { class: 'err' }, s.error) : s.busy ? el('div', { class: 'state' }, 'wird gelesen …') : s.batches ? el('div', { class: 'state ok' }, 'gelesen') : null)));
   $('#btnClearShots').hidden = !ui.shots.length;
+  renderPhone();
 }
+
+// The phone on the left: all pasted screenshots one below the other, to scroll through. The line below
+// says which one is in view ("Screenshot 2 von 5"); a click on a row of the check list jumps to its screenshot.
+let phoneShown = []; // the screenshots the phone holds right now
+let phoneJump = 0; // until then the phone was moved by the app, not by the user's scrolling
+function renderPhone({ jump = false } = {}) {
+  const list = $('#phoneList');
+  if (phoneShown.length !== ui.shots.length || phoneShown.some((x, i) => x !== ui.shots[i])) {
+    phoneShown = [...ui.shots];
+    setChildren(list, phoneShown.map((s, i) => {
+      const img = el('img', { src: s.dataUrl, alt: `Screenshot ${i + 1}`, decoding: 'async' });
+      img.addEventListener('load', () => {
+        // a wide cut-out (made on the PC) fills the phone's height and scrolls sideways, so the text stays readable
+        img.classList.toggle('wide', img.naturalWidth > 0.8 * img.naturalHeight);
+        if (Date.now() < phoneJump) scrollPhone();
+      });
+      return img;
+    }));
+    jump = true;
+    phoneJump = Date.now() + 1500; // the pictures are still loading: stay at the chosen one
+  }
+  if (jump) scrollPhone();
+  $('#phoneEmpty').hidden = ui.shots.length > 0;
+  phoneCaption();
+  const row = ui.selRow && ui.rows?.includes(ui.selRow) ? ui.selRow : null;
+  const own = row && shotOfRow(row);
+  const msg = $('#phoneMsg');
+  msg.hidden = !row;
+  if (row) {
+    setChildren(msg, [
+      el('b', {}, own ? `Nachricht in Screenshot ${ui.shots.indexOf(own) + 1}` : row.byHand ? 'Von Hand ergänzt' : 'Nachricht'),
+      facts(row.time, row.person) ? `${facts(row.time, row.person)}: ` : '', row.text || `${row.street || ''} ${row.number || ''}`.trim(),
+    ]);
+  }
+}
+function phoneCaption() {
+  const i = ui.shots.indexOf(ui.phoneShot);
+  $('#phoneCap').textContent = i < 0 ? 'Noch kein Screenshot' : `Screenshot ${i + 1} von ${ui.shots.length}`;
+  $('#phonePrev').disabled = i <= 0;
+  $('#phoneNext').disabled = i < 0 || i >= ui.shots.length - 1;
+  [...$('#shots').children].forEach((t, k) => t.classList.toggle('shown', k === i));
+}
+function scrollPhone() {
+  const img = $('#phoneList').children[ui.shots.indexOf(ui.phoneShot)];
+  if (!img) return;
+  phoneJump = Math.max(phoneJump, Date.now() + 350);
+  $('#phoneScreen').scrollTo({ top: img.offsetTop, left: 0 });
+}
+function showOnPhone(shot) {
+  ui.phoneShot = shot;
+  renderPhone({ jump: true });
+}
+// scrolling by hand: the screenshot that fills the upper part of the phone is the current one
+$('#phoneScreen').addEventListener('scroll', () => {
+  if (Date.now() < phoneJump) return;
+  const sc = $('#phoneScreen');
+  const imgs = [...$('#phoneList').children];
+  let i = 0;
+  imgs.forEach((img, k) => { if (img.offsetTop <= sc.scrollTop + sc.clientHeight * 0.4) i = k; });
+  if (imgs.length && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) i = imgs.length - 1;
+  if (ui.shots[i] && ui.shots[i] !== ui.phoneShot) { ui.phoneShot = ui.shots[i]; phoneCaption(); }
+}, { passive: true });
+/** The screenshot a row was read from (same time and text), or null (added by hand, screenshot removed). */
+function shotOfRow(row) {
+  const text = normalizeText(row.text || '');
+  const time = normTime(row.time);
+  const has = (s, withTime) => (s.batches || []).some((b) => b.some((m) => normalizeText(m.text || '') === text && (!withTime || normTime(m.time) === time)));
+  return ui.shots.find((s) => has(s, true)) || ui.shots.find((s) => has(s, false)) || null;
+}
+function selectRow(row, tr) {
+  ui.selRow = row;
+  for (const x of $('#resultTable tbody').children) x.classList.toggle('sel', x === tr);
+  const s = shotOfRow(row);
+  if (s) ui.phoneShot = s;
+  renderPhone({ jump: !!s });
+}
+$('#phoneScreen').addEventListener('click', () => {
+  if (!ui.phoneShot) return;
+  $('#shotView img').src = ui.phoneShot.dataUrl;
+  $('#shotView').hidden = false;
+});
+$('#shotView').addEventListener('click', () => { $('#shotView').hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#shotView').hidden) { $('#shotView').hidden = true; e.stopPropagation(); } }, true);
+$('#phonePrev').addEventListener('click', () => showOnPhone(ui.shots[ui.shots.indexOf(ui.phoneShot) - 1] || ui.phoneShot));
+$('#phoneNext').addEventListener('click', () => showOnPhone(ui.shots[ui.shots.indexOf(ui.phoneShot) + 1] || ui.phoneShot));
 
 /** A screenshot waiting to be read: { dataUrl, day, error, busy, batches, cost }.
  *  `day`: the day it was taken ("Heute" and "Gestern" in it count from there); `batches`: what Claude read. */
@@ -1464,7 +1583,8 @@ async function correctRow(row, text) {
 
 function renderResults() {
   $('#resultBlock').hidden = !ui.rows;
-  if (!ui.rows) return;
+  if (!ui.rows?.includes(ui.selRow)) ui.selRow = null;
+  if (!ui.rows) { renderPhone(); return; }
   setChildren($('#resultTable tbody'), ui.rows.map((row) => {
     const st = statusOf(row);
     const input = el('input', { type: 'text', value: row.geo?.ok ? row.geo.label : `${row.street || ''} ${row.number}`.trim() });
@@ -1477,7 +1597,7 @@ function renderResults() {
       judgeRow(row, { keepUse: true });
       renderResults();
     });
-    return el('tr', { class: `${row.use ? '' : 'off'} ${st.cls === 'ok' ? '' : st.cls}`.trim() },
+    const tr = el('tr', { class: `${row.use ? '' : 'off'} ${st.cls === 'ok' ? '' : st.cls} ${row === ui.selRow ? 'sel' : ''}`.trim() },
       el('td', {}, el('input', { type: 'checkbox', checked: row.use, disabled: !row.geo?.ok, onchange: (e) => { row.use = e.target.checked; renderResults(); } })),
       el('td', {}, dateInput),
       el('td', { class: 'num' }, row.time || ''),
@@ -1485,7 +1605,11 @@ function renderResults() {
       el('td', {}, row.quote ? el('span', { class: 'quote' }, row.quote) : null, row.text || ''),
       el('td', {}, input),
       el('td', {}, el('span', { class: `badge ${st.cls}` }, st.text), el('span', { class: 'note' }, rowNote(row))));
+    tr.addEventListener('click', () => selectRow(row, tr));
+    tr.addEventListener('focusin', () => { if (ui.selRow !== row) selectRow(row, tr); });
+    return tr;
   }));
+  renderPhone();
   const n = ui.rows.filter((r) => r.use).length;
   const warn = ui.rows.filter((r) => r.use && statusOf(r).cls === 'warn').length;
   const bad = ui.rows.filter((r) => statusOf(r).cls === 'bad').length;
@@ -1815,7 +1939,7 @@ async function knownMap(img, crop, { strict = false } = {}) {
  *   onStep(step, state, message): progress for 'place', 'info', 'image'
  * @returns { ok: true, image, info } | { ok: true, duplicate: true } | { ok: false, error }
  */
-async function enrichLeaderMap({ dataUrl, date, frame = ui.frame, reuse = false, onStep = () => {} }) {
+async function enrichLeaderMap({ dataUrl, date, frame = fixedFrame(), reuse = false, onStep = () => {} }) {
   const img = await loadImg(dataUrl);
   let m = await knownMap(img, guessCrop(img));
   if (m && !reuse) return { ok: true, duplicate: true };
@@ -1874,7 +1998,7 @@ async function eveningReport({ batches, date }) {
   const todayCount = state.visits.filter((v) => v.date === date).length;
   if (!todayCount) return { ok: true, info: { today: 0 } };
   // with the house numbers of the visited houses
-  const { dataUrl } = await exportPicture({ labels: true });
+  const { dataUrl } = await exportPicture({ labels: true, fixed: true });
   const inv = dayMap ? invertAffine(dayMap.affine) : null;
   const total = dayMap ? state.visits.filter((v) => Number.isFinite(v.lon) && inCrop(dayMap, [v.lon, v.lat], inv)).length : 0;
   return { ok: true, image: dataUrl, info: { today: todayCount, total, unsure, notFound, dateLabel: fmtDate(date) } };
@@ -1925,8 +2049,9 @@ async function init() {
   $('#appVersion').textContent = state.version ? `v${state.version}` : '';
   ui.mode = state.settings.displayMode === 'points' ? 'points' : 'lines';
   // the detailed map is the default: what goes out contains nothing of the leader's Google Maps picture
-  ui.frame = ['surroundings', 'screenshot'].includes(state.settings.exportFrame) ? state.settings.exportFrame : 'detail';
-  $('#exportFrame').value = ui.frame;
+  // earlier versions had a choice of pictures: "Detailkarte" meant the picture without the screenshot
+  ui.showShot = 'showShot' in state.settings ? state.settings.showShot !== false : state.settings.exportFrame !== 'detail' && 'exportFrame' in state.settings;
+  $('#showShot').checked = ui.showShot;
   ui.style = state.settings.drawStyle === 'klassisch' ? 'klassisch' : 'neu';
   ui.base = state.settings.baseMap === 'plan' ? 'plan' : 'luft';
   ui.districts = state.settings.showDistricts === true;

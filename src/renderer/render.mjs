@@ -136,6 +136,16 @@ export function drawScene(ctx, v, layers) {
       ctx.drawImage(layers.grey ? greyOf(e.img) : e.img, Math.floor(sx), Math.floor(sy), Math.ceil(size + 0.5), Math.ceil(size + 0.5));
     }
   }
+  // 1b) street names over the aerial photo (one zoom level lower: names, but no house numbers)
+  if (layers.names && !layers.project) {
+    for (const t of tilesForView(v, Math.max(10, zoomForRes(v.res) - 1))) {
+      const e = layers.names.get(t.z, t.x, t.y);
+      if (!e.ready) continue;
+      const [sx, sy] = toScreen(v, [-ORIGIN + t.x * 256 * t.tres, ORIGIN - t.y * 256 * t.tres]);
+      const size = (256 * t.tres) / v.res;
+      ctx.drawImage(layers.grey ? greyOf(e.img) : e.img, Math.floor(sx), Math.floor(sy), Math.ceil(size + 0.5), Math.ceil(size + 0.5));
+    }
+  }
 
   // 2) the team leader's screenshots, warped into place
   for (const m of layers.project ? [] : layers.maps || []) {
@@ -146,6 +156,12 @@ export function drawScene(ctx, v, layers) {
     ctx.save();
     ctx.transform(a / r, -d / r, b / r, -e / r, (c - v.cx) / r + v.w / 2, (v.cy - f) / r + v.h / 2);
     const [x0, y0, x1, y1] = m.crop || [0, 0, m.img.naturalWidth, m.img.naturalHeight];
+    if (layers.marksOnly) {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(marksOf(m.img, [x0, y0, x1, y1]), 0, 0);
+      ctx.restore();
+      continue;
+    }
     ctx.globalAlpha = m.opacity ?? 1;
     ctx.drawImage(layers.greyShot ? greyOf(m.img) : m.img, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
     // his drawn border and lines stay in colour on the grey picture
@@ -439,6 +455,41 @@ export function markingsLayer(img, crop) {
 }
 
 /**
+ * The picture for sharing, exactly as the map shows it: the same section, ground, grey or not, the
+ * screenshot or only its markings, lines, signs and district borders – drawn sharper than on the
+ * screen (about `maxSide` pixels on the long side) and with the key.
+ * `view` is the map view { cx, cy, res, w, h }; `scene` are the layers as given to drawScene.
+ */
+export async function renderView({ view, scene, visits = [], drawings = [], labels, title, mode, extraRows = [], maxSide = 2600, credit = 'Karte: basemap.at' }) {
+  const k = Math.max(1, Math.min(4, maxSide / Math.max(view.w, view.h)));
+  const w = Math.round(view.w * k), h = Math.round(view.h * k);
+  const v = { cx: view.cx, cy: view.cy, res: view.res / k, w, h };
+  await Promise.all([
+    ...tilesForView(v).map((t) => scene.tiles.get(t.z, t.x, t.y).promise),
+    ...(scene.names ? tilesForView(v, Math.max(10, zoomForRes(v.res) - 1)).map((t) => scene.names.get(t.z, t.x, t.y).promise) : []),
+  ]);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  // sizes follow the picture, so that lines and the key stay readable on a phone
+  const s = Math.max(1, Math.max(w, h) / 1300);
+  const colors = drawScene(ctx, v, { ...scene, visits, drawings, labels: false, mode, pointRadius: 6 * s, lineWidth: 6 * s, extraScale: s, districts: scene.districts?.(v), districtScale: s * 1.2, highlightId: null });
+  if (labels) drawVisitLabels(ctx, (q) => toScreen(v, q), visits, colors, { size: 11 * s, pill: true });
+  drawLegend(ctx, { rows: legendRows(colors, visits, drawings), extraRows, title, mode, s: s * 0.85, x: 14 * s, bottom: h - 14 * s });
+  const light = scene.tiles.layer !== 'ortho';
+  ctx.font = `${Math.round(11 * s)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.lineWidth = 3 * s;
+  ctx.strokeStyle = light ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.55)';
+  ctx.fillStyle = light ? '#231f1e' : 'rgba(255,255,255,0.9)';
+  ctx.strokeText(credit, w - 8 * s, h - 8 * s);
+  ctx.fillText(credit, w - 8 * s, h - 8 * s);
+  const b = viewBounds(v);
+  const outside = visits.filter((p) => { const [x, y] = toMerc([p.lon, p.lat]); return x < b.minX || x > b.maxX || y < b.minY || y > b.maxY; });
+  return { canvas, outside };
+}
+
+/**
  * Detailed map of exactly the area of the team leader's screenshot: aerial photo, all street names
  * (basemap.at), his own markings copied over, plus optional visits and area info. No phone buttons.
  * The scale is chosen so that the street names are drawn at their natural size (zoom 17).
@@ -543,7 +594,13 @@ function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
   for (const r of extraRows) {
     // the symbol as on the map, at the start of the row
     const at = [x + pad + 8 * s, y - 6 * s];
-    if (r.kind === 'council' || r.kind === 'councilMaybe') {
+    if (r.kind === 'district') {
+      for (const [color, width, dash] of [['rgba(255,255,255,0.92)', 6 * s, []], ['#6d28d9', 3 * s, [7 * s, 4 * s]]]) {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+        ctx.beginPath(); ctx.moveTo(at[0] - 9 * s, at[1]); ctx.lineTo(at[0] + 9 * s, at[1]); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    } else if (r.kind === 'council' || r.kind === 'councilMaybe') {
       const st = drawStyle[r.kind];
       ctx.fillStyle = st.fill; ctx.strokeStyle = st.stroke; ctx.lineWidth = 2 * s;
       ctx.setLineDash(r.kind === 'councilMaybe' ? [4 * s, 3 * s] : []);
