@@ -81,8 +81,9 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .geraet img { width: 100%; }
 .geraet.tablet { padding: 2%; border-radius: 4.2% / 4.5%; }
 .geraet.tablet img { border-radius: 2.6% / 2.8%; }
-.geraet.handy { position: absolute; left: 0; bottom: 0; width: 34%; padding: 1.2%; border-radius: 13% / 6.4%; }
-.geraet.handy img { border-radius: 11% / 5.4%; aspect-ratio: 9 / 17; object-fit: cover; object-position: top; }
+.geraet.handy { padding: 3.4%; border-radius: 13% / 6.4%; }
+.geraet.handy img { border-radius: 9.5% / 5%; aspect-ratio: 9 / 17; object-fit: cover; object-position: top; }
+.geraete .geraet.handy { position: absolute; left: 0; bottom: 0; width: 34%; }
 
 /* ---------- So läuft ein Abend: dunkles Band */
 .band { background: var(--band); color: var(--band-text); padding: 72px 0 80px; }
@@ -93,7 +94,8 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .fortschritt::after { content: ""; position: absolute; inset: 0; background: var(--band-text); transform-origin: left; }
 .schritte { list-style: none; counter-reset: schritt; display: grid; gap: 40px; margin-top: 32px; }
 .schritte li { counter-increment: schritt; display: grid; align-content: start; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
-.schritte img { width: 100%; border-radius: 16px; border: 1px solid var(--band-line); }
+.band .geraet { border-color: var(--band-line); box-shadow: none; }
+.abend-handy { display: none; }
 .schritte h3::before { content: counter(schritt) ". "; }
 .schritte p { color: var(--band-muted); margin: 0; font-size: 1.0625rem; }
 
@@ -175,7 +177,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .wrap { padding-inline: 36px; }
   .schritte { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
   .schritte li { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  .schritte img { max-width: 250px; }
+  .schritte .geraet { max-width: 250px; }
   .zeilen > div { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
   .frage { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .zweispaltig { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 40px; }
@@ -194,13 +196,37 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 /* ---------- Bewegung: ein Seitenstart, ein Moment beim Scrollen; ohne beides fehlt keine Information */
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: no-preference) {
-  .einstieg-text > *, .geraet { animation: steigen .55s var(--kurve) backwards; }
+  .einstieg-text > *, .geraete .geraet { animation: steigen .55s var(--kurve) backwards; }
   .einstieg-text > :nth-child(2) { animation-delay: .06s; }
   .einstieg-text > :nth-child(3) { animation-delay: .12s; }
   .einstieg-text > :nth-child(n+4) { animation-delay: .18s; }
-  .geraet.handy { animation-delay: .16s; }
+  .geraete .geraet.handy { animation-delay: .16s; }
   @supports (animation-timeline: view()) {
     .fortschritt::after { animation: fuellen linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; }
+  }
+}
+/* Am PC und Tablet: das Handy bleibt stehen, die drei Schritte ziehen vorbei, der Bildschirm wechselt mit.
+   Nur wo der Browser das kann und niemand „weniger Bewegung“ eingestellt hat; sonst stehen die drei Schritte
+   mit je einem eigenen Bild nebeneinander (siehe oben). Jeder Schritt ist 60vh hoch, davor und danach 20vh
+   Luft, der Läufer also 220vh. Daraus folgen die Prozentwerte: Die Schritte stehen bei 31 %, 50 % und 69 %
+   von „cover“ in der Bildmitte (genau die Strecke, in der das Handy steht), die Grenzen liegen bei 41 % und 59 %. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 940px) and (min-height: 640px) {
+  @supports (animation-timeline: view()) {
+    .band .fortschritt { display: none; }
+    .abend-laeufer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; margin-top: 0; view-timeline: --abend block; }
+    .abend-handy { display: block; position: sticky; top: max(24px, calc(50vh - 265px)); margin-top: max(24px, calc(50vh - 265px)); align-self: start; justify-self: center; width: 250px; }
+    .schirm { position: relative; }
+    .schirm img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --abend; }
+    .schirm img:nth-child(2) { animation-range: cover 39% cover 42%; }
+    .schirm img:nth-child(3) { animation-range: cover 58% cover 61%; }
+    .schritte { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0; padding-block: 20vh; }
+    .schritte li { min-height: 60vh; align-content: center; gap: 12px; animation: hervorheben linear both; animation-timeline: --abend; }
+    .schritte li:nth-child(1) { animation-range: cover 14% cover 43%; }
+    .schritte li:nth-child(2) { animation-range: cover 37% cover 63%; }
+    .schritte li:nth-child(3) { animation-range: cover 57% cover 86%; }
+    .schritte li .geraet { display: none; }
+    .schritte h3 { font: 400 clamp(1.8rem, 1.2rem + 1.6vw, 2.4rem)/1.1 var(--serif); letter-spacing: -.01em; margin-bottom: 12px; }
+    .schritte p { font-size: 1.2rem; max-width: 26em; }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -210,3 +236,5 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 /* die Überschrift bleibt von Anfang an sichtbar (sie ist das größte Element beim Laden), nur der Weg ist animiert */
 @keyframes steigen { from { transform: translateY(14px); } }
 @keyframes fuellen { from { transform: scaleX(0); } }
+@keyframes einblenden { to { opacity: 1; } }
+@keyframes hervorheben { 0%, 100% { opacity: .3; } 18%, 82% { opacity: 1; } }

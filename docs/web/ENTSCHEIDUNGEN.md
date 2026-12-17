@@ -271,3 +271,8 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
   es als „kommt als Nächstes“, weil die Web-App Gebietsinfos noch nicht kann (P2-01 offen). **Vor der
   Veröffentlichung klären:** die offenen Lizenzpunkte in QUELLEN.md zu Gemeindebauten und Studentenheimen,
   denn das Bild zeigt diese Daten öffentlich.
+- **Nachtrag: „So läuft ein Abend“ mit stehendem Handy.** Ab 940 Punkten Breite bleibt ein Handy-Rahmen
+  stehen, die drei Schritte ziehen vorbei, der Bildschirm wechselt (reines CSS, `animation-timeline` mit
+  benannter `view-timeline`; kein Skript). Ohne Unterstützung im Browser, bei „weniger Bewegung“ und auf
+  schmalen Bildschirmen stehen die drei Schritte mit je einem Bild da. Geprüft in Chromium (Playwright);
+  **nicht** in Safari und Firefox.
