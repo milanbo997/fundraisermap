@@ -44,5 +44,29 @@ export function createTeams({ dir, locate = null, fetchFn = fetch, onLog = () =>
     teams.set(id, team);
     return team;
   };
-  return { get, closeAll: () => Promise.all([...teams.values()].map((t) => t.close())) };
+  /**
+   * The storage limit: visits, drawings, maps and pictures of the day older than `days` are deleted,
+   * for every team that has data on this server. Returns how much was removed (numbers only).
+   */
+  const prune = (days, now = Date.now()) => {
+    const before = new Date(now - days * 86_400_000).toISOString().slice(0, 10);
+    const removed = { visits: 0, drawings: 0, maps: 0, pictures: 0 };
+    const root = path.join(dir, 'teams');
+    for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+      let team;
+      try { team = get(id); } catch { continue; }
+      const { store } = team;
+      const old = (list) => (list || []).filter((x) => x.date && x.date < before);
+      const v = old(store.data.visits), d = old(store.data.drawings), m = old(store.data.maps);
+      if (v.length) store.deleteVisits(v.map((x) => x.id));
+      if (d.length) store.deleteDrawings(d.map((x) => x.id));
+      for (const x of m) store.deleteMap(x.id);
+      const pics = path.join(team.home, 'bilder');
+      for (const f of fs.readdirSync(pics)) if (now - fs.statSync(path.join(pics, f)).mtimeMs > days * 86_400_000) { fs.rmSync(path.join(pics, f)); removed.pictures++; }
+      removed.visits += v.length; removed.drawings += d.length; removed.maps += m.length;
+      if (v.length || d.length || m.length) team.close(); // the window would still show the old state
+    }
+    return removed;
+  };
+  return { get, prune, closeAll: () => Promise.all([...teams.values()].map((t) => t.close())) };
 }

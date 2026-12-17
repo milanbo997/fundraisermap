@@ -1,0 +1,8 @@
+# Die App. Der Server dahinter setzt seine eigenen Sicherheits-Kopfzeilen.
+app.{$DOMAIN} {
+	import sicher
+	request_body {
+		max_size 16MB
+	}
+	reverse_proxy app:8080
+}

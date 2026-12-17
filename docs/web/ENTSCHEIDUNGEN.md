@@ -210,3 +210,29 @@ die Karte ist; der tägliche Weg bleibt bei einem Tipp.
 `server/window.mjs` enthält die Zerlege-Regel für lange Screenshots noch einmal
 (Original: `partsForApi` in `src/renderer/app.mjs`, dort nicht von außen erreichbar).
 Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
+
+## E-16 Betrieb auf dem Server (17.12.2026)
+- **Ein VPS, zwei Behälter (Docker Compose):** die App (Grundbild von Playwright mit
+  passendem Chromium) und davor Caddy für https und die Website. Einrichten und
+  Aktualisieren je ein Skript (`web/betrieb`), Anleitung in `docs/web/BETRIEB.md`.
+- **Geprüft in der Entwicklungsumgebung:** Bild gebaut; App startet und meldet sich
+  gesund; im Behälter passt das Fenster die Karte des Eigentümers in 10,4 s ein (Ecken
+  1–3 m neben Desktop), über die Schnittstelle ohne Sprachmodell in 60 s (0–2 m); App und
+  Caddy zusammen mit `localhost`: alle Adressen antworten richtig, http wird auf https
+  umgeleitet, www auf die Hauptadresse. **Nicht geprüft:** der echte Server, echte
+  Zertifikate, die Installations-Schritte des Skripts (Pakete, Firewall).
+- **Anmelde-Codes per SMTP** über das Postfach der Domain (`server/mail.mjs`, Paket
+  nodemailer) – kein weiterer Dienst. Geprüft gegen einen Test-Mailserver.
+- **Straßennamen auf der Karte lesen:** `server/locate.mjs` ruft den unveränderten Code
+  der Desktop-App auf; Electron wird durch ein kleines Ersatzobjekt vertreten, das Bild
+  bereitet das Fenster vor. Geprüft ist das Laden und der Ersatz – **nicht** der Aufruf
+  des Sprachmodells (kein Schlüssel in der Sitzung).
+- **Löschfrist** (90 Tage, einstellbar) läuft bei jedem Start und täglich
+  (`teams.prune`), mit Test. Damit ist P4-02 vorgezogen.
+- **Website** (`web/site`): Startseite, Impressum, Datenschutz als fertige Dateien ohne
+  Cookies und fremde Inhalte. Name und Anschrift stehen nur auf dem Server und werden
+  beim Bauen eingesetzt. Die Rechtstexte sind ein Entwurf.
+- **Kein Zugriffsprotokoll** im Webserver (keine IP-Adressen auf der Platte).
+- **Offen:** Browser-Abschottung im Behälter (läuft als Benutzer ohne Rechte, aber ohne
+  Chromium-Sandbox); SSH nur mit Schlüssel; Überwachung von außen; geübte
+  Wiederherstellung.

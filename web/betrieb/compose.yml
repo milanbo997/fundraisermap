@@ -1,0 +1,38 @@
+# Dorvomap auf einem Server: die App und davor Caddy (https, Website).
+# Start:  docker compose --env-file /etc/dorvomap/compose.env -f web/betrieb/compose.yml up -d --build
+name: dorvomap
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: web/betrieb/Dockerfile
+    restart: unless-stopped
+    env_file: /etc/dorvomap/app.env
+    volumes:
+      - /srv/dorvomap/daten:/daten
+    init: true          # räumt beendete Browser-Prozesse auf
+    shm_size: 1gb       # der Browser braucht gemeinsamen Speicher
+    stop_grace_period: 20s
+    logging: { driver: json-file, options: { max-size: 5m, max-file: "3" } }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?In /etc/dorvomap/app.env fehlt DOMAIN}
+      KONTAKT_EMAIL: ${KONTAKT_EMAIL:?In /etc/dorvomap/app.env fehlt KONTAKT_EMAIL}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /etc/dorvomap/caddy:/etc/caddy/aktiv:ro      # welche Adressen bedient werden (vom Einrichten angelegt)
+      - /srv/dorvomap/seite:/seite:ro                # die fertige Website
+      - ../../src/renderer/fonts:/schrift:ro         # die Schriften der App
+      - caddy_data:/data                             # Zertifikate
+      - caddy_config:/config
+    logging: { driver: json-file, options: { max-size: 5m, max-file: "3" } }
+
+volumes:
+  caddy_data:
+  caddy_config:

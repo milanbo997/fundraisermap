@@ -1,0 +1,9 @@
+# nur das Nötige geht in den Bau: Quelltext und Paketlisten
+**
+!package.json
+!package-lock.json
+!src/**
+!web/package.json
+!web/package-lock.json
+!web/server/**
+!web/public/**

@@ -310,3 +310,26 @@ test('old runs lose their error texts with their pictures', async (t) => {
   clock += 25 * 3600_000; runs.sweep();
   assert.equal(fs.readFileSync(file, 'utf8').includes('mit Inhalt'), false);
 });
+
+test('the storage limit removes what is older than 90 days, and only that', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorvo-frist-'));
+  const teams = createTeams({ dir, open: async () => ({ close: async () => {} }) });
+  t.after(async () => { await teams.closeAll(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const team = teams.get('team-wien');
+  const visit = (date, n) => ({ date, label: `Testgasse ${n}`, street: 'Testgasse', number: String(n), lon: 16.35, lat: 48.22, status: 'ok' });
+  team.store.addVisits([visit('2026-08-01', 1), visit('2026-09-20', 2), visit('2026-12-16', 3)]);
+  team.store.addMap({ date: '2026-08-01', bytes: PNG, ext: 'png', width: 1, height: 1, crop: [0, 0, 1, 1] });
+  const kept = team.store.addMap({ date: '2026-12-16', bytes: PNG, ext: 'png', width: 1, height: 1, crop: [0, 0, 1, 1] });
+  const oldPic = path.join(team.home, 'bilder', 'alt.jpg'), newPic = path.join(team.home, 'bilder', 'neu.jpg');
+  fs.writeFileSync(oldPic, PNG); fs.writeFileSync(newPic, PNG);
+  const now = Date.parse('2026-12-17T12:00:00Z');
+  fs.utimesSync(oldPic, new Date(now - 100 * 86_400_000), new Date(now - 100 * 86_400_000));
+  fs.utimesSync(newPic, new Date(now), new Date(now));
+  // 90 days before 17.12. is 18.9.
+  assert.deepEqual(teams.prune(90, now), { visits: 1, drawings: 0, maps: 1, pictures: 1 });
+  assert.deepEqual(team.store.data.visits.map((v) => v.date), ['2026-09-20', '2026-12-16']);
+  assert.deepEqual(team.store.data.maps.map((m) => m.id), [kept.id]);
+  assert.deepEqual(fs.readdirSync(path.join(team.home, 'bilder')), ['neu.jpg']);
+  assert.equal(fs.readdirSync(team.store.mapsDir).length, 1, 'the old map picture file is gone too');
+  assert.deepEqual(teams.prune(90, now), { visits: 0, drawings: 0, maps: 0, pictures: 0 });
+});

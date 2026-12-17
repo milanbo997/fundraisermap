@@ -61,6 +61,9 @@ export function createApp({ auth, runs, teams, dataDir, secure = true, onLog = (
       if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'Anfrage von fremder Seite');
     }
 
+    // for the uptime check: the server answers (nothing about its data)
+    if (parts[0] === 'api' && parts[1] === 'gesund' && method === 'GET') return send(res, 200, { ok: true });
+
     if (parts[0] !== 'api') {
       if (method !== 'GET') throw new HttpError(405, 'Nicht erlaubt');
       if (parts[0] === 'lauf' || !parts.length) return staticFile(res, 'index.html');
@@ -142,7 +145,7 @@ export function createApp({ auth, runs, teams, dataDir, secure = true, onLog = (
 
   return http.createServer((req, res) => {
     handle(req, res).catch((err) => {
-      const status = err instanceof HttpError ? err.status : /^(Ungültig|Höchstens|Unbekannte|Bitte|Der Lauf|Das |Die Datei)/.test(err.message || '') ? 400 : 500;
+      const status = err instanceof HttpError ? err.status : /^(Ungültig|Höchstens|Unbekannte|Bitte|Der Lauf|Das |Die Datei|Die E-Mail)/.test(err.message || '') ? 400 : 500;
       if (status === 500) onLog(`Fehler bei ${req.method} ${String(req.url).split('?')[0]}: ${err.message}`);
       if (!res.headersSent) send(res, status, { error: status === 500 ? 'Etwas ist schiefgegangen. Bitte noch einmal versuchen.' : err.message });
       else res.end();

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Baut die Website: kopiert web/site nach /srv/dorvomap/seite und setzt die persönlichen Angaben ein
+# (Impressum, Kontakt). Diese Angaben stehen nur auf dem Server (/etc/dorvomap/seite.env), nicht im
+# öffentlichen Repository.
+set -euo pipefail
+HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONF="${DORVOMAP_CONF:-/etc/dorvomap}"
+DATA="${DORVOMAP_SRV:-/srv/dorvomap}"
+[ -f "$CONF/seite.env" ] || exit 0   # keine Website auf diesem Server
+# shellcheck disable=SC1091
+. "$CONF/seite.env"; . "$CONF/compose.env"
+
+ziel="$DATA/seite"
+rm -rf "$ziel.neu"; mkdir -p "$ziel.neu"
+cp -r "$HIER/../site/." "$ziel.neu/"
+
+html() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'; }
+export P_NAME="$(html "$SEITE_NAME")" P_ANSCHRIFT="$(html "$SEITE_ANSCHRIFT")" P_EMAIL="$(html "$SEITE_EMAIL")"
+export P_UID="$( [ -n "${SEITE_UID:-}" ] && printf '<p>UID-Nummer: %s</p>' "$(html "$SEITE_UID")" )"
+export P_SERVER_ORT="$(html "$SEITE_SERVER_ORT")" P_HOSTER="$(html "$SEITE_HOSTER")" P_DOMAIN="$(html "$DOMAIN")"
+export P_STAND="$(date +%d.%m.%Y)"
+find "$ziel.neu" -name '*.html' -print0 | xargs -0 perl -pi -e 's/\{\{(NAME|ANSCHRIFT|EMAIL|UID|SERVER_ORT|HOSTER|DOMAIN|STAND)\}\}/$ENV{"P_$1"}/g'
+if grep -rl '{{' "$ziel.neu" --include='*.html' >/dev/null; then echo "In der Website sind Platzhalter übrig geblieben." >&2; exit 1; fi
+
+chmod -R a+rX "$ziel.neu"
+# den Ordner selbst behalten (der Webserver hat ihn eingebunden), nur den Inhalt tauschen
+mkdir -p "$ziel"
+find "$ziel" -mindepth 1 -delete
+cp -r "$ziel.neu/." "$ziel/"
+rm -rf "$ziel.neu"
+echo "Website gebaut: $ziel"

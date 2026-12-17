@@ -37,7 +37,9 @@ jobs:
           node tools/check-commit.cjs "$RANGE"
 
       - name: Abhängigkeiten installieren
-        run: npm ci
+        run: |
+          npm ci
+          npm ci --prefix web --ignore-scripts
 
       - name: Bestehende Tests (Maßstab)
         run: npm test

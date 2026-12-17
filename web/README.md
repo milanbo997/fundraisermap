@@ -10,7 +10,9 @@ Was sie können soll: [docs/web/SPEC.md](../docs/web/SPEC.md) · Warum sie so ge
   unsichtbaren Browser. Sie passt die Karte ein und zeichnet das Bild – derselbe Code, dieselben Ergebnisse.
 - `server/teams.mjs` – Daten je Team (der Speicher der Desktop-App, `../src/main/store.cjs`).
 - `server/reader.mjs` – der einzige Zugang zum Sprachmodell. `server/auth.mjs` – Anmeldung mit Code.
+- `server/locate.mjs` – Straßennamen auf der Karte lesen (Code der Desktop-App). `server/mail.mjs` – Code per E-Mail.
 - `public/` – die Handy-Oberfläche (ohne Bauschritt).
+- `betrieb/` – Einrichtung auf einem Server (siehe [docs/web/BETRIEB.md](../docs/web/BETRIEB.md)). `site/` – die Website.
 
 ## Am eigenen Rechner ausprobieren
 ```bash

@@ -1,0 +1,18 @@
+# Caddy besorgt die https-Zertifikate selbst. Zugriffe werden nicht protokolliert (keine IP-Adressen
+# auf der Platte); im Protokoll stehen nur Fehler von Caddy selbst.
+{
+	email {$KONTAKT_EMAIL}
+}
+
+(sicher) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	encode zstd gzip
+}
+
+# app.caddy immer, seite.caddy nur, wenn die Website auf diesem Server liegt
+import /etc/caddy/aktiv/*.caddy

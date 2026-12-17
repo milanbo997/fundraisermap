@@ -38,7 +38,7 @@ Zu Beginn jeder Sitzung lesen, am Ende aktualisieren. Status: ☐ offen · ◐ i
 | P3-02 Darstellung | ☐ | |
 | P3-03 Von Hand einpassen | ☐ | |
 | P4-01 Desktop-Sicherung einlesen | ☐ | |
-| P4-02 Löschfrist | ☐ | |
+| P4-02 Löschfrist | ☑ | vorgezogen: `server.test.mjs` – nach 90 Tagen weg sind Besuche, Karten, Tagesbilder; Jüngeres bleibt |
 | P4-03 Auskunft und Löschen | ☐ | |
 | P4-04 Wiederherstellung geübt | ☐ | |
 | E-01 Echte Handys (Eigentümer) | ☐ | |
@@ -79,3 +79,11 @@ drei Fehler der Handy-Seite (Anmeldung ging beim Wechsel zur Mail-App verloren, 
 Antwort überschrieb die Startseite, Teilen prüfte das Bild nicht). Vier Tests, die
 weniger prüften als behauptet, sind verschärft. Stand: 18 Server-Tests, 14 Prüfungen
 im Ablauf-Test, alle bestanden.
+
+**17.12.2026 – Vorbereitung für den Server.** Der Eigentümer hat Domain und VPS bestellt
+(Freischaltung steht aus). Gebaut und im Behälter getestet: `web/betrieb` (Dockerfile,
+Compose, Caddy, Einrichten, Aktualisieren, Website bauen), `web/site` (Website),
+E-Mail-Versand der Codes, Lesen der Straßennamen, Löschfrist; Anleitung in
+`docs/web/BETRIEB.md`. Stand der Tests: 22 Tests ohne Browser (19 zum Server, 3 zu E-Mail und
+Kartenlesen), 14 Prüfungen im Ablauf-Test. Einzelheiten und was nicht geprüft ist:
+ENTSCHEIDUNGEN E-16. H2 (Freigabe des Abendablaufs) ist noch offen.

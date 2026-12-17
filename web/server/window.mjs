@@ -54,7 +54,7 @@ export function minimalVisit(v) {
 }
 
 /** The answers to the renderer's `window.fm` calls, on one team's store. */
-function backend({ store, locate, fetchFn, version }) {
+function backend({ store, locate, fetchFn, version, toJpeg }) {
   const areaNames = new Map();
   const exported = [];
   const api = {
@@ -73,7 +73,7 @@ function backend({ store, locate, fetchFn, version }) {
     locateMap: async (id, opts) => {
       const map = store.data.maps.find((x) => x.id === id);
       if (!map || !locate) return null;
-      try { return await locate(map, path.join(store.mapsDir, map.file), opts || {}); } catch { return null; } // search without the reading
+      try { return await locate(map, path.join(store.mapsDir, map.file), opts || {}, { store, toJpeg }); } catch { return null; } // search without the reading
     },
     updateMap: (id, patch) => store.updateMap(id, patch),
     deleteMap: (id) => store.deleteMap(id),
@@ -138,9 +138,24 @@ const FM_STUB = `(() => {
  */
 export async function openWindow({ store, tilesDir, locate = null, fetchFn = fetch, onLog = () => {}, version = 'web' }) {
   const { chromium } = require('playwright');
-  const { api, exported } = backend({ store, locate, fetchFn, version });
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  /** A stored map picture as JPEG, at most `longEdge` long – for the reading of its street names. */
+  const toJpeg = async (mapFile, longEdge, quality) => {
+    const r = await page.evaluate(async ({ url, longEdge, quality }) => {
+      const img = new Image();
+      await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error('Kartenbild nicht lesbar')); img.src = url; });
+      const f = Math.min(1, longEdge / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      return { full: { width: img.naturalWidth, height: img.naturalHeight }, size: { width: c.width, height: c.height }, b64: c.toDataURL('image/jpeg', quality).split(',')[1] };
+    }, { url: `${ORIGIN}/maps/${encodeURIComponent(mapFile)}`, longEdge, quality });
+    return { full: r.full, size: r.size, jpeg: Buffer.from(r.b64, 'base64') };
+  };
+  const { api, exported } = backend({ store, locate, fetchFn, version, toJpeg });
   page.on('pageerror', (e) => onLog(`Fehler im Fenster: ${e.message}`));
 
   await page.route(`${ORIGIN}/**`, async (r) => {
