@@ -331,7 +331,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 }
 /* Am PC und Tablet: ein Handy links, die drei Schritte rechts untereinander. Der Bildschirm des Handys ist
    ein eigener kleiner Scroll-Bereich mit den drei Bildern untereinander: Wer mit dem Mauszeiger (oder Finger)
-   darauf scrollt, blättert im Handy, nicht in der Seite. Der Stand dieses Blätterns (--handy) steuert den
+   darauf scrollt, blättert im Handy, nicht in der Seite (mit ablauf.js rastet jeder Bildschirm ein). Der Stand dieses Blätterns (--handy) steuert den
    Balken und welcher Schritt hervorgehoben ist. Am Ende des Handys scrollt die Seite normal weiter.
    Nur wo der Browser das kann und niemand „weniger Bewegung“ eingestellt hat; sonst stehen die drei
    Schritte mit je einem eigenen Bild nebeneinander (siehe oben). */
@@ -343,6 +343,8 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
     .lauf-handy { display: block; width: 250px; justify-self: center; }
     .stapel { aspect-ratio: 541 / 1101; overflow-y: auto; scrollbar-width: none; scroll-timeline: --handy block; cursor: ns-resize; }
     .stapel img { display: block; }
+    .stapel.rastet { scroll-snap-type: y mandatory; } /* gesetzt von ablauf.js: ein Dreh am Mausrad = ein Bildschirm */
+    .stapel.rastet img { scroll-snap-align: start; }
     .stapel:focus-visible { outline: 3px solid #4cc7bf; outline-offset: -3px; }
     .lauf-hinweis { margin: 18px 0 0; text-align: center; font-size: .9375rem; color: var(--band-muted); }
     .schritte { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 0; }

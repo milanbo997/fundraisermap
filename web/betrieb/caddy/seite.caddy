@@ -12,7 +12,7 @@ www.{$DOMAIN} {
 		file_server
 	}
 	# Bilder, Logo und Aussehen darf der Browser einen Tag behalten (die Namen ändern sich bei einer neuen Fassung nicht)
-	@statisch path /bilder/* /logo.svg /seite.css /rechner.js
+	@statisch path /bilder/* /logo.svg /seite.css /rechner.js /ablauf.js
 	header @statisch Cache-Control "public, max-age=86400"
 	handle {
 		root * /seite
