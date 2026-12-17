@@ -82,7 +82,15 @@
   <header class="kopf">
     <div class="wrap kopf-zeile">
       <a class="marke" href="/" aria-label="Dorvomap, Startseite"><img src="/logo.svg" alt="" width="34" height="34" /><span>Dorvomap</span></a>
-      <a class="knopf leise klein" href="https://app.{{DOMAIN}}/">Anmelden</a>
+      <nav class="kopf-links" aria-label="Seite">
+        <a href="#auswertung">So funktioniert es</a>
+        <a href="#daten">Daten</a>
+        <a href="#fragen">Fragen</a>
+      </nav>
+      <div class="kopf-knoepfe">
+        <a class="knopf leise klein" href="https://app.{{DOMAIN}}/">Anmelden</a>
+        <a class="knopf klein kopf-anfrage" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
+      </div>
     </div>
   </header>
 
@@ -187,7 +195,7 @@
       </figure>
     </section>
 
-    <section class="wrap daten" aria-labelledby="daten-titel">
+    <section class="wrap daten" id="daten" aria-labelledby="daten-titel">
       <div class="daten-kopf">
         <h2 id="daten-titel">Welche Daten speichert Dorvomap?</h2>
         <p>Häuser, nicht Personen. Auf den Screenshots stehen Namen und Nachrichten von Kolleginnen und Kollegen, die Dorvomap nie selbst benutzen. Deshalb merkt sich die App nur, welches Haus an welchem Tag besucht wurde.</p>
@@ -238,7 +246,7 @@
       </ul>
     </section>
 
-    <section class="wrap fragen" aria-labelledby="fragen-titel">
+    <section class="wrap fragen" id="fragen" aria-labelledby="fragen-titel">
       <h2 id="fragen-titel">Häufige Fragen</h2>
       <div class="fragen-liste">
         <details class="frage">
@@ -301,13 +309,23 @@
   </main>
 
   <footer class="fuss">
-    <div class="wrap fuss-zeile">
-      <nav aria-label="Rechtliches und Anmeldung">
+    <div class="wrap fuss-raster">
+      <div class="fuss-marke">
+        <a class="marke" href="/" aria-label="Dorvomap, Startseite"><img src="/logo.svg" alt="" width="34" height="34" /><span>Dorvomap</span></a>
+        <p>Die Einsatzkarte für Door-to-Door-Teams in Wien. In Erprobung.</p>
+      </div>
+      <nav aria-label="Seite">
+        <a href="/#auswertung">So funktioniert es</a>
+        <a href="/#daten">Daten</a>
+        <a href="/#fragen">Fragen</a>
+      </nav>
+      <nav aria-label="Zugang und Rechtliches">
+        <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
+        <a href="https://app.{{DOMAIN}}/">Anmelden</a>
         <a href="/impressum">Impressum</a>
         <a href="/datenschutz">Datenschutz</a>
-        <a href="https://app.{{DOMAIN}}/">Anmelden</a>
       </nav>
-      <p>Kartendaten: basemap.at · Stadt Wien – data.wien.gv.at · STATISTIK AUSTRIA (bearbeitet)</p>
+      <p class="fuss-quellen">Kartendaten: basemap.at · Stadt Wien – data.wien.gv.at · STATISTIK AUSTRIA (bearbeitet)</p>
     </div>
   </footer>
 </body>

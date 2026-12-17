@@ -30,7 +30,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 24px; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 92px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 1.125rem/1.55 var(--sans); }
 img { display: block; max-width: 100%; height: auto; }
 main { overflow-x: clip; } /* das Tablet im Einstieg darf über den Seitenrand ragen, ohne dass die Seite seitlich scrollt */
@@ -64,7 +64,14 @@ a:active { opacity: .75; }
 figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 
 /* ---------- Kopf */
-.kopf-zeile { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; }
+/* Die Kopfzeile bleibt oben stehen: schmal, deckend, ohne Verkleinern beim Scrollen. „Anmelden“ ist immer sichtbar. */
+.kopf { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.kopf-zeile { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 10px; padding-bottom: 10px; }
+.kopf-links { display: none; gap: 4px 28px; }
+.kopf-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 1rem; font-weight: 500; text-decoration: none; }
+.kopf-links a:hover { text-decoration: underline; }
+.kopf-knoepfe { display: flex; gap: 10px; }
+.kopf-anfrage { display: none; }
 .marke { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 400 1.7rem/1 var(--serif); letter-spacing: -.01em; text-decoration: none; }
 .marke img { border-radius: 9px; transition: transform .3s var(--kurve); }
 .marke:hover { color: var(--text); }
@@ -214,10 +221,12 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 
 /* ---------- Fuß */
 .fuss { border-top: 1px solid var(--line); color: var(--muted); font-size: 1rem; }
-.fuss-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 32px; padding-top: 22px; padding-bottom: 36px; }
-.fuss nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
-.fuss a { display: inline-flex; align-items: center; min-height: 44px; }
-.fuss p { margin: 0; max-width: none; }
+.fuss-raster { display: grid; gap: 28px 40px; padding-top: 44px; padding-bottom: 44px; }
+.fuss-marke p { margin: 8px 0 0; max-width: 20em; }
+.fuss .marke { color: var(--text); }
+.fuss nav { display: flex; flex-direction: column; }
+.fuss nav a { display: inline-flex; align-items: center; min-height: 44px; align-self: start; }
+.fuss-quellen { margin: 0; max-width: none; font-size: .9375rem; padding-top: 20px; border-top: 1px solid var(--line); }
 
 /* ---------- Textseiten: Impressum, Datenschutz, Fehlerseite */
 .text { max-width: 760px; padding-top: 28px; padding-bottom: 72px; }
@@ -231,6 +240,9 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 /* ---------- breitere Bildschirme: bewusst ungleich geteilt (7 zu 5, 5 zu 7) */
 @media (min-width: 720px) {
   .wrap { padding-inline: 36px; }
+  .fuss-raster { grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr); }
+  .fuss-quellen { grid-column: 1 / -1; }
+  .kopf-anfrage { display: inline-flex; }
   .schritte { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
   .schritte li { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .schritte .geraet { max-width: 250px; }
@@ -240,6 +252,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 }
 @media (min-width: 940px) {
   .einstieg { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: center; padding-top: 48px; padding-bottom: 96px; }
+  .kopf-links { display: flex; }
   .einstieg h1 { font-size: clamp(2.6rem, 4.4vw, 4rem); }
   .einstieg-bild { width: 124%; }
   .einstieg-bild figcaption { max-width: 80%; }
@@ -264,6 +277,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .geraete .geraet.handy { animation-delay: .16s; }
   @supports (animation-timeline: view()) {
     .fortschritt::after { animation: fuellen linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; }
+    .kopf { animation: kopflinie linear both; animation-timeline: scroll(root); animation-range: 0 120px; }
     /* Die Tageskarte füllt sich aus: unten liegt die leere Karte, darüber öffnet sich die ausgefüllte von der
        Mitte der besuchten Häuser aus. Ohne diese Bewegung steht einfach die ausgefüllte Karte da. */
     .ausfuellen .leer { display: block; position: absolute; inset: 0; }
@@ -275,11 +289,11 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
    mit je einem eigenen Bild nebeneinander (siehe oben). Jeder Schritt ist 60vh hoch, davor und danach 20vh
    Luft, der Läufer also 220vh. Daraus folgen die Prozentwerte: Die Schritte stehen bei 31 %, 50 % und 69 %
    von „cover“ in der Bildmitte (genau die Strecke, in der das Handy steht), die Grenzen liegen bei 41 % und 59 %. */
-@media (prefers-reduced-motion: no-preference) and (min-width: 940px) and (min-height: 640px) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 940px) and (min-height: 700px) {
   @supports (animation-timeline: view()) {
     .band .fortschritt { display: none; }
     .lauf { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; margin-top: 0; view-timeline: --lauf block; }
-    .lauf-handy { display: block; position: sticky; top: max(24px, calc(50vh - 265px)); margin-top: max(24px, calc(50vh - 265px)); align-self: start; justify-self: center; width: 250px; }
+    .lauf-handy { display: block; position: sticky; top: max(80px, calc(50vh - 265px)); margin-top: max(80px, calc(50vh - 265px)); align-self: start; justify-self: center; width: 250px; }
     .stapel { position: relative; }
     .stapel img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --lauf; }
     .stapel img:nth-child(2) { animation-range: cover 39% cover 42%; }
@@ -301,6 +315,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 /* die Überschrift bleibt von Anfang an sichtbar (sie ist das größte Element beim Laden), nur der Weg ist animiert */
 @keyframes steigen { from { transform: translateY(14px); } }
 @keyframes fuellen { from { transform: scaleX(0); } }
+@keyframes kopflinie { from { border-bottom-color: transparent; } }
 @keyframes einblenden { to { opacity: 1; } }
 @keyframes aufgehen { from { clip-path: circle(0% at 58% 44%); } to { clip-path: circle(80% at 58% 44%); } }
 @keyframes hervorheben { 0%, 100% { opacity: .3; } 18%, 82% { opacity: 1; } }

@@ -287,3 +287,7 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
   (CSS, `clip-path` an `view()`); ohne Unterstützung oder bei „weniger Bewegung“ steht die ausgefüllte da.
 - **Nachtrag: Fragen aufklappbar.** Die häufigen Fragen sind `details`/`summary` (ohne Skript, mit Tastatur
   bedienbar); die Antworten stehen weiter im HTML und wortgleich in den strukturierten Angaben.
+- **Nachtrag: Kopf- und Fußzeile.** Die Kopfzeile bleibt oben stehen (schmal, deckend): Logo, ab 940 Punkten
+  drei Sprungmarken, „Anmelden“ immer sichtbar, ab 720 Punkten zusätzlich „Zugang anfragen“; kein
+  Aufklapp-Menü. Die Fußzeile wiederholt Sprungmarken, Zugang, Anmelden, Impressum, Datenschutz und nennt
+  die Kartenquellen; sie steht auf allen vier Seiten.
