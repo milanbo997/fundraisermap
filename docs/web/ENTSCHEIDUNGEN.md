@@ -307,7 +307,9 @@ Kampagnenleitung, eine Karte statt Screenshot plus Google Maps, gezielt ansteuer
 verschiedene Gebiete, weil im Testgebiet der Tageskarte kaum Neubauten liegen; das steht in den
 Bildunterschriften. Aussagen über Einkommen der Bewohner stehen bewusst nicht auf der Seite. Im Ablauf
 „So wertest du den Tag aus" ist das mitlaufende Handy mit den hohen Abständen entfernt; die drei Schritte
-stehen nebeneinander. Zwei weitere Varianten liegen dem Eigentümer als Bilder vor.
+stehen nebeneinander. Gewählt hat der Eigentümer danach Variante 2: ein Handy links, die drei Schritte
+rechts untereinander; Bildschirm und Hervorhebung wechseln beim normalen Scrollen. Wo der Browser das
+nicht kann oder „weniger Bewegung“ eingestellt ist, stehen weiter drei Handys nebeneinander.
 
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
 **Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
