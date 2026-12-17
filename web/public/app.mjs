@@ -1,5 +1,7 @@
 // Dorvomap on the phone: sign in, pick the pictures, watch the run, share the picture of the day.
 // The run itself lives on the server; this page only shows its state and can be closed at any time.
+import { coverNames, standIns } from '/namen.mjs';
+
 const $ = (sel) => document.querySelector(sel);
 const view = $('#view');
 
@@ -102,11 +104,67 @@ async function startView() {
     el('p', { class: 'muted' }, day === s.today ? `Heute ist der ${fmtDate(s.today)}.` : `Auswertung für den ${fmtDate(day)}.`),
     area,
     el('div', { class: 'actions' }, el('div', {},
-      hasMap && picker('Tag auswerten', { multiple: true, primary: true, onfiles: (files) => beginRun(files, day) }),
+      hasMap && picker('Tag auswerten', { multiple: true, primary: true, onfiles: (files) => pickedChats(files, day).catch(fail) }),
       !pendingMap && picker(s.map ? 'Neues Gebiet hinzufügen' : 'Gebiet hinzufügen', { primary: !hasMap, onfiles: ([f]) => { pendingMap = f; startView(); } }),
       pendingMap && el('button', { class: 'btn', onclick: () => beginRun([], day) }, 'Nur das Gebiet einpassen'))),
     el('p', { class: 'muted' }, hasMap ? 'Wähle die Screenshots aus der WhatsApp-Gruppe. Die Reihenfolge ist egal.' : ''),
   );
+}
+
+/**
+ * Covers the names on the chosen chat screenshots, here on the device, before anything is sent
+ * (namen.mjs). A picture on which nothing was found goes out as it is.
+ * @returns {Promise<Array<{ file: Blob, name: string, covered: number, url: string|null }>>}
+ */
+async function coverAll(files, onStep) {
+  const labelFor = standIns(); // one stand-in per person over all pictures of this run
+  const out = [];
+  for (const [i, f] of files.entries()) {
+    onStep(i);
+    let item = { file: f, name: f.name, covered: 0, url: null };
+    try {
+      const bmp = await createImageBitmap(f);
+      const c = document.createElement('canvas');
+      c.width = bmp.width; c.height = bmp.height;
+      c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0);
+      bmp.close?.();
+      const { covered } = coverNames(c, labelFor);
+      if (covered) {
+        // lossless, so the text stays as sharp as it was; a very large picture as a good JPEG instead
+        let blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+        if (!blob || blob.size > 12 * 1024 * 1024) blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+        if (blob) item = { file: blob, name: f.name, covered, url: URL.createObjectURL(blob) };
+      }
+    } catch { /* not a picture the browser can open: the server says so */ }
+    out.push(item);
+  }
+  return out;
+}
+
+/** Shows what will be sent: the screenshots with the names covered. */
+function previewView(items, originals, date) {
+  const n = items.filter((i) => i.covered).length;
+  const go = (files) => { for (const i of items) if (i.url) URL.revokeObjectURL(i.url); beginRun(files, date); };
+  show(
+    el('h1', {}, 'Namen sind überdeckt'),
+    el('p', {}, `So gehen die Bilder an den Server${n < items.length ? ` (auf ${items.length - n} davon wurde nichts gefunden)` : ''}. Statt der Namen steht „Person A“, „Person B“ …`),
+    el('p', { class: 'muted' }, 'Bitte kurz ansehen: Ist noch ein Name zu lesen, oder ist eine Adresse verdeckt? Antippen vergrößert das Bild.'),
+    el('div', { class: 'preview' }, items.filter((i) => i.url).map((i, k) => el('img', { src: i.url, alt: `Screenshot ${k + 1} mit überdeckten Namen`, tabindex: 0, onclick: (e) => e.target.classList.toggle('gross') }))),
+    el('p', { class: 'muted' }, 'Das Überdecken ist ein Versuch. Namen in grauen Hinweisen („… hat … hinzugefügt“) und Namen, die jemand in eine Nachricht tippt, erkennt es nicht.'),
+    el('div', { class: 'actions' }, el('div', {},
+      el('button', { class: 'btn primary', onclick: () => go(items.map((i) => i.file)) }, 'Auswerten'),
+      el('button', { class: 'link wide', onclick: () => go(originals) }, 'Bilder unverändert senden'),
+      el('button', { class: 'link wide', onclick: () => { for (const i of items) if (i.url) URL.revokeObjectURL(i.url); startView().catch(fail); } }, 'Abbrechen'))),
+  );
+}
+
+async function pickedChats(files, date) {
+  const text = el('p', {}, 'Namen werden überdeckt …');
+  const bar = el('progress', { max: files.length, value: 0 });
+  show(el('h1', {}, 'Einen Moment'), el('div', { class: 'card' }, text, bar));
+  const items = await coverAll(files, (i) => { bar.value = i; text.textContent = `Bild ${i + 1} von ${files.length}: Namen werden überdeckt …`; });
+  if (!items.some((i) => i.covered)) return beginRun(files, date); // nothing found anywhere: straight on
+  previewView(items, files, date);
 }
 
 async function beginRun(chatFiles, date) {
@@ -120,7 +178,7 @@ async function beginRun(chatFiles, date) {
     const refused = [];
     for (const [art, f] of files) {
       text.textContent = `Bild ${done + 1} von ${files.length} wird hochgeladen …`;
-      try { await api(`laeufe/${run.id}/bilder?art=${art}`, { method: 'POST', bytes: f }); } catch (err) { if (err instanceof NotSignedIn) throw err; refused.push(`${f.name}: ${err.message}`); }
+      try { await api(`laeufe/${run.id}/bilder?art=${art}`, { method: 'POST', bytes: f }); } catch (err) { if (err instanceof NotSignedIn) throw err; refused.push(`${f.name || 'Bild'}: ${err.message}`); }
       bar.value = ++done;
     }
     if (refused.length === files.length) throw new Error(refused[0].split(': ').slice(1).join(': '));

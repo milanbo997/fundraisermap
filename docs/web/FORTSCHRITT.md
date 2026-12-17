@@ -104,3 +104,8 @@ jetzt „Tag auswerten“. Beleg Ladezeit: Lighthouse 12 gegen caddy:2 im Behäl
 gedrosselt wie langsames Mobilnetz): Handy – Leistung 99, Barrierefreiheit 100, Best Practices 100, SEO 100;
 erstes Bild 1,2 s, größtes Element 1,8 s, Blockierzeit 0 ms, Verschiebung 0,014, 346 KiB. PC – 100/100/100/100,
 größtes Element 0,5 s. **Nicht geprüft:** echter Server und echtes Netz, echte Geräte, Safari, Firefox.
+
+**17.12.2026 – Namen am Gerät überdecken (Versuch, E-18).** Auf Wunsch des Eigentümers
+gebaut: `web/public/namen.mjs`, Vorschau im Ablauf, `web/test/e2e/namen.mjs` (9
+Prüfungen an nachgebauten Chat-Bildern), eine weitere Prüfung im Ablauf-Test (jetzt
+16). Offen: echte Screenshots und die Messung der Lesegenauigkeit mit dem Sprachmodell.

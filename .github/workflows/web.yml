@@ -68,5 +68,8 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
+      - name: Namen auf Chat-Bildern überdecken
+        run: node web/test/e2e/namen.mjs
+
       - name: Abendablauf im Handy-Format
         run: node web/test/e2e/abend.mjs

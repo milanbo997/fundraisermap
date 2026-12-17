@@ -291,3 +291,47 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
   drei Sprungmarken, „Anmelden“ immer sichtbar, ab 720 Punkten zusätzlich „Zugang anfragen“; kein
   Aufklapp-Menü. Die Fußzeile wiederholt Sprungmarken, Zugang, Anmelden, Impressum, Datenschutz und nennt
   die Kartenquellen; sie steht auf allen vier Seiten.
+
+## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
+**Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
+Screenshot sichtbar sein, auch nicht in der App. Entschieden: Stufe 2 als Versuch –
+überdecken, bevor ein Bild das Gerät verlässt.
+
+**Wie:** `web/public/namen.mjs` sucht ohne Texterkennung, nur über Farben und Lage:
+die farbige Namenszeile oben in einer Nachricht (samt „~" und Telefonnummer daneben),
+den farbigen Namen in einer zitierten Antwort, farbigen Text in Nachrichten
+(Telefonnummern, Links, Erwähnungen), die Profilbilder am linken Rand und die
+Kopfzeile mit Gruppenname und Mitgliedern. Messenger geben jeder Person eine eigene
+Farbe; deshalb schreibt die App an die Stelle des Namens einen Ersatznamen
+(„Person A", „Person B" …) in derselben Farbe, über alle Bilder eines Laufs gleich.
+So bleibt für die Adress-Logik erkennbar, wer dieselbe Person ist („17 auch"), und
+die Lese-Anweisung der Desktop-App muss nicht geändert werden.
+
+**Ablauf:** Nach der Bildauswahl zeigt die App die überdeckten Bilder („Namen sind
+überdeckt"). Erst „Auswerten" lädt hoch. „Bilder unverändert senden" bleibt als
+Ausweg, solange es ein Versuch ist. Bilder, auf denen nichts gefunden wird, gehen
+unverändert weiter. Überdeckte Bilder werden verlustfrei (PNG) in Originalgröße
+gesendet.
+
+**Geprüft** (`web/test/e2e/namen.mjs`, an nachgebauten Chat-Bildern, bei denen der
+Test die Lage jedes Namens kennt): hell und dunkel, mit und ohne Profilbilder, zwei
+Handygrößen, langer Screenshot, komprimierte Bilder – alle Namen, Nummern,
+Profilbilder und die Kopfzeile überdeckt; kein Nachrichtentext, keine Uhrzeit und
+keine Datumszeile um einen Bildpunkt verändert; gleiche Person gleicher Ersatzname.
+Im Ablauf-Test: nichts wird gesendet, bevor die Vorschau bestätigt ist.
+
+**Nicht geprüft – deshalb „Versuch":**
+- Echte Screenshots. Die Testbilder sind Nachbauten; echte Messenger sehen je nach
+  Gerät, Version, Schriftgröße und Hintergrundbild anders aus.
+- Wie gut das Sprachmodell überdeckte Bilder liest, und ob die Zuordnung der
+  Adressen darunter leidet. Messen mit echten Screenshots und dem festen Vergleich
+  (Desktop-App gegen Web-App), sobald der Server läuft.
+
+**Bekannte Grenzen:** Namen in grauen Hinweisen („… hat … hinzugefügt") und Namen,
+die jemand in eine Nachricht tippt, werden nicht erkannt (sie sind nicht farbig).
+Zwei Personen mit sehr ähnlicher Namensfarbe bekommen denselben Ersatznamen. Eigene
+Nachrichten haben keine Namenszeile; farbiger Text darin bleibt stehen. „Du" in
+einem Zitat wird wie ein Name ersetzt.
+
+**Folgen für die Texte:** Website und Datenschutzerklärung beschreiben den Stand erst
+dann als gegeben, wenn der Versuch an echten Bildern bestanden ist.
