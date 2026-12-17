@@ -285,3 +285,5 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
   Zeichen-Logik (`test/e2e/harness.cjs`, Export „Detail“, Gebietsinfos abgeschaltet) auf einem künstlichen
   Gebiet mit von Hand gezeichneter Grenze. Beim Scrollen öffnet sich die ausgefüllte Karte über der leeren
   (CSS, `clip-path` an `view()`); ohne Unterstützung oder bei „weniger Bewegung“ steht die ausgefüllte da.
+- **Nachtrag: Fragen aufklappbar.** Die häufigen Fragen sind `details`/`summary` (ohne Skript, mit Tastatur
+  bedienbar); die Antworten stehen weiter im HTML und wortgleich in den strukturierten Angaben.

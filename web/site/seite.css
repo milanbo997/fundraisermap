@@ -170,15 +170,26 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .daten-mehr { margin: 22px 0 0; }
 
 /* ---------- Was Dorvomap nicht macht */
-.grenzen { padding-top: 8px; padding-bottom: 88px; }
-.grenzen h2 { margin-bottom: 28px; }
+.grenzen { display: grid; gap: 24px; padding-top: 8px; padding-bottom: 88px; }
 
-/* ---------- Häufige Fragen */
-.fragen { padding-top: 8px; padding-bottom: 72px; }
-.fragen h2 { margin-bottom: 20px; }
-.frage { display: grid; gap: 6px 32px; padding: 24px 0; border-top: 1px solid var(--line); }
+/* ---------- Häufige Fragen: aufklappbar ohne Skript; die Antworten stehen im HTML und sind damit für
+   Suchmaschinen und KI-Assistenten lesbar */
+.fragen { display: grid; gap: 24px; padding-top: 8px; padding-bottom: 88px; }
+.frage { border-top: 1px solid var(--line); }
+.frage:last-child { border-bottom: 1px solid var(--line); }
+.frage summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding: 14px 0; cursor: pointer; list-style: none; transition: color .15s var(--kurve); }
+.frage summary::-webkit-details-marker { display: none; }
+.frage summary::after { content: ""; flex: none; width: 16px; height: 16px; background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat; transition: transform .25s var(--kurve); }
+.frage[open] summary::after { transform: rotate(45deg); }
+.frage summary:hover { color: var(--teal); }
+.frage summary:active { opacity: .75; }
 .frage h3 { font-size: 1.1875rem; margin: 0; }
-.frage p { color: var(--muted); margin: 0; }
+.frage p { color: var(--muted); margin: 0; padding: 0 36px 24px 0; }
+@supports (interpolate-size: allow-keywords) {
+  .frage { interpolate-size: allow-keywords; }
+  .frage::details-content { height: 0; overflow: clip; transition: height .28s var(--kurve), content-visibility .28s allow-discrete; }
+  .frage[open]::details-content { height: auto; }
+}
 
 /* ---------- Wer dahintersteht, Zugang anfragen */
 .dahinter { display: grid; gap: 40px; padding-top: 24px; padding-bottom: 104px; }
@@ -226,8 +237,6 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .zeilen > div { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
   .beispiel-reihe { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; }
   .beispiel-teil:nth-child(2)::before { content: "→"; position: absolute; left: -27px; top: 50%; margin-top: -.8em; font-size: 1.2rem; color: var(--muted); }
-  .frage { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  .zweispaltig { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 40px; }
 }
 @media (min-width: 940px) {
   .einstieg { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: center; padding-top: 48px; padding-bottom: 96px; }
@@ -239,6 +248,8 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .karte { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; padding-top: 112px; padding-bottom: 96px; }
   .gebiet { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-bottom: 120px; }
   .daten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
+  .grenzen, .fragen { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
+  .grenzen { padding-bottom: 104px; }
   .daten { padding-bottom: 104px; }
   .dahinter { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; }
 }
