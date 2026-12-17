@@ -10,7 +10,7 @@
   --line: rgba(35, 31, 30, .12); --line-strong: rgba(35, 31, 30, .22);
   --text: #1e1d1b; --muted: #5d5851;
   --ink: #231f1e; --ink-hover: #3a3532; --on-ink: #ffffff;
-  --teal: #137a74; --rahmen: #1b1917;
+  --teal: #137a74;
   --band: #231f1e; --band-text: #f1efea; --band-muted: #bdb6ab; --band-line: rgba(255, 250, 240, .16);
   --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
@@ -23,7 +23,7 @@
     --line: rgba(255, 250, 240, .13); --line-strong: rgba(255, 250, 240, .24);
     --text: #f1efea; --muted: #aaa399;
     --ink: #f1efea; --ink-hover: #ffffff; --on-ink: #1e1d1b;
-    --teal: #4cc7bf; --rahmen: #0d0c0b;
+    --teal: #4cc7bf;
     --band: #201f1c; --band-text: #f1efea; --band-muted: #aaa399; --band-line: rgba(255, 250, 240, .13);
     color-scheme: dark;
   }
@@ -75,15 +75,35 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .einstieg-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; margin: 30px 0 0; max-width: none; }
 .einstieg-notiz { margin: 14px 0 0; font-size: 1rem; color: var(--muted); }
 .stand-zeile { margin: 0 0 18px; font-size: .875rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-/* Geräte: ein schlichter dunkler Rahmen für beide, nicht gekippt; das Handy steht vor dem Tablet */
-.geraete { position: relative; padding: 0 0 9% 7%; }
-.geraet { background: var(--rahmen); border: 1px solid var(--line-strong); box-shadow: 0 24px 48px -24px rgba(20, 17, 15, .45); }
-.geraet img { width: 100%; }
-.geraet.tablet { padding: 2%; border-radius: 4.2% / 4.5%; }
-.geraet.tablet img { border-radius: 2.6% / 2.8%; }
-.geraet.handy { padding: 3.4%; border-radius: 13% / 6.4%; }
-.geraet.handy img { border-radius: 9.5% / 5%; aspect-ratio: 9 / 17; object-fit: cover; object-position: top; }
-.geraete .geraet.handy { position: absolute; left: 0; bottom: 0; width: 34%; }
+/* Geräte: Rahmen in CSS, in den Proportionen heutiger Handys und Tablets (Vorlage für Maße und Kanten:
+   devices.css von picturepan2, MIT-Lizenz; hier neu geschrieben und mit der Breite skalierend). Jedes Gerät
+   misst sich selbst (.geraet ist der Maßstab, .gehaeuse der sichtbare Rahmen), alle Maße sind Anteile der Breite (cqw). */
+.geraete { position: relative; padding: 0 0 11% 6%; }
+.geraet { container-type: inline-size; }
+.gehaeuse { position: relative; }
+.schirm { position: relative; display: flex; flex-direction: column; overflow: hidden; background: #f4f3f0; color: #1e1d1b; }
+.schirm img { width: 100%; }
+.leiste { display: flex; align-items: center; justify-content: space-between; font: 600 3.4cqw/1 var(--sans); letter-spacing: .01em; }
+.akku { width: 6cqw; height: 2.9cqw; border: .35cqw solid currentColor; border-radius: .9cqw; opacity: .8; background: linear-gradient(currentColor, currentColor) no-repeat .35cqw center / 62% 1.5cqw; }
+/* Handy: dunkles Gehäuse mit heller Metallkante, Kamera-Insel, Tasten links und rechts, Griffleiste unten */
+.handy .schirm { border-radius: 11.4cqw; }
+.handy .gehaeuse { padding: 4.4cqw; border-radius: 15.9cqw; background: #050505; border: 1px solid #1b1921;
+  box-shadow: inset 0 0 .9cqw .45cqw #9a95a3, inset 0 0 0 1.4cqw #2c2832, 0 1.5cqw 3cqw rgba(15, 12, 10, .2), 0 9cqw 14cqw -6cqw rgba(15, 12, 10, .45); }
+.handy .gehaeuse::before, .handy .gehaeuse::after { content: ""; position: absolute; width: .8cqw; background: #1b1921; border-radius: .5cqw; }
+.handy .gehaeuse::before { left: -.7cqw; top: 19%; height: 7%; box-shadow: 0 18cqw 0 0 #1b1921; }
+.handy .gehaeuse::after { right: -.7cqw; top: 23%; height: 11.5%; }
+.handy .leiste { height: 10.6cqw; padding: 2.4cqw 7cqw 0; }
+.insel { position: absolute; left: 50%; top: 2.4cqw; width: 28cqw; height: 8.2cqw; margin-left: -14cqw; border-radius: 4.1cqw; background: #050505; }
+.insel::after { content: ""; position: absolute; right: 2.4cqw; top: 50%; width: 2.4cqw; height: 2.4cqw; margin-top: -1.2cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a78, #0c0f1a 60%); }
+.griff { display: block; height: 5cqw; background: linear-gradient(#1e1d1b, #1e1d1b) no-repeat center 1.9cqw / 32% 1.1cqw; opacity: .9; }
+.geraete .geraet.handy { position: absolute; left: 0; bottom: 0; width: 31%; }
+/* Tablet (quer): schmaler gleichmäßiger Rand, Kamera in der oberen Kante */
+.tablet .gehaeuse { padding: 3.2cqw; border-radius: 4.8cqw; background: #0b0b0c; box-shadow: inset 0 0 0 1px #6a6d70, inset 0 0 .15cqw .45cqw #84888c, 0 1cqw 2cqw rgba(15, 12, 10, .18), 0 6cqw 9cqw -4cqw rgba(15, 12, 10, .4); }
+.tablet .gehaeuse::before { content: ""; position: absolute; left: 50%; top: 1.2cqw; width: .9cqw; height: .9cqw; margin-left: -.45cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a78, #0c0f1a 60%); }
+.tablet .gehaeuse::after { content: ""; position: absolute; right: 6cqw; top: -.35cqw; width: 5cqw; height: .45cqw; border-radius: .3cqw; background: #6a6d70; }
+.tablet .schirm { border-radius: 1.5cqw; }
+.tablet .leiste { height: 2.6cqw; padding: .3cqw 1.8cqw 0; font-size: 1.25cqw; }
+.tablet .akku { width: 2.3cqw; height: 1.1cqw; border-width: .13cqw; border-radius: .35cqw; background-size: 62% .55cqw; background-position: .14cqw center; }
 
 /* ---------- So wertest du den Tag aus: dunkles Band */
 .band { background: var(--band); color: var(--band-text); padding: 72px 0 80px; }
@@ -94,7 +114,6 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .fortschritt::after { content: ""; position: absolute; inset: 0; background: var(--band-text); transform-origin: left; }
 .schritte { list-style: none; counter-reset: schritt; display: grid; gap: 40px; margin-top: 32px; }
 .schritte li { counter-increment: schritt; display: grid; align-content: start; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
-.band .geraet { border-color: var(--band-line); box-shadow: none; }
 .lauf-handy { display: none; }
 .schritte h3::before { content: counter(schritt) ". "; }
 .schritte p { color: var(--band-muted); margin: 0; font-size: 1.0625rem; }
@@ -215,10 +234,10 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
     .band .fortschritt { display: none; }
     .lauf { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; margin-top: 0; view-timeline: --lauf block; }
     .lauf-handy { display: block; position: sticky; top: max(24px, calc(50vh - 265px)); margin-top: max(24px, calc(50vh - 265px)); align-self: start; justify-self: center; width: 250px; }
-    .schirm { position: relative; }
-    .schirm img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --lauf; }
-    .schirm img:nth-child(2) { animation-range: cover 39% cover 42%; }
-    .schirm img:nth-child(3) { animation-range: cover 58% cover 61%; }
+    .stapel { position: relative; }
+    .stapel img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --lauf; }
+    .stapel img:nth-child(2) { animation-range: cover 39% cover 42%; }
+    .stapel img:nth-child(3) { animation-range: cover 58% cover 61%; }
     .schritte { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0; padding-block: 20vh; }
     .schritte li { min-height: 60vh; align-content: center; gap: 12px; animation: hervorheben linear both; animation-timeline: --lauf; }
     .schritte li:nth-child(1) { animation-range: cover 14% cover 43%; }

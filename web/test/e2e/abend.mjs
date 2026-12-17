@@ -237,7 +237,7 @@ await check('Falsche Datei wird verständlich abgelehnt', async () => {
 
 // ---- the other sizes: the finished run and the start page, no sideways scrolling
 const state = await phone.storageState();
-for (const [name, opts] of [['iPhone', devices['iPhone 14']], ['Tablet', devices['iPad Mini']], ['PC', { viewport: { width: 1280, height: 800 } }]]) {
+for (const [name, opts] of [['iPhone', devices['iPhone 14']], ['Tablet', devices['iPad Mini']], ['Tablet-quer', devices['iPad Mini landscape']], ['PC', { viewport: { width: 1280, height: 800 } }]]) {
   await check(`${name}: Startseite und Ergebnis ohne seitliches Scrollen`, async () => {
     // Chromium with the device's size and touch: Safari itself is not installed here
     const { defaultBrowserType: _b, ...device } = opts;
