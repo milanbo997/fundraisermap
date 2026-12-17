@@ -320,7 +320,7 @@ nicht kann oder „weniger Bewegung“ eingestellt ist, stehen weiter drei Handy
 90 Tage und auf seinen Wunsch „DSGVO-konform" statt der Nennung von Anthropic. Der Anbieter des
 Sprachmodells und die mögliche Verarbeitung in den USA stehen weiter in den häufigen Fragen und in der
 Datenschutzerklärung. [OFFEN] Die Aussage „DSGVO-konform" ist nicht fachlich geprüft und muss vor der
-Veröffentlichung mit den Rechtstexten bestätigt werden. Über den Feldern läuft ein kleiner Film von knapp zehn
+Veröffentlichung mit den Rechtstexten bestätigt werden. Über den Feldern läuft ein kleiner Film von gut 14
 Sekunden (vom Eigentümer aus sechs Entwürfen gewählt): Eine erfundene Meldung von „Person A" wird gelesen,
 die Adressen wandern ins Feld „Bleibt", Name, Uhrzeit und Text lösen sich auf, am Ende steht „Screenshot
 gelöscht". Start, sobald der Film im Bild ist (`web/site/daten.js`), mit „Nochmal ansehen". Ohne Skript

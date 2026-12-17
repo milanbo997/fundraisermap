@@ -224,23 +224,23 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .zerlegen .geht .worte span::after { content: ""; position: absolute; left: -2%; right: -2%; top: 52%; height: 3px; background: currentColor; transform-origin: left; }
 .zerlegen .geht .worte span { text-decoration: none; }
 
-.zerlegen.spielt .blase { animation: z-blase 9.6s cubic-bezier(.2, .8, .2, 1) both; }
-.zerlegen.spielt .blase::after { animation: z-ein 0.98s 8.62s both; }
-.zerlegen.spielt .blase-inhalt { animation: z-inhalt 8.43s both; }
-.zerlegen.spielt .scan { animation: z-scan 1.76s 1.08s cubic-bezier(.4, 0, .2, 1) both; }
-.zerlegen.spielt .adr { animation: z-adr 0.69s 2.65s both; }
-.zerlegen.spielt .wer, .zerlegen.spielt .zeit, .zerlegen.spielt .rest { animation: z-grau 0.69s 2.65s both; }
-.zerlegen.spielt .flug.l { animation: z-flug-l 1.96s cubic-bezier(.5, 0, .2, 1) both; }
-.zerlegen.spielt .flug.r { animation: z-flug-r 2.16s cubic-bezier(.5, 0, .2, 1) both; }
-.zerlegen.spielt .flug.f1 { animation-delay: 3.43s; } .zerlegen.spielt .flug.f2 { animation-delay: 3.82s; --dy: 26px; }
-.zerlegen.spielt .flug.f3 { animation-delay: 5.29s; } .zerlegen.spielt .flug.f4 { animation-delay: 5.59s; --dy: 22px; } .zerlegen.spielt .flug.f5 { animation-delay: 5.88s; --dy: 44px; }
-.zerlegen.spielt .bleibt { animation: z-puls 1.76s 5s both; }
-.zerlegen.spielt .bleibt .worte span { animation: z-wort 1.08s cubic-bezier(.2, .8, .2, 1) both; }
-.zerlegen.spielt .bleibt .worte span:nth-child(1) { animation-delay: 5s; } .zerlegen.spielt .bleibt .worte span:nth-child(2) { animation-delay: 5.29s; } .zerlegen.spielt .bleibt .worte span:nth-child(3) { animation-delay: 5.59s; }
-.zerlegen.spielt .geht .worte span { animation: z-wort 0.98s cubic-bezier(.2, .8, .2, 1) both; }
-.zerlegen.spielt .geht .worte span::after { animation: strich 0.78s cubic-bezier(.6, 0, .2, 1) both; }
-.zerlegen.spielt .geht .worte span:nth-child(1) { animation-delay: 6.66s; } .zerlegen.spielt .geht .worte span:nth-child(2) { animation-delay: 6.96s; } .zerlegen.spielt .geht .worte span:nth-child(3) { animation-delay: 7.25s; }
-.zerlegen.spielt .geht .worte span:nth-child(1)::after { animation-delay: 7.74s; } .zerlegen.spielt .geht .worte span:nth-child(2)::after { animation-delay: 8.13s; } .zerlegen.spielt .geht .worte span:nth-child(3)::after { animation-delay: 8.53s; }
+.zerlegen.spielt .blase { animation: z-blase 14.4s cubic-bezier(.2, .8, .2, 1) both; }
+.zerlegen.spielt .blase::after { animation: z-ein 1.47s 12.93s both; }
+.zerlegen.spielt .blase-inhalt { animation: z-inhalt 12.64s both; }
+.zerlegen.spielt .scan { animation: z-scan 2.64s 1.62s cubic-bezier(.4, 0, .2, 1) both; }
+.zerlegen.spielt .adr { animation: z-adr 1.03s 3.97s both; }
+.zerlegen.spielt .wer, .zerlegen.spielt .zeit, .zerlegen.spielt .rest { animation: z-grau 1.03s 3.97s both; }
+.zerlegen.spielt .flug.l { animation: z-flug-l 2.94s cubic-bezier(.5, 0, .2, 1) both; }
+.zerlegen.spielt .flug.r { animation: z-flug-r 3.24s cubic-bezier(.5, 0, .2, 1) both; }
+.zerlegen.spielt .flug.f1 { animation-delay: 5.15s; } .zerlegen.spielt .flug.f2 { animation-delay: 5.73s; --dy: 26px; }
+.zerlegen.spielt .flug.f3 { animation-delay: 7.94s; } .zerlegen.spielt .flug.f4 { animation-delay: 8.38s; --dy: 22px; } .zerlegen.spielt .flug.f5 { animation-delay: 8.82s; --dy: 44px; }
+.zerlegen.spielt .bleibt { animation: z-puls 2.64s 7.5s both; }
+.zerlegen.spielt .bleibt .worte span { animation: z-wort 1.62s cubic-bezier(.2, .8, .2, 1) both; }
+.zerlegen.spielt .bleibt .worte span:nth-child(1) { animation-delay: 7.5s; } .zerlegen.spielt .bleibt .worte span:nth-child(2) { animation-delay: 7.94s; } .zerlegen.spielt .bleibt .worte span:nth-child(3) { animation-delay: 8.38s; }
+.zerlegen.spielt .geht .worte span { animation: z-wort 1.47s cubic-bezier(.2, .8, .2, 1) both; }
+.zerlegen.spielt .geht .worte span::after { animation: strich 1.17s cubic-bezier(.6, 0, .2, 1) both; }
+.zerlegen.spielt .geht .worte span:nth-child(1) { animation-delay: 9.99s; } .zerlegen.spielt .geht .worte span:nth-child(2) { animation-delay: 10.44s; } .zerlegen.spielt .geht .worte span:nth-child(3) { animation-delay: 10.88s; }
+.zerlegen.spielt .geht .worte span:nth-child(1)::after { animation-delay: 11.61s; } .zerlegen.spielt .geht .worte span:nth-child(2)::after { animation-delay: 12.2s; } .zerlegen.spielt .geht .worte span:nth-child(3)::after { animation-delay: 12.79s; }
 @keyframes z-blase { 0% { opacity: 0; transform: translateY(16px) scale(.92); border-style: solid; border-color: var(--line); } 9%, 86% { opacity: 1; transform: none; border-style: solid; border-color: var(--line); } 100% { border-style: dashed; } }
 @keyframes z-inhalt { 0%, 90% { opacity: 1; filter: none; } 100% { opacity: 0; filter: blur(6px); } }
 @keyframes z-ein { from { opacity: 0; } }
