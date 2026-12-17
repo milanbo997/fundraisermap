@@ -44,3 +44,27 @@ jobs:
 
       - name: Tests der Web-App
         run: node --test web/test/*.test.mjs
+
+  # The whole evening flow in a phone-sized browser (real address service and basemap.at tiles,
+  # recorded answers instead of the language model).
+  ablauf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix web
+          npx --prefix web playwright install --with-deps chromium
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+      - name: Abendablauf im Handy-Format
+        run: node web/test/e2e/abend.mjs

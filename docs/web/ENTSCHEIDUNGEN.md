@@ -2,7 +2,7 @@
 
 Stand: 17.12.2026. Jede Entscheidung mit Grund, Alternative und Prüfstand.
 „[ungeprüft]" heißt: Die Originalseite war in der Sitzung nicht erreichbar; vor dem
-Festlegen nachlesen. Status: **Vorschlag** bis zur Freigabe H1.
+Festlegen nachlesen. Status: E-01 bis E-12 **freigegeben am 17.12.2026 (H1)**. Der Abschnitt „Nach Phase 1" am Ende hält fest, was sich beim Bauen geändert hat; er braucht die Freigabe bei H2.
 
 ## E-01 Wiederverwenden statt neu schreiben (weicht vom ersten Vorschlag ab)
 **Entscheidung:** Die Web-App nutzt den vorhandenen Code der Desktop-App weiter:
@@ -138,3 +138,75 @@ bestätigt oder durch `node:http` ersetzt, falls das genügt.
 und sie kann einen Schritt, der *nur* Tests ändert, nicht von Arbeit an der
 Desktop-App unterscheiden. Dafür gibt es die Prüfung durch einen zweiten Durchgang
 vor jeder Freigabe und die Regel in AGENTS.md.
+
+---
+
+# Nach Phase 1 (Stand 17.12.2026, wartet auf Freigabe H2)
+
+## Zu E-02: bestätigt
+Das Einpassen im unsichtbaren Browser funktioniert unverändert mit dem Code der
+Desktop-App. Gemessen in der Entwicklungsumgebung (4 Kerne): die Karte aus der
+Sicherung des Eigentümers in 13,6 s, Ecken 1–3 m neben dem Ergebnis der Desktop-App.
+**Noch nicht gemessen:** der Zielserver und der feste Testsatz des Eigentümers.
+
+## E-13 Speicher in Phase 1: Dateien auf dem Server statt Supabase (ändert E-03/E-04)
+**Stand:** Jedes Team hat einen Ordner auf dem Server; darin arbeitet der Speicher
+der Desktop-App (`src/main/store.cjs`: Schreiben in einem Zug, tägliche Kopien,
+Versionsleiter, Einlesen von Sicherungen). Läufe und Sitzungen sind kleine Dateien.
+Supabase wird bisher nicht benutzt.
+
+**Grund:** Das Handy spricht nie direkt mit den Daten, sondern nur mit dem Server;
+der begrenzt alles auf das eigene Team (geprüft: `web/test/server.test.mjs`). Damit
+entfällt der Hauptnutzen einer Datenbank mit Zeilenschutz, und der erprobte Speicher
+samt Sicherungs-Import kommt ohne neue Logik mit. Betrieb: ein Dienst weniger,
+Sicherung = Ordner kopieren.
+
+**Dagegen spricht:** Für die geplante Bezahlversion mit vielen Teams ist eine
+Datenbank die üblichere Grundlage; Dateien auf einer Server-Platte brauchen eine
+eigene, geübte Sicherung nach außen (Phase 4).
+
+**Vorschlag:** für das eine Team so bleiben; die Entscheidung für eine Datenbank
+fällt, wenn die Bezahlversion konkret wird. Die Stelle ist schmal (`server/teams.mjs`).
+
+## Zu E-05: Anmeldung
+Gebaut: 6-stelliger Code, 10 Minuten gültig, höchstens 5 Versuche, einmal verwendbar,
+nur für eingetragene Adressen (`daten/teams.json`); danach ein Sitzungs-Cookie
+(60 Tage, nur für den Server lesbar). **Offen:** der Versand des Codes per E-Mail.
+Bis ein Versanddienst eingerichtet ist, startet der Server nur im lokalen Modus
+(Code steht im Protokoll). Kandidaten: Supabase Auth nur als Code-Versender oder ein
+E-Mail-Dienst mit EU-Standort – Entscheidung mit dem Server-Betrieb.
+
+## Zu E-08: kein Kürzel
+Gespeichert werden Adresse, Lage, Tag und Status – auch kein Kürzel für die Person.
+Grund: Es gibt keine Ansicht pro Person; ein Kürzel hätte keinen Zweck, wäre aber
+ein Personenbezug. (Strenger als ursprünglich geplant.)
+
+## Zu E-10: kein Server-Baukasten
+`node:http` genügt (eine Datei, `server/app.mjs`). Einzige zusätzliche Abhängigkeit
+der Web-App: Playwright für das Fenster (`web/package.json`).
+
+## Zu E-06/E-11: Hochladen
+Bilder gehen direkt an den eigenen Server (kein Umweg über signierte Adressen nötig,
+weil es keine Größengrenze eines Baukastens gibt): Typ-Prüfung am Dateiinhalt,
+höchstens 15 MB und 30 Bilder, Dateiname vom Server. Geöffnet werden die Bilder nur
+im abgeschotteten Browser-Fenster.
+
+## E-14 Prüfschritt in einfachster Form
+Der Abendlauf benutzt den fertigen „Abendbericht" der Desktop-App (trägt alles ein,
+was gefunden wurde und im oder nahe am Gebiet liegt). Die Handy-Seite zeigt danach
+die als unsicher markierten Häuser; ein falsches lässt sich entfernen, das Bild wird
+neu gezeichnet. **Nicht möglich ohne Änderung an der Desktop-App:** die Meldungen
+anzeigen, die keiner Adresse zugeordnet wurden, und eine Adresse vor dem Eintragen
+ändern – der Abendbericht gibt nur Zahlen zurück, keine Zeilen. **Vorschlag für
+Phase 3** (braucht Zustimmung, betrifft `src/renderer/app.mjs`): der Abendbericht
+liefert zusätzlich die Zeilen der Prüfliste.
+
+## E-15 Gebiet und Chat getrennt wählen
+Zwei Knöpfe statt einer gemischten Auswahl: „Neues Gebiet hinzufügen" (selten, alle
+paar Tage) und „Abend auswerten" (täglich). Grund: sicher statt raten, welches Bild
+die Karte ist; der tägliche Weg bleibt bei einem Tipp.
+
+## Doppelter Code, bewusst
+`server/window.mjs` enthält die Zerlege-Regel für lange Screenshots noch einmal
+(Original: `partsForApi` in `src/renderer/app.mjs`, dort nicht von außen erreichbar).
+Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.

@@ -1,6 +1,6 @@
 # Dorvomap Web-App – Spezifikation
 
-Stand: 17.12.2026 · Status: **Entwurf, wartet auf Freigabe des Eigentümers**
+Stand: 17.12.2026 · Status: **freigegeben am 17.12.2026 (H1)**; eine Bezahlversion ist später geplant
 
 Diese Datei beschreibt, *was* die Web-App können soll und woran man erkennt, dass es
 funktioniert. *Wie* sie gebaut wird, steht in [ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md),
@@ -61,7 +61,8 @@ als Bild teilen, Text kopieren.
   Desktop-App); „bitte kurz prüfen", wenn die App nicht sicher ist.
 - WhatsApp-Screenshots auslesen (lange Screenshots werden zerlegt), Adressen
   zuordnen und im Adressregister nachschlagen.
-- Prüfliste nur mit Unsicherem; Adresse ändern, Tag ändern, weglassen.
+- Prüfliste nur mit Unsicherem; ein falsches Haus lässt sich entfernen. (Adresse oder
+  Tag ändern und nicht zugeordnete Meldungen ansehen: Phase 3, siehe ENTSCHEIDUNGEN E-14.)
 - Tageskarte anzeigen, teilen, speichern.
 
 **Phase 2 – Gebietsinfos**
@@ -93,16 +94,16 @@ von Kolleginnen und Kollegen, die die App nicht selbst benutzen. Die App soll ze
 
 | Regel | Warum |
 |---|---|
-| Gespeichert wird pro Besuch: Adresse, Lage, **Tag** (keine Uhrzeit) und ein Kürzel („Person A"). | Entscheidung des Eigentümers: Die Karte braucht keine Uhrzeit; ohne sie taugt die App nicht zur Kontrolle einzelner Personen. |
+| Gespeichert wird pro Besuch: Adresse, Lage und **Tag**. Keine Uhrzeit, kein Name, kein Kürzel. | Entscheidung des Eigentümers: Die Karte braucht keine Uhrzeit; ohne sie taugt die App nicht zur Kontrolle einzelner Personen. |
 | Keine Ansicht, Zählung oder Rangliste pro Person. | Gleicher Grund; hält auch das arbeitsrechtliche Risiko klein. |
 | Namen, Telefonnummern und Nachrichtentexte werden nur während des Laufs im Arbeitsspeicher verwendet und nicht gespeichert. | Namen und Uhrzeiten werden gebraucht, um Antworten („17 auch") der richtigen Gasse zuzuordnen – danach nicht mehr. |
 | WhatsApp-Screenshots liegen nur im privaten Speicher, solange der Lauf sie braucht; sie werden beim Abschluss gelöscht, spätestens nach 24 Stunden. | Ein Lauf, der nach einer Unterbrechung weitergeht, braucht die Bilder kurz. Länger gibt es keinen Grund. |
 | Screenshots und ihr Inhalt erscheinen nie in Protokollen, Fehlermeldungen oder Sicherungen. | Diese Orte werden leicht vergessen und weitergegeben. |
 | Besuche werden nach **90 Tagen** von selbst gelöscht (einstellbar). | Entscheidung des Eigentümers. |
-| Auskunft (alles zu einem Kürzel/Zeitraum als Datei) und Löschen auf Knopfdruck. | Rechte der Betroffenen müssen praktisch erfüllbar sein. |
+| Auskunft (alles zu einem Zeitraum als Datei) und Löschen auf Knopfdruck. | Rechte der Betroffenen müssen praktisch erfüllbar sein. |
 | Die geteilte Tageskarte zeigt basemap.at, nicht den Google-Screenshot; Quellenhinweise stehen im Bild. | Das Bild verlässt die App Richtung WhatsApp; es soll nur frei nutzbare Kartendaten enthalten. In der App ist der Screenshot auf Wunsch als Überlagerung sichtbar. |
 | Zum Auslesen gehen die Screenshots an die Claude-Schnittstelle (Verarbeitung auch in den USA, EU-Vertragsklauseln, kein Training). Gebaut wird so, dass ein Wechsel auf einen EU-Weg ohne Umbau geht. | Entscheidung des Eigentümers: „Erst direkt, später EU". |
-| Beim Einlesen einer Desktop-Sicherung werden Name, Uhrzeit und Nachrichtentext jedes Besuchs verworfen bzw. durch ein Kürzel ersetzt. | Sonst kämen die Daten durch die Hintertür herein. |
+| Beim Einlesen einer Desktop-Sicherung werden Name, Uhrzeit und Nachrichtentext jedes Besuchs verworfen. | Sonst kämen die Daten durch die Hintertür herein. |
 
 [OFFEN] Rechtliche Punkte, die kein Code löst (Verantwortlicher, Zustimmung des Teams
 nach Arbeitsrecht, Information des Teams): siehe Recherche-Bericht des Eigentümers.
@@ -120,7 +121,7 @@ Jeder Punkt ist prüfbar; der Status steht in [FORTSCHRITT.md](FORTSCHRITT.md).
 
 **Phase 1**
 - **P1-01** Nur eingeladene E-Mail-Adressen können sich anmelden; ein fremdes Konto
-  sieht keine Daten des Teams (Test auf Datenbank-Ebene).
+  sieht keine Daten des Teams (Test an der Schnittstelle des Servers).
 - **P1-02** Einpassen: Der feste Testsatz (`test/golden`) besteht mit der Web-App wie
   mit der Desktop-App – höchstens 40 m daneben, höchstens 90 s pro Karte, bei keiner
   Karte schlechter. Ergebnisse stehen nebeneinander.

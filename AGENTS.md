@@ -21,6 +21,7 @@ git log --oneline -10                 # was zuletzt geschah
 ## Weitere Befehle
 ```bash
 node tools/check-commit.cjs                      # prüft die vorgemerkten Änderungen
+NODE_USE_ENV_PROXY=1 node web/test/e2e/abend.mjs [ordner]   # ganzer Abendablauf im Handy-Format (braucht Netz, ~1,5 min); Bilder in den Ordner
 NODE_USE_ENV_PROXY=1 node test/e2e/harness.cjs <karte> <ausgabeordner> [chat-screenshots…]   # Oberfläche der Desktop-App im Browser
 NODE_USE_ENV_PROXY=1 node test/golden/run.cjs <ordner>   # fester Testsatz fürs Einpassen (Ordner liegt nur beim Eigentümer)
 npx electron . --smoke-test                      # Selbsttest der Desktop-App (braucht npm ci mit Electron)

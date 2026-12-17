@@ -1,0 +1,15 @@
+{
+  "name": "dorvomap-web",
+  "private": true,
+  "description": "Dorvomap als Web-App: Server, Rechen-Fenster und Handy-Oberfläche. Nutzt den Code der Desktop-App in ../src mit.",
+  "type": "module",
+  "scripts": {
+    "start": "node server/main.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:ablauf": "node test/e2e/abend.mjs"
+  },
+  "engines": { "node": ">=22.12" },
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}

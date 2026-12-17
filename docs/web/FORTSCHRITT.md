@@ -4,7 +4,7 @@ Zu Beginn jeder Sitzung lesen, am Ende aktualisieren. Status: ☐ offen · ◐ i
 ☑ erfüllt (mit Beleg) · ✗ blockiert (mit Grund).
 
 ## Haltepunkte (Freigabe des Eigentümers nötig)
-- ☐ **H1** Spezifikation und Entscheidungen freigegeben
+- ☑ **H1** Spezifikation und Entscheidungen freigegeben (17.12.2026; Bezahlversion später geplant)
 - ☐ **H2** Erster durchgehender Abendablauf gezeigt und freigegeben
 - ☐ **H3** Vor jeder Veröffentlichung
 
@@ -14,24 +14,24 @@ Zu Beginn jeder Sitzung lesen, am Ende aktualisieren. Status: ☐ offen · ◐ i
 - ☑ SPEC, ENTSCHEIDUNGEN, QUELLEN, FORTSCHRITT, AGENTS.md geschrieben
 - ☑ Sperre beim Commit (`tools/check-commit.cjs`, `.githooks/pre-commit`) mit Tests
 - ☑ Automatische Prüfung bei jedem Push (`.github/workflows/web.yml`)
-- ☐ H1 abwarten
+- ☑ H1 erteilt
 
 ## Abnahmepunkte
 | Punkt | Status | Beleg |
 |---|---|---|
-| A-01 Bestehende Tests grün | ☑ | 17.12.: `npm test` → 89 Tests, 88 bestanden, 0 Fehler, 1 übersprungen |
-| A-02 Nichts Privates im Repository | ☑ | `node --test web/test/*.test.mjs` → 4 von 4 |
-| A-03 Oberflächentests in allen Größen | ☐ | |
-| P1-01 Anmeldung, Zugriffsschutz | ☐ | |
-| P1-02 Einpassen wie Desktop | ☐ | |
-| P1-03 Adressen wie Desktop | ☐ | |
-| P1-04 Abendablauf läuft durch, Zeit gemessen | ☐ | |
-| P1-05 Unterbrechung | ☐ | |
-| P1-06 Fehler pro Bild | ☐ | |
-| P1-07 Screenshots gelöscht, keine Namen/Uhrzeiten | ☐ | |
-| P1-08 Geteiltes Bild | ☐ | |
-| P1-09 Falsche Dateien abgelehnt | ☐ | |
-| P1-10 Lange Screenshots | ☐ | |
+| A-01 Bestehende Tests grün | ☑ | 17.12.: `npm test` → 89 Tests, 88 bestanden, 0 Fehler, 1 übersprungen (nach Phase 1 erneut) |
+| A-02 Nichts Privates im Repository | ☑ | Sperre mit 4 Tests; drei Probe-Commits abgelehnt |
+| A-03 Oberflächentests in allen Größen | ◐ | `abend.mjs`: Pixel 7, iPhone 14, iPad Mini, PC 1280 – kein seitliches Scrollen, Knöpfe ≥ 44 Punkte. Nur Chromium in Gerätegröße; **nicht** in Safari und nicht auf echten Geräten |
+| P1-01 Anmeldung, Zugriffsschutz | ◐ | `server.test.mjs`: nur eingeladene Adressen, Code einmalig, 5 Fehlversuche; fremdes Team bekommt 404 auf Lauf, Bild, Liste. **Offen:** Versand des Codes per E-Mail |
+| P1-02 Einpassen wie Desktop | ◐ | Karte aus der Sicherung des Eigentümers: 13,6 s, Ecken 1–3 m neben Desktop. Testkarte aus Luftbild: 0,1 m. **Offen:** fester Testsatz des Eigentümers; Lesen der Straßennamen mit echtem Modell (hier durch die Gebietsmitte ersetzt) |
+| P1-03 Adressen wie Desktop | ◐ | `abend.mjs` mit `2026-11-19-messages.json`: 41 von 41 erwarteten Häusern eingetragen. **Offen:** die zwei anderen Testdateien; echte Screenshots mit echtem Modell |
+| P1-04 Abendablauf läuft durch, Zeit gemessen | ☑ | 1 Karte + 4 Chat-Bilder: 18–20 s inkl. Einpassen, 6 s gespielter Lesezeit und 3 s Pause (Entwicklungsumgebung, 4 Kerne). Mit 5 Bildern und echtem Modell nicht gemessen |
+| P1-05 Unterbrechung | ☑ | `abend.mjs`: Seite mitten im Lauf geschlossen, neu geöffnet → Ergebnis; zweiter Start trägt nichts doppelt ein |
+| P1-06 Fehler pro Bild | ☑ | `server.test.mjs`: 1 von 3 Bildern unlesbar → 2 Häuser, Bild einzeln gemeldet, zweiter Versuch ergänzt das dritte |
+| P1-07 Screenshots gelöscht, keine Namen/Uhrzeiten | ☑ | beide Tests: Ordner des Laufs weg; gespeicherte Felder nur date, label, street, number, lon, lat, status, id; kein Name in Dateien und Protokoll; Aufräumen nach 24 h |
+| P1-08 Geteiltes Bild | ◐ | `abend.mjs`: Teilen übergibt genau eine JPEG-Datei ohne Text (1280 × 1792), Speichern als Anhang. Titel, Datum und Quellenzeile zeichnet die Desktop-App ins Bild. **Offen:** echtes Teilen-Menü am Handy (E-01) |
+| P1-09 Falsche Dateien abgelehnt | ☑ | beide Tests: PDF mit Bild-Endung → „kein Bild, das die App lesen kann"; über 15 MB → „zu groß" |
+| P1-10 Lange Screenshots | ☑ | `abend.mjs`: 400 × 4000 → 7 Stücke in voller Breite, je ≤ 2000 hoch (Regel der Desktop-App). `oversized_image` an der Schnittstelle: **offen**, braucht Zustimmung (Aufruf liegt in `src/main/claude.cjs`) |
 | P2-01 Gebietsinfos wie Desktop | ☐ | |
 | P2-02 Infokarte | ☐ | |
 | P3-01 Karten-Werkzeuge am Touchscreen | ☐ | |
@@ -57,3 +57,12 @@ der Vorschlag E-01/E-02 (wiederverwenden statt neu schreiben) – er weicht vom
 ursprünglichen Technik-Vorschlag ab und braucht die Freigabe des Eigentümers.
 Noch nicht geprüft: Preise und Bedingungen der Anbieter (Seiten waren in dieser
 Sitzung nicht erreichbar), siehe QUELLEN.md.
+
+**17.12.2026 – Phase 1 (erster durchgehender Abendablauf).** Gebaut: `web/server`
+(Anmeldung, Lauf als Auftrag, Fenster, Teams), `web/public` (Handy-Oberfläche),
+`web/test` (13 Server-Tests, Ablauf-Test mit 14 Prüfungen). Der Abendlauf ruft den
+fertigen Abendbericht der Desktop-App im unsichtbaren Browser auf. Im Test gefunden
+und behoben: Nach dem Entfernen eines Hauses zeichnete das Fenster mit altem Stand.
+Abweichungen vom Plan stehen in ENTSCHEIDUNGEN, Abschnitt „Nach Phase 1" (E-13 bis
+E-15). Nicht geprüft: echtes Sprachmodell (kein Schlüssel in der Sitzung), echte
+Handys, Safari, Zielserver. Nächster Schritt: H2.

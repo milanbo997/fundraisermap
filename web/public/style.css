@@ -1,0 +1,90 @@
+/* Dorvomap on the phone. Colours and fonts follow the desktop app (src/renderer/style.css). */
+@font-face { font-family: "Instrument Serif"; src: url("/schrift/InstrumentSerif-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter Tight"; src: url("/schrift/InterTight-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+
+:root {
+  --bg: #f4f3f0; --card: #ffffff; --line: rgba(35, 31, 30, .12); --text: #1e1d1b; --muted: #645f58;
+  --accent: #231f1e; --on-accent: #ffffff; --teal: #0f8f88; --warn: #9a6b00; --warn-soft: #fbf1d6; --bad: #c2392f; --bad-soft: #fbe4e1;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171614; --card: #201f1c; --line: rgba(255, 250, 240, .14); --text: #f1efea; --muted: #aaa399;
+    --accent: #f1efea; --on-accent: #1e1d1b; --teal: #4cc7bf; --warn: #e9b949; --warn-soft: rgba(233, 185, 73, .14); --bad: #f0746a; --bad-soft: rgba(240, 116, 106, .14);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 17px/1.45 "Inter Tight", system-ui, sans-serif;
+  min-height: 100dvh; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+h1 { font: 400 2.1rem/1.1 "Instrument Serif", Georgia, serif; margin: 0 0 .4rem; }
+h2 { font-size: 1rem; margin: 0 0 .5rem; }
+p { margin: 0 0 .8rem; }
+.muted { color: var(--muted); }
+
+.top { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; }
+.brand { font: 400 1.35rem "Instrument Serif", Georgia, serif; }
+main { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 16px 230px; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 0 0 14px; }
+.card.warn { background: var(--warn-soft); border-color: transparent; }
+.card.bad { background: var(--bad-soft); border-color: transparent; }
+
+/* buttons: at least 48 px high, the main one sits at the bottom within reach of the thumb */
+.btn, .pick {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px;
+  border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text);
+  font: 600 1.05rem "Inter Tight", system-ui, sans-serif; padding: 12px 16px; cursor: pointer; text-decoration: none; text-align: center;
+}
+.btn.primary, .pick.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn[disabled] { opacity: .5; }
+.btn + .btn, .btn + .pick, .pick + .btn, .pick + .pick { margin-top: 10px; }
+.pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pick:focus-within, .btn:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+.link.wide { display: block; width: 100%; margin-top: 4px; }
+.link { background: none; border: 0; color: var(--muted); font: inherit; min-height: 44px; padding: 0 8px; text-decoration: underline; cursor: pointer; }
+
+.actions {
+  position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--bg) 22%);
+  padding: 22px 16px calc(14px + env(safe-area-inset-bottom));
+}
+.actions > div { max-width: 608px; margin: 0 auto; }
+
+label.field { display: block; font-weight: 600; margin: 0 0 14px; }
+label.field input {
+  display: block; width: 100%; min-height: 52px; margin-top: 6px; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit;
+}
+input.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
+
+progress { width: 100%; height: 14px; border-radius: 7px; overflow: hidden; appearance: none; border: 0; background: var(--line); accent-color: var(--teal); }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--teal); transition: width .6s; }
+progress::-moz-progress-bar { background: var(--teal); }
+
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); min-height: 52px; }
+ul.plain li:first-child { border-top: 0; }
+ul.plain .btn { width: auto; min-height: 44px; min-width: 44px; padding: 8px 14px; font-size: .95rem; margin: 0; }
+
+.result { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
+.facts { display: flex; gap: 18px; flex-wrap: wrap; margin: 0 0 12px; }
+.facts b { display: block; font: 400 1.9rem/1 "Instrument Serif", Georgia, serif; }
+.thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.thumbs img { width: 54px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+
+#toast { position: fixed; left: 16px; right: 16px; bottom: calc(150px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 608px; background: var(--accent); color: var(--on-accent); padding: 12px 16px; border-radius: 12px; text-align: center; }
+
+/* tablet and PC: more air, the picture beside the text */
+@media (min-width: 900px) {
+  main { max-width: 1040px; }
+  .two { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 20px; align-items: start; }
+  .actions { position: static; background: none; padding: 0; margin-top: 14px; }
+  main { padding-bottom: 40px; }
+}
