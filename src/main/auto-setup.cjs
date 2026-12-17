@@ -125,7 +125,7 @@ function setupAutomation({ store, getWin, onQuitRequest }) {
       tray = new Tray(nativeImage.createFromDataURL(`data:image/png;base64,${TRAY_ICON}`));
       tray.on('click', () => { const w = getWin(); if (w) { w.show(); w.focus(); } });
     }
-    tray.setToolTip(`FundraisingKnecht – Automatik ${automation.running ? 'arbeitet gerade' : cfg.mode === 'send' ? 'an' : 'im Probelauf'}`);
+    tray.setToolTip(`Dorvomap – Automatik ${automation.running ? 'arbeitet gerade' : cfg.mode === 'send' ? 'an' : 'im Probelauf'}`);
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Öffnen', click: () => { const w = getWin(); if (w) { w.show(); w.focus(); } } },
       { label: 'Jetzt nach der Karte schauen', click: () => automation.run('morning', { manual: true }).catch(() => {}) },

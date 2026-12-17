@@ -1,9 +1,9 @@
 // Runs the daily work in WhatsApp Desktop on its own:
 //   morning: as soon as the team leader posts his map, the app answers with the area info picture;
 //   evening: it reads the day's messages from the group, enters the houses and posts the day map.
-// Every automatic post says that it was made automatically by FundraisingKnecht.
+// Every automatic post says that it was made automatically by Dorvomap.
 
-const NOTE = '🤖 Automatisch erstellt vom FundraisingKnecht';
+const NOTE = '🤖 Automatisch erstellt von Dorvomap';
 
 const DEFAULTS = {
   enabled: false,
@@ -142,7 +142,7 @@ class Automation {
     if (idle === 'active' && cfg.idleSeconds > 0) {
       this.waitingSince = this.waitingSince || now.getTime();
       if (now.getTime() - this.waitingSince < cfg.forceAfterMinutes * 60000) return;
-      this.d.notify('FundraisingKnecht', 'Übernimmt in 15 Sekunden kurz Maus und Tastatur für WhatsApp. Bitte nicht eingreifen.');
+      this.d.notify('Dorvomap', 'Übernimmt in 15 Sekunden kurz Maus und Tastatur für WhatsApp. Bitte nicht eingreifen.');
       await new Promise((r) => setTimeout(r, 15000));
     }
     this.waitingSince = null;
@@ -173,7 +173,7 @@ class Automation {
         this.d.saveState(st);
         const more = !manual && n < EVENING_TRIES ? ` Neuer Versuch in ${EVENING_RETRY_MINUTES} Minuten.` : !manual ? ' Für heute gebe ich auf – bitte von Hand posten.' : '';
         if (more) this.addLog(more.trim(), 'warn');
-        this.d.notify('FundraisingKnecht', `Abendbericht fehlgeschlagen: ${err.message}${more}`);
+        this.d.notify('Dorvomap', `Abendbericht fehlgeschlagen: ${err.message}${more}`);
       }
       return { ok: false, error: err.message };
     } finally {
@@ -217,7 +217,7 @@ class Automation {
       return { ok: true, found: true, duplicate: true };
     }
     if (!res.ok) {
-      this.d.notify('FundraisingKnecht', `Die Karte von ${pick.sender} konnte nicht verarbeitet werden: ${res.error || 'unbekannter Fehler'}`);
+      this.d.notify('Dorvomap', `Die Karte von ${pick.sender} konnte nicht verarbeitet werden: ${res.error || 'unbekannter Fehler'}`);
       throw new Error(res.error || 'Karte konnte nicht verarbeitet werden.');
     }
     const caption = morningCaption(res.info);
@@ -262,7 +262,7 @@ class Automation {
       await wa.post(png, caption, { dryRun: true });
       const file = this.d.saveProbe(what, png, caption);
       this.addLog(`Probelauf: ${what} NICHT gesendet, gespeichert unter ${file}. Zum echten Senden unter Einstellungen „Automatisch senden“ wählen.`, 'ok');
-      this.d.notify('FundraisingKnecht – Probelauf', `${what} wäre jetzt gesendet worden (gespeichert unter ${file}).`);
+      this.d.notify('Dorvomap – Probelauf', `${what} wäre jetzt gesendet worden (gespeichert unter ${file}).`);
       return;
     }
     await wa.post(png, caption);

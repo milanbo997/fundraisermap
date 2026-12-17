@@ -66,7 +66,7 @@ test('every automatic post carries the note', () => {
   assert.ok(morningCaption({ summary }).includes(summary));
   assert.ok(morningCaption({ summary }).endsWith(NOTE));
   assert.ok(eveningCaption({ today: 34, total: 117, unsure: 1, notFound: 2, dateLabel: '28.11.2026' }).endsWith(NOTE));
-  assert.ok(NOTE.includes('Automatisch erstellt vom FundraisingKnecht'));
+  assert.ok(NOTE.includes('Automatisch erstellt von Dorvomap'));
 });
 
 /**
