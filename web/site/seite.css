@@ -10,7 +10,7 @@
   --line: rgba(35, 31, 30, .12); --line-strong: rgba(35, 31, 30, .22);
   --text: #1e1d1b; --muted: #5d5851;
   --ink: #231f1e; --ink-hover: #3a3532; --on-ink: #ffffff;
-  --teal: #137a74;
+  --teal: #137a74; --on-teal: #ffffff;
   --band: #231f1e; --band-text: #f1efea; --band-muted: #bdb6ab; --band-line: rgba(255, 250, 240, .16);
   --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
@@ -23,7 +23,7 @@
     --line: rgba(255, 250, 240, .13); --line-strong: rgba(255, 250, 240, .24);
     --text: #f1efea; --muted: #aaa399;
     --ink: #f1efea; --ink-hover: #ffffff; --on-ink: #1e1d1b;
-    --teal: #4cc7bf;
+    --teal: #4cc7bf; --on-teal: #10201f;
     --band: #201f1c; --band-text: #f1efea; --band-muted: #aaa399; --band-line: rgba(255, 250, 240, .13);
     color-scheme: dark;
   }
@@ -50,7 +50,7 @@ a:active { opacity: .75; }
 
 /* ---------- Bausteine */
 .knopf { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 12px 26px; border-radius: 14px; border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font-weight: 600; text-decoration: none; transition: background-color .15s var(--kurve), border-color .15s var(--kurve), transform .15s var(--kurve); }
-.knopf:hover { background: var(--ink-hover); border-color: var(--ink-hover); color: var(--on-ink); }
+.knopf:hover { background: var(--teal); border-color: var(--teal); color: var(--on-teal); }
 .knopf:active { transform: scale(.98); opacity: 1; }
 .knopf.leise { background: transparent; color: var(--text); border-color: var(--line-strong); }
 .knopf.leise:hover { background: var(--hover); border-color: var(--line-strong); color: var(--text); }
@@ -105,6 +105,21 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .insel::after { content: ""; position: absolute; right: 2.4cqw; top: 50%; width: 2.4cqw; height: 2.4cqw; margin-top: -1.2cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a78, #0c0f1a 60%); }
 .griff { display: block; height: 5cqw; background: linear-gradient(#1e1d1b, #1e1d1b) no-repeat center 1.9cqw / 32% 1.1cqw; opacity: .9; }
 .geraete .geraet.handy { position: absolute; left: 0; bottom: 0; width: 27%; }
+/* Einstieg zum Anfassen: zwei Schalter wechseln beide Bildschirme (ohne Skript, über zwei Auswahlknöpfe),
+   und das Gerät unter dem Zeiger hebt sich leicht */
+.wahl { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#ansicht-start:checked ~ .geraete .bild-ergebnis, #ansicht-ergebnis:checked ~ .geraete .bild-start { display: none; }
+.umschalter { display: inline-flex; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 14px; background: var(--hover); }
+.umschalter label { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 10px; font-size: 1rem; font-weight: 600; color: var(--muted); cursor: pointer; transition: background-color .15s var(--kurve), color .15s var(--kurve), transform .15s var(--kurve); }
+.umschalter label:hover { color: var(--text); }
+.umschalter label:active { transform: scale(.97); }
+#ansicht-start:checked ~ .umschalter label[for="ansicht-start"], #ansicht-ergebnis:checked ~ .umschalter label[for="ansicht-ergebnis"] { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+#ansicht-start:focus-visible ~ .umschalter label[for="ansicht-start"], #ansicht-ergebnis:focus-visible ~ .umschalter label[for="ansicht-ergebnis"] { outline: 3px solid var(--teal); outline-offset: 2px; }
+.geraete .geraet { transition: transform .3s var(--kurve); }
+.geraete .geraet.tablet:hover { transform: translateY(-6px); }
+.geraete .geraet.handy:hover { transform: translateY(-8px) scale(1.02); }
+.geraete:has(.tablet:hover) .handy { transform: translate(-10%, 5%); }
+
 /* Tablet (quer): schmaler gleichmäßiger Rand, Kamera in der oberen Kante */
 .tablet .gehaeuse { padding: 3.2cqw; border-radius: 4.8cqw; background: #0b0b0c; box-shadow: inset 0 0 0 1px #6a6d70, inset 0 0 .15cqw .45cqw #84888c, 0 1cqw 2cqw rgba(15, 12, 10, .18), 0 6cqw 9cqw -4cqw rgba(15, 12, 10, .4); }
 .tablet .gehaeuse::before { content: ""; position: absolute; left: 50%; top: 1.2cqw; width: .9cqw; height: .9cqw; margin-left: -.45cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a78, #0c0f1a 60%); }
@@ -286,9 +301,9 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 }
 /* Am PC und Tablet: das Handy bleibt stehen, die drei Schritte ziehen vorbei, der Bildschirm wechselt mit.
    Nur wo der Browser das kann und niemand „weniger Bewegung“ eingestellt hat; sonst stehen die drei Schritte
-   mit je einem eigenen Bild nebeneinander (siehe oben). Jeder Schritt ist 60vh hoch, davor und danach 20vh
-   Luft, der Läufer also 220vh. Daraus folgen die Prozentwerte: Die Schritte stehen bei 31 %, 50 % und 69 %
-   von „cover“ in der Bildmitte (genau die Strecke, in der das Handy steht), die Grenzen liegen bei 41 % und 59 %. */
+   mit je einem eigenen Bild nebeneinander (siehe oben). Jeder Schritt ist 34vh hoch, davor und danach 33vh
+   Luft, der Läufer also 168vh. Daraus folgen die Prozentwerte: Die Schritte stehen bei 37 %, 50 % und 63 %
+   von „cover“ in der Bildmitte (genau die Strecke, in der das Handy steht), die Grenzen liegen bei 44 % und 56 %. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 940px) and (min-height: 700px) {
   @supports (animation-timeline: view()) {
     .band .fortschritt { display: none; }
@@ -296,13 +311,13 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
     .lauf-handy { display: block; position: sticky; top: max(80px, calc(50vh - 265px)); margin-top: max(80px, calc(50vh - 265px)); align-self: start; justify-self: center; width: 250px; }
     .stapel { position: relative; }
     .stapel img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --lauf; }
-    .stapel img:nth-child(2) { animation-range: cover 39% cover 42%; }
-    .stapel img:nth-child(3) { animation-range: cover 58% cover 61%; }
-    .schritte { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0; padding-block: 20vh; }
-    .schritte li { min-height: 60vh; align-content: center; gap: 12px; animation: hervorheben linear both; animation-timeline: --lauf; }
-    .schritte li:nth-child(1) { animation-range: cover 14% cover 43%; }
-    .schritte li:nth-child(2) { animation-range: cover 37% cover 63%; }
-    .schritte li:nth-child(3) { animation-range: cover 57% cover 86%; }
+    .stapel img:nth-child(2) { animation-range: cover 42.5% cover 45%; }
+    .stapel img:nth-child(3) { animation-range: cover 55% cover 57.5%; }
+    .schritte { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0; padding-block: 33vh; }
+    .schritte li { min-height: 34vh; align-content: center; gap: 12px; animation: hervorheben linear both; animation-timeline: --lauf; }
+    .schritte li:nth-child(1) { animation-range: cover 25% cover 46%; }
+    .schritte li:nth-child(2) { animation-range: cover 42% cover 58%; }
+    .schritte li:nth-child(3) { animation-range: cover 54% cover 75%; }
     .schritte li .geraet { display: none; }
     .schritte h3 { font: 400 clamp(1.8rem, 1.2rem + 1.6vw, 2.4rem)/1.1 var(--serif); letter-spacing: -.01em; margin-bottom: 12px; }
     .schritte p { font-size: 1.2rem; max-width: 26em; }

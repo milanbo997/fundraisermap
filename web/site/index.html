@@ -107,11 +107,17 @@
         <p class="einstieg-notiz">14 Tage kostenlos ausprobieren. Der Knopf öffnet eine E-Mail an uns, die Antwort kommt innerhalb von zwei Tagen.</p>
       </div>
       <figure class="einstieg-bild">
+        <input class="wahl" type="radio" name="ansicht" id="ansicht-start" />
+        <input class="wahl" type="radio" name="ansicht" id="ansicht-ergebnis" checked />
         <div class="geraete">
-        <div class="geraet tablet"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="akku"></i></span><img src="/bilder/einstieg-tablet.webp" srcset="/bilder/einstieg-tablet-720.webp 720w, /bilder/einstieg-tablet.webp 1440w" sizes="(min-width: 940px) 60vw, 92vw" width="1440" height="900" fetchpriority="high" alt="Dorvomap am Tablet: links die Liste „Bitte kurz prüfen“ mit vier Adressen, rechts die Tageskarte der Josefstadt mit rot eingezeichneten besuchten Häusern." /></div></div></div>
-        <div class="geraet handy"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="insel"></i><i class="akku"></i></span><img src="/bilder/schritt-3-pruefen.webp" width="541" height="1101" alt="Dorvomap am Handy: 41 Häuser heute, darunter der Knopf „In WhatsApp teilen“." /><i class="griff" aria-hidden="true"></i></div></div></div>
+          <div class="geraet tablet"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="akku"></i></span><img class="bild-start" src="/bilder/einstieg-tablet-start.webp" srcset="/bilder/einstieg-tablet-start-720.webp 720w, /bilder/einstieg-tablet-start.webp 1440w" sizes="(min-width: 940px) 60vw, 92vw" width="1440" height="900" loading="lazy" alt="Dorvomap am Tablet vor der Auswertung: das Gebiet des Tages und der Knopf „Tag auswerten“." /><img class="bild-ergebnis" src="/bilder/einstieg-tablet.webp" srcset="/bilder/einstieg-tablet-720.webp 720w, /bilder/einstieg-tablet.webp 1440w" sizes="(min-width: 940px) 60vw, 92vw" width="1440" height="900" fetchpriority="high" alt="Dorvomap am Tablet: links die Liste „Bitte kurz prüfen“ mit vier Adressen, rechts die Tageskarte der Josefstadt mit rot eingezeichneten besuchten Häusern." /></div></div></div>
+          <div class="geraet handy"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="insel"></i><i class="akku"></i></span><img class="bild-start" src="/bilder/schritt-1-auswaehlen.webp" width="541" height="1101" loading="lazy" alt="Dorvomap am Handy vor der Auswertung: Startseite mit dem Knopf „Tag auswerten“." /><img class="bild-ergebnis" src="/bilder/schritt-3-pruefen.webp" width="541" height="1101" alt="Dorvomap am Handy: 41 Häuser heute, darunter der Knopf „In WhatsApp teilen“." /><i class="griff" aria-hidden="true"></i></div></div></div>
         </div>
-        <figcaption>Die App am Tablet und am Handy, aufgenommen in einem Testlauf mit Testdaten.</figcaption>
+        <div class="umschalter">
+          <label for="ansicht-start">Vor der Auswertung</label>
+          <label for="ansicht-ergebnis">Ergebnis</label>
+        </div>
+        <figcaption>Die App am Tablet und am Handy, aufgenommen in einem Testlauf mit Testdaten. Mit den beiden Schaltern wechselst du die Ansicht.</figcaption>
       </figure>
     </section>
 
