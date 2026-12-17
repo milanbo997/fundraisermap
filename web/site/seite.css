@@ -161,7 +161,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .beispiel-teil > p:last-child { margin: 12px 0 0; }
 .blase { background: var(--hover); border-radius: 4px 16px 16px 16px; padding: 12px 14px 13px; max-width: 19em; }
 .blase-kopf { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 2px; font-size: .9375rem; color: var(--muted); }
-.blase-kopf b { color: var(--teal); font-weight: 600; }
+.blase-kopf b { color: var(--text); font-weight: 600; }
 .eintraege, .verworfen { list-style: none; }
 .eintraege li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--line); }
 .eintraege li:last-child { border-bottom: 1px solid var(--line); }
@@ -318,4 +318,4 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 @keyframes kopflinie { from { border-bottom-color: transparent; } }
 @keyframes einblenden { to { opacity: 1; } }
 @keyframes aufgehen { from { clip-path: circle(0% at 58% 44%); } to { clip-path: circle(80% at 58% 44%); } }
-@keyframes hervorheben { 0%, 100% { opacity: .3; } 18%, 82% { opacity: 1; } }
+@keyframes hervorheben { 0%, 100% { opacity: .68; } 18%, 82% { opacity: 1; } } /* nicht dunkler: der Text muss auch abgedunkelt lesbar bleiben */

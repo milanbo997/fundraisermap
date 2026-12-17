@@ -95,3 +95,12 @@ Browser fotografiert bei 1440, 820, 390 und 320 Punkten Breite, hell und dunkel 
 Scrollen, keine Fehler in der Konsole, genau eine Hauptüberschrift je Seite; mit caddy:2 im Behälter:
 alle Adressen 200, unbekannte Adresse 404 mit eigener Seite. Einzelheiten und Offenes: ENTSCHEIDUNGEN E-17.
 Impressum und Datenschutz bleiben ein Entwurf.
+
+**17.12.2026 – Hauptwebsite Abschnitt für Abschnitt überarbeitet und gemessen.** Einstieg mit Tablet und
+Handy, „So wertest du den Tag aus“ mit stehendem Handy, Tageskarte, die sich ausfüllt, Gebietsinfos als
+„kommt als Nächstes“, Beispiel im Daten-Abschnitt, aufklappbare Fragen, „Wer steht hinter Dorvomap?“,
+stehende Kopfzeile, neue Fußzeile (Einzelheiten: ENTSCHEIDUNGEN E-17 mit Nachträgen). Knopf der App heißt
+jetzt „Tag auswerten“. Beleg Ladezeit: Lighthouse 12 gegen caddy:2 im Behälter (`https://localhost`,
+gedrosselt wie langsames Mobilnetz): Handy – Leistung 99, Barrierefreiheit 100, Best Practices 100, SEO 100;
+erstes Bild 1,2 s, größtes Element 1,8 s, Blockierzeit 0 ms, Verschiebung 0,014, 346 KiB. PC – 100/100/100/100,
+größtes Element 0,5 s. **Nicht geprüft:** echter Server und echtes Netz, echte Geräte, Safari, Firefox.

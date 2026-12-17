@@ -22,3 +22,9 @@ Originalseite gelesen wurde. Alles andere ist vor einer Veröffentlichung nachzu
 Jedes exportierte Bild trägt klein die Zeile der verwendeten Quellen, mindestens
 „Datenquelle: basemap.at" und „Stadt Wien – data.wien.gv.at", bei Gebietsinfos
 zusätzlich „STATISTIK AUSTRIA (bearbeitet)".
+
+## Einschätzung des Eigentümers (17.12.2026)
+Gemeindebauten und Studentenheime: Der Eigentümer hält beides für unkritisch (öffentlich zugängliche
+Angaben; die Liste der Heime könnte man auch selbst abtippen). Die Website zeigt diese Daten in einem
+Beispielbild. Die Lizenzfelder der Datensätze und die Bedingungen von studium.at sind weiterhin nicht
+gelesen; die Einträge oben bleiben deshalb als [OFFEN] stehen.
