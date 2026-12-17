@@ -63,9 +63,9 @@
         "@id": "https://{{DOMAIN}}/#fragen",
         "mainEntity": [
           { "@type": "Question", "name": "Was ist Dorvomap?", "acceptedAnswer": { "@type": "Answer", "text": "Dorvomap ist eine Web-App für Teamleitungen im Door-to-Door-Fundraising in Wien. Sie liest die Screenshots aus der WhatsApp-Gruppe des Teams, erkennt die gemeldeten Adressen und zeichnet die besuchten Häuser auf die Einsatzkarte. Am Ende steht ein Bild der Tageskarte, das zurück in die Gruppe geht. Dorvomap läuft im Browser am Handy, am Tablet und am PC." } },
-          { "@type": "Question", "name": "Wie funktioniert Dorvomap?", "acceptedAnswer": { "@type": "Answer", "text": "Am Abend wählst du in Dorvomap die Screenshots aus eurer WhatsApp-Gruppe aus. Die App liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo dein Karten-Screenshot in Wien liegt. Unsichere Adressen zeigt sie dir zum Prüfen. Danach teilst du die fertige Tageskarte als Bild in der Gruppe." } },
+          { "@type": "Question", "name": "Wie funktioniert Dorvomap?", "acceptedAnswer": { "@type": "Answer", "text": "Nach der Schicht wählst du in Dorvomap die Screenshots aus eurer WhatsApp-Gruppe aus. Die App liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo dein Karten-Screenshot in Wien liegt. Unsichere Adressen zeigt sie dir zum Prüfen. Danach teilst du die fertige Tageskarte als Bild in der Gruppe." } },
           { "@type": "Question", "name": "Muss mein Team etwas installieren?", "acceptedAnswer": { "@type": "Answer", "text": "Nein. Dein Team schreibt weiter in die WhatsApp-Gruppe, welche Häuser es besucht hat. Dorvomap benutzt nur die Teamleitung, im Browser am Handy, am Tablet oder am PC. Eine App aus einem Store gibt es nicht, und für Teammitglieder gibt es keine Konten." } },
-          { "@type": "Question", "name": "Liest Dorvomap unsere WhatsApp-Gruppe mit?", "acceptedAnswer": { "@type": "Answer", "text": "Nein. Dorvomap hat keinen Zugang zu WhatsApp. Es sieht nur die Screenshots, die du am Abend selbst auswählst und hochlädst, und liest daraus die gemeldeten Adressen. Die Screenshots werden nach dem Auswerten gelöscht, spätestens nach 24 Stunden." } },
+          { "@type": "Question", "name": "Liest Dorvomap unsere WhatsApp-Gruppe mit?", "acceptedAnswer": { "@type": "Answer", "text": "Nein. Dorvomap hat keinen Zugang zu WhatsApp. Es sieht nur die Screenshots, die du selbst auswählst und hochlädst, und liest daraus die gemeldeten Adressen. Die Screenshots werden nach dem Auswerten gelöscht, spätestens nach 24 Stunden." } },
           { "@type": "Question", "name": "Was passiert mit Namen und Nachrichten auf den Screenshots?", "acceptedAnswer": { "@type": "Answer", "text": "Sie werden nur während des Auswertens verwendet, etwa um eine Antwort wie „17 auch“ der richtigen Gasse zuzuordnen. Gespeichert werden danach nur Adresse, Lage auf der Karte und Tag. Namen, Telefonnummern, Uhrzeiten und Nachrichtentexte speichert Dorvomap nicht. Zum Lesen gehen die Screenshots an ein Sprachmodell von Anthropic." } },
           { "@type": "Question", "name": "Kann ich sehen, wer wie viele Häuser gemacht hat?", "acceptedAnswer": { "@type": "Answer", "text": "Nein, und das ist Absicht. Dorvomap speichert zu einem Besuch weder einen Namen noch eine Uhrzeit. Es gibt keine Ansicht, keine Zählung und keine Rangliste pro Person. Die Karte zeigt, welche Häuser besucht wurden, damit niemand doppelt geht." } },
           { "@type": "Question", "name": "Was, wenn eine Adresse falsch gelesen wird?", "acceptedAnswer": { "@type": "Answer", "text": "Jede Adresse wird im Adressregister der Stadt Wien nachgeschlagen. Wo Dorvomap unsicher ist, zeigt es das Haus unter „Bitte kurz prüfen“ an. Was nicht stimmt, entfernst du mit einem Tipp, und die Tageskarte wird neu gezeichnet. Eine Adresse zu ändern statt zu entfernen ist in Arbeit." } },
@@ -91,10 +91,10 @@
       <div class="einstieg-text">
         <p class="stand-zeile">In Erprobung · Wien</p>
         <h1 id="titel">Die Einsatzkarte, die sich selbst ausfüllt.</h1>
-        <p class="vorspann">Dein Team meldet in der WhatsApp-Gruppe, welche Häuser es besucht hat. Dorvomap liest am Abend die Screenshots dieser Meldungen und zeichnet daraus die Karte des Tages. Gemacht für Teamleitungen im Door-to-Door-Fundraising in Wien.</p>
+        <p class="vorspann">Dein Team meldet in der WhatsApp-Gruppe, welche Häuser es besucht hat. Nach der Schicht liest Dorvomap die Screenshots dieser Meldungen und zeichnet daraus die Karte des Tages. Gemacht für Teamleitungen im Door-to-Door-Fundraising in Wien.</p>
         <p class="einstieg-wahl">
           <a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
-          <a class="weiter" href="#abend">So läuft ein Abend</a>
+          <a class="weiter" href="#auswertung">So wertest du den Tag aus</a>
         </p>
         <p class="einstieg-notiz">14 Tage kostenlos ausprobieren. Der Knopf öffnet eine E-Mail an uns, die Antwort kommt innerhalb von zwei Tagen.</p>
       </div>
@@ -107,15 +107,15 @@
       </figure>
     </section>
 
-    <section class="band" id="abend" aria-labelledby="abend-titel">
+    <section class="band" id="auswertung" aria-labelledby="auswertung-titel">
       <div class="wrap">
         <div class="band-kopf">
-          <h2 id="abend-titel">So läuft ein Abend</h2>
-          <p>Dein Team ändert nichts. Es schreibt weiter in die Gruppe, welche Häuser es betreten hat. Du brauchst am Abend dein Handy und ein paar Screenshots.</p>
+          <h2 id="auswertung-titel">So wertest du den Tag aus</h2>
+          <p>Dein Team ändert nichts. Es schreibt weiter in die Gruppe, welche Häuser es betreten hat. Wenn die Schicht vorbei ist, brauchst du nur dein Handy und ein paar Screenshots.</p>
         </div>
         <div class="fortschritt" aria-hidden="true"></div>
-        <div class="abend-laeufer">
-          <div class="abend-handy" aria-hidden="true">
+        <div class="lauf">
+          <div class="lauf-handy" aria-hidden="true">
             <div class="geraet handy"><div class="schirm">
               <img src="/bilder/schritt-1-auswaehlen.webp" width="541" height="1101" loading="lazy" alt="" />
               <img src="/bilder/schritt-2-auswerten.webp" width="541" height="1101" loading="lazy" alt="" />
@@ -124,10 +124,10 @@
           </div>
           <ol class="schritte">
             <li>
-              <div class="geraet handy"><img src="/bilder/schritt-1-auswaehlen.webp" width="541" height="1101" loading="lazy" alt="Startseite der App am Handy mit dem Knopf „Abend auswerten“." /></div>
+              <div class="geraet handy"><img src="/bilder/schritt-1-auswaehlen.webp" width="541" height="1101" loading="lazy" alt="Startseite der App am Handy mit dem Knopf „Tag auswerten“." /></div>
               <div>
                 <h3>Screenshots auswählen</h3>
-                <p>Du öffnest Dorvomap, tippst auf „Abend auswerten“ und wählst die Screenshots aus der Gruppe. Die Reihenfolge ist egal. Bei einem neuen Gebiet kommt dein Karten-Screenshot mit der eingezeichneten Grenze dazu.</p>
+                <p>Du öffnest Dorvomap, tippst auf „Tag auswerten“ und wählst die Screenshots aus der Gruppe. Die Reihenfolge ist egal. Bei einem neuen Gebiet kommt dein Karten-Screenshot mit der eingezeichneten Grenze dazu.</p>
               </div>
             </li>
             <li>
@@ -218,7 +218,7 @@
       </div>
       <div class="frage">
         <h3>Wie funktioniert Dorvomap?</h3>
-        <p>Am Abend wählst du in Dorvomap die Screenshots aus eurer WhatsApp-Gruppe aus. Die App liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo dein Karten-Screenshot in Wien liegt. Unsichere Adressen zeigt sie dir zum Prüfen. Danach teilst du die fertige Tageskarte als Bild in der Gruppe.</p>
+        <p>Nach der Schicht wählst du in Dorvomap die Screenshots aus eurer WhatsApp-Gruppe aus. Die App liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo dein Karten-Screenshot in Wien liegt. Unsichere Adressen zeigt sie dir zum Prüfen. Danach teilst du die fertige Tageskarte als Bild in der Gruppe.</p>
       </div>
       <div class="frage">
         <h3>Muss mein Team etwas installieren?</h3>
@@ -226,7 +226,7 @@
       </div>
       <div class="frage">
         <h3>Liest Dorvomap unsere WhatsApp-Gruppe mit?</h3>
-        <p>Nein. Dorvomap hat keinen Zugang zu WhatsApp. Es sieht nur die Screenshots, die du am Abend selbst auswählst und hochlädst, und liest daraus die gemeldeten Adressen. Die Screenshots werden nach dem Auswerten gelöscht, spätestens nach 24 Stunden.</p>
+        <p>Nein. Dorvomap hat keinen Zugang zu WhatsApp. Es sieht nur die Screenshots, die du selbst auswählst und hochlädst, und liest daraus die gemeldeten Adressen. Die Screenshots werden nach dem Auswerten gelöscht, spätestens nach 24 Stunden.</p>
       </div>
       <div class="frage">
         <h3>Was passiert mit Namen und Nachrichten auf den Screenshots?</h3>
@@ -253,7 +253,7 @@
     <section class="wrap dahinter" aria-labelledby="dahinter-titel">
       <div class="dahinter-notiz">
         <h2 id="dahinter-titel">Wer steht hinter Dorvomap?</h2>
-        <p class="notiz">Ich arbeite als Door-to-Door-Fundraiser in Wien und habe Dorvomap für mein eigenes Team gebaut, damit am Abend niemand mehr Screenshots von Hand bemalen muss. 2023 habe ich UX- und UI-Gestaltung gelernt. Deshalb läuft der ganze Abend am Handy, in drei Schritten.</p>
+        <p class="notiz">Ich arbeite als Door-to-Door-Fundraiser in Wien und habe Dorvomap für mein eigenes Team gebaut, damit nach der Schicht niemand mehr Screenshots von Hand bemalen muss. 2023 habe ich UX- und UI-Gestaltung gelernt. Deshalb läuft die ganze Auswertung am Handy, in drei Schritten.</p>
         <p class="unterschrift">{{GRUENDER}}<!--LINKEDIN--> <a class="linkedin" href="{{LINKEDIN}}" rel="me noopener" aria-label="{{GRUENDER}} auf LinkedIn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect class="li-grund" width="24" height="24" rx="6" /><path class="li-zeichen" d="M7.1 9.6H4.5v8.3h2.6zM5.8 5.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 13.2c0-2.5-1.3-3.8-3.2-3.8-1.2 0-2 .6-2.4 1.3V9.6h-2.5v8.3H14v-4.3c0-1.1.5-1.9 1.5-1.9s1.4.7 1.4 1.9v4.3h2.6z" /></svg></a><!--/LINKEDIN--></p>
       </div>
       <div class="anfrage">

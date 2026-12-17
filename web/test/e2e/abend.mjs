@@ -118,7 +118,7 @@ await check('Gebiet wählen, Screenshots wählen, Lauf startet', async () => {
   await page.getByText('Neues Gebiet gewählt').waitFor();
   await page.screenshot({ path: path.join(out, '3-gebiet-gewaehlt.png') });
   const t0 = Date.now();
-  await page.getByLabel('Abend auswerten').setInputFiles(chatFiles);
+  await page.getByLabel('Tag auswerten').setInputFiles(chatFiles);
   await page.waitForURL(/\/lauf\/[a-f0-9]{32}$/);
   runId = page.url().split('/').pop();
   page.__t0 = t0;
@@ -230,7 +230,7 @@ await check('Falsche Datei wird verständlich abgelehnt', async () => {
   await page.screenshot({ path: path.join(out, '6-start-mit-gebiet.png') });
   const pdf = path.join(work, 'falsch.png');
   fs.writeFileSync(pdf, '%PDF-1.7 kein Bild');
-  await page.getByLabel('Abend auswerten').setInputFiles(pdf);
+  await page.getByLabel('Tag auswerten').setInputFiles(pdf);
   await page.getByText(/kein Bild, das die App lesen kann/).waitFor();
   await page.screenshot({ path: path.join(out, '7-falsche-datei.png') });
 });

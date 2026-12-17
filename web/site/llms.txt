@@ -17,8 +17,8 @@ Stand: {{STAND_ISO}}
 - Anfragen: per E-Mail, Antwort innerhalb von zwei Tagen
 - Kontakt und Betreiber: https://{{DOMAIN}}/impressum
 
-### So läuft ein Abend
-1. Die Teamleitung wählt am Handy die Screenshots aus der WhatsApp-Gruppe aus; bei einem neuen Gebiet zusätzlich den Karten-Screenshot mit der eingezeichneten Grenze.
+### So wird ein Einsatztag ausgewertet
+1. Nach der Schicht wählt die Teamleitung am Handy die Screenshots aus der WhatsApp-Gruppe aus; bei einem neuen Gebiet zusätzlich den Karten-Screenshot mit der eingezeichneten Grenze.
 2. Dorvomap liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo der Karten-Screenshot in Wien liegt.
 3. Unsichere Adressen zeigt die App zum Prüfen an. Danach gibt sie die Tageskarte als Bild aus, das zurück in die Gruppe geht.
 
@@ -40,7 +40,7 @@ Stand: {{STAND_ISO}}
 Dorvomap ist eine Web-App für Teamleitungen im Door-to-Door-Fundraising in Wien. Sie liest die Screenshots aus der WhatsApp-Gruppe des Teams, erkennt die gemeldeten Adressen und zeichnet die besuchten Häuser auf die Einsatzkarte. Am Ende steht ein Bild der Tageskarte, das zurück in die Gruppe geht. Dorvomap läuft im Browser am Handy, am Tablet und am PC.
 
 #### Wie funktioniert Dorvomap?
-Am Abend wählst du in Dorvomap die Screenshots aus eurer WhatsApp-Gruppe aus. Die App liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo dein Karten-Screenshot in Wien liegt. Unsichere Adressen zeigt sie dir zum Prüfen. Danach teilst du die fertige Tageskarte als Bild in der Gruppe.
+Nach der Schicht wählst du in Dorvomap die Screenshots aus eurer WhatsApp-Gruppe aus. Die App liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo dein Karten-Screenshot in Wien liegt. Unsichere Adressen zeigt sie dir zum Prüfen. Danach teilst du die fertige Tageskarte als Bild in der Gruppe.
 
 #### Muss mein Team etwas installieren?
 Nein. Das Team schreibt weiter in die WhatsApp-Gruppe, welche Häuser es besucht hat. Dorvomap benutzt nur die Teamleitung, im Browser.
@@ -55,6 +55,6 @@ Derzeit nicht. Die Adressen kommen aus dem Adressdienst der Stadt Wien. Ob ander
 Die Erprobung ist 14 Tage lang kostenlos. Einen Preis für die Zeit danach gibt es noch nicht; eine Bezahlversion ist geplant.
 
 ## Seiten
-- [Startseite](https://{{DOMAIN}}/): was Dorvomap ist, wie ein Abend abläuft, was gespeichert wird, häufige Fragen
+- [Startseite](https://{{DOMAIN}}/): was Dorvomap ist, wie ein Einsatztag ausgewertet wird, was gespeichert wird, häufige Fragen
 - [Datenschutz](https://{{DOMAIN}}/datenschutz): welche Daten anfallen und was mit ihnen geschieht
 - [Impressum](https://{{DOMAIN}}/impressum): Betreiber und Kontakt

@@ -84,7 +84,7 @@ export function createRuns({ dir, teams, reader, now = Date.now, onLog = () => {
       if (!team.store.data.maps.some((m) => m.affine)) throw new Error('Es gibt noch keine eingepasste Gebietskarte. Bitte zuerst den Screenshot des Gebiets hinzufügen.');
       const ordered = [...batches.keys()].sort((a, b) => a - b).flatMap((n) => batches.get(n));
       const res = await team.withWindow((w) => w.evening({ batches: ordered, date: run.date }));
-      if (!res?.ok) throw new Error(res?.error || 'Der Abendbericht ist fehlgeschlagen.');
+      if (!res?.ok) throw new Error(res?.error || 'Die Auswertung ist fehlgeschlagen.');
       if (res.image) fs.writeFileSync(resultFile(run), Buffer.from(res.image.split(',')[1], 'base64'));
       const failed = run.items.filter((i) => i.status === 'fehler').length;
       set({ status: 'fertig', step: 'fertig', finishedAt: now(), model: reader.model, result: { image: !!res.image, today: res.info?.today || 0, total: res.info?.total || 0, unsure: res.info?.unsure || 0, notFound: res.info?.notFound || 0, failed } });

@@ -102,7 +102,7 @@ async function startView() {
     el('p', { class: 'muted' }, day === s.today ? `Heute ist der ${fmtDate(s.today)}.` : `Auswertung für den ${fmtDate(day)}.`),
     area,
     el('div', { class: 'actions' }, el('div', {},
-      hasMap && picker('Abend auswerten', { multiple: true, primary: true, onfiles: (files) => beginRun(files, day) }),
+      hasMap && picker('Tag auswerten', { multiple: true, primary: true, onfiles: (files) => beginRun(files, day) }),
       !pendingMap && picker(s.map ? 'Neues Gebiet hinzufügen' : 'Gebiet hinzufügen', { primary: !hasMap, onfiles: ([f]) => { pendingMap = f; startView(); } }),
       pendingMap && el('button', { class: 'btn', onclick: () => beginRun([], day) }, 'Nur das Gebiet einpassen'))),
     el('p', { class: 'muted' }, hasMap ? 'Wähle die Screenshots aus der WhatsApp-Gruppe. Die Reihenfolge ist egal.' : ''),

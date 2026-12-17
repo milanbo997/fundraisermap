@@ -85,7 +85,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .geraet.handy img { border-radius: 9.5% / 5%; aspect-ratio: 9 / 17; object-fit: cover; object-position: top; }
 .geraete .geraet.handy { position: absolute; left: 0; bottom: 0; width: 34%; }
 
-/* ---------- So läuft ein Abend: dunkles Band */
+/* ---------- So wertest du den Tag aus: dunkles Band */
 .band { background: var(--band); color: var(--band-text); padding: 72px 0 80px; }
 .band a:hover { color: var(--band-text); }
 .band-kopf { display: grid; gap: 16px; }
@@ -95,7 +95,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .schritte { list-style: none; counter-reset: schritt; display: grid; gap: 40px; margin-top: 32px; }
 .schritte li { counter-increment: schritt; display: grid; align-content: start; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
 .band .geraet { border-color: var(--band-line); box-shadow: none; }
-.abend-handy { display: none; }
+.lauf-handy { display: none; }
 .schritte h3::before { content: counter(schritt) ". "; }
 .schritte p { color: var(--band-muted); margin: 0; font-size: 1.0625rem; }
 
@@ -213,14 +213,14 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) and (min-width: 940px) and (min-height: 640px) {
   @supports (animation-timeline: view()) {
     .band .fortschritt { display: none; }
-    .abend-laeufer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; margin-top: 0; view-timeline: --abend block; }
-    .abend-handy { display: block; position: sticky; top: max(24px, calc(50vh - 265px)); margin-top: max(24px, calc(50vh - 265px)); align-self: start; justify-self: center; width: 250px; }
+    .lauf { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; margin-top: 0; view-timeline: --lauf block; }
+    .lauf-handy { display: block; position: sticky; top: max(24px, calc(50vh - 265px)); margin-top: max(24px, calc(50vh - 265px)); align-self: start; justify-self: center; width: 250px; }
     .schirm { position: relative; }
-    .schirm img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --abend; }
+    .schirm img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --lauf; }
     .schirm img:nth-child(2) { animation-range: cover 39% cover 42%; }
     .schirm img:nth-child(3) { animation-range: cover 58% cover 61%; }
     .schritte { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0; padding-block: 20vh; }
-    .schritte li { min-height: 60vh; align-content: center; gap: 12px; animation: hervorheben linear both; animation-timeline: --abend; }
+    .schritte li { min-height: 60vh; align-content: center; gap: 12px; animation: hervorheben linear both; animation-timeline: --lauf; }
     .schritte li:nth-child(1) { animation-range: cover 14% cover 43%; }
     .schritte li:nth-child(2) { animation-range: cover 37% cover 63%; }
     .schritte li:nth-child(3) { animation-range: cover 57% cover 86%; }

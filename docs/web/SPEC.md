@@ -27,7 +27,7 @@ Ablauf täglich wiederholt wird und jeder zusätzliche Tipp jeden Tag kostet.
 
 | Schritt | Was der Teamleiter tut | Was die App tut |
 |---|---|---|
-| Start | Öffnet die Seite. Sieht „Heute: <Gebiet>" und einen großen Knopf **Abend auswerten**. | Zeigt das letzte Gebiet und den letzten Lauf. |
+| Start | Öffnet die Seite. Sieht „Heute: <Gebiet>" und einen großen Knopf **Tag auswerten**. | Zeigt das letzte Gebiet und den letzten Lauf. |
 | 1. Wählen | Tippt den Knopf, wählt in der Galerie die Screenshots der WhatsApp-Gruppe (und den Gebiets-Screenshot, falls er neu ist). | Lädt die Bilder hoch und startet einen Lauf auf dem Server. Zeigt einen Balken: „3 von 5 Bildern gelesen, noch etwa 20 Sekunden". |
 | 2. Prüfen | Sieht nur die unsicheren Adressen (gelb). Tippt eine an, sieht den Ausschnitt des Screenshots dazu, ändert sie mit Vorschlägen aus dem Wiener Adressregister oder hakt sie ab. | Gibt es nichts Unsicheres, entfällt dieser Schritt ganz. „34 Adressen eingetragen" steht eingeklappt darunter. |
 | 3. Teilen | Sieht die Tageskarte, tippt **In WhatsApp teilen**, wählt die Gruppe. | Übergibt nur die Bilddatei ans Teilen-Menü (Datum und Titel stehen im Bild). Daneben immer **Bild speichern**. |

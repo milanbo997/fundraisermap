@@ -203,7 +203,7 @@ liefert zusätzlich die Zeilen der Prüfliste.
 
 ## E-15 Gebiet und Chat getrennt wählen
 Zwei Knöpfe statt einer gemischten Auswahl: „Neues Gebiet hinzufügen" (selten, alle
-paar Tage) und „Abend auswerten" (täglich). Grund: sicher statt raten, welches Bild
+paar Tage) und „Tag auswerten" (täglich; bis 17.12.2026 „Abend auswerten"). Grund: sicher statt raten, welches Bild
 die Karte ist; der tägliche Weg bleibt bei einem Tipp.
 
 ## Doppelter Code, bewusst
