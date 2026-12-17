@@ -44,32 +44,43 @@
     </defs>
   </svg>
 
-  <header class="titlebar">
-    <div class="brand">
-      <span class="logo" aria-hidden="true"><svg class="ic"><use href="#i-pin" /></svg></span>
-      <span class="name">Fundraising<b>Knecht</b></span>
-      <span id="appVersion" class="version"></span>
-    </div>
-    <nav aria-label="Bereiche">
-      <button data-tab="map" class="active"><svg class="ic"><use href="#i-map" /></svg>Karte</button>
-      <button data-tab="msgs"><svg class="ic"><use href="#i-chat" /></svg>Nachrichten</button>
-      <button data-tab="settings"><svg class="ic"><use href="#i-gear" /></svg>Einstellungen</button>
-    </nav>
-    <div id="updateBanner" class="update-banner" hidden></div>
-  </header>
+  <!-- the strip the window is dragged by; the window buttons of Windows / macOS sit on it -->
+  <header class="titlebar"><div id="updateBanner" class="update-banner" hidden></div></header>
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <div class="shell">
+  <aside class="rail">
+    <div class="brand">
+      <svg class="ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /></svg>
+      <span class="name">Knecht</span>
+    </div>
+    <nav aria-label="Bereiche">
+      <button data-tab="map" class="active"><i class="sq"><svg class="ic"><use href="#i-map" /></svg></i>Karte</button>
+      <button data-tab="msgs"><i class="sq"><svg class="ic"><use href="#i-chat" /></svg></i>Nachrichten</button>
+      <button data-tab="settings"><i class="sq"><svg class="ic"><use href="#i-gear" /></svg></i>Einstellungen</button>
+    </nav>
+    <div class="rail-help">
+      <b>So geht's</b>
+      <ol>
+        <li>Karte des Teamleiters einfügen</li>
+        <li>WhatsApp-Screenshots auslesen</li>
+        <li>Bild fürs Team kopieren</li>
+      </ol>
+    </div>
+    <span id="appVersion" class="version"></span>
+  </aside>
+  <div class="stage">
   <!-- KARTE -->
   <section id="tab-map" class="tab active">
     <aside class="side">
       <section class="card">
         <div class="card-head">
           <h2><svg class="ic"><use href="#i-image" /></svg>Einsatzkarten</h2>
-          <label class="btn small" title="Karten-Screenshot als Datei wählen"><svg class="ic"><use href="#i-plus" /></svg>Screenshot<input id="mapFile" type="file" accept="image/*" multiple hidden /></label>
+          <label class="btn primary small" title="Karten-Screenshot als Datei wählen"><svg class="ic"><use href="#i-plus" /></svg>Karte<input id="mapFile" type="file" accept="image/*" multiple hidden /></label>
         </div>
-        <button id="btnEnrich" class="btn primary block"><svg class="ic"><use href="#i-spark" /></svg>Teamleiter-Karte anreichern</button>
         <ul id="mapList" class="list"></ul>
-        <p class="hint">Karte des Teamleiters mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen oder vom Desktop hierher ziehen – die App findet selbst, wo sie in Wien liegt.</p>
+        <div class="pillin"><span>Hierher ziehen oder <kbd>Strg</kbd>+<kbd>V</kbd></span><button id="btnPasteMap" class="btn primary small">Einfügen</button></div>
+        <button id="btnEnrich" class="btn block"><svg class="ic"><use href="#i-spark" /></svg>Teamleiter-Karte anreichern</button>
       </section>
 
       <section class="card" id="mapPanel" hidden>
@@ -139,25 +150,35 @@
             <option value="surroundings">Luftbild mit Umgebung (enthält das Google-Maps-Bild)</option>
           </select>
         </label>
-        <div class="row">
-          <button id="btnCopy" class="btn primary grow"><svg class="ic"><use href="#i-copy" /></svg>Kopieren</button>
-          <button id="btnSave" class="btn grow"><svg class="ic"><use href="#i-save" /></svg>Speichern</button>
-        </div>
-        <p class="hint">Kopieren, dann in WhatsApp mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen. Die Detailkarte am besten als <b>HD</b> senden.</p>
+        <p class="hint"><b>Bild kopieren</b> (oben über der Karte), dann in WhatsApp mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen. Die Detailkarte am besten als <b>HD</b> senden.</p>
       </section>
     </aside>
 
+    <div class="mapcol">
+    <div class="maphead">
+      <div class="headtext"><span id="headDate" class="lab">Heute</span><h1 id="headTitle" class="ser">Dein Gebiet</h1></div>
+      <div class="row">
+        <button id="btnSave" class="btn"><svg class="ic"><use href="#i-save" /></svg>Bild speichern</button>
+        <button id="btnCopy" class="btn primary"><svg class="ic"><use href="#i-copy" /></svg>Bild kopieren</button>
+      </div>
+    </div>
+    <div class="stats" aria-label="Zahlen zum gewählten Gebiet">
+      <div class="stat"><small>Häuser</small><b id="stHouses">–</b></div>
+      <div class="stat"><small>Tage</small><b id="stDays">–</b></div>
+      <div class="stat"><small>Neubauten</small><b id="stNew">–</b></div>
+      <div class="stat"><small>Mit Lift</small><b id="stLift">–</b></div>
+    </div>
     <main class="mapwrap">
       <canvas id="map"></canvas>
+      <div id="mapLegend" class="maplegend" hidden></div>
       <div id="emptyState" class="empty" hidden>
         <div class="empty-box">
-          <span class="empty-icon"><svg class="ic"><use href="#i-map" /></svg></span>
-          <h2>Noch keine Karte</h2>
-          <p>Kopiere in WhatsApp den Karten-Screenshot des Teamleiters<br />und füge ihn hier mit <kbd>Strg</kbd>+<kbd>V</kbd> ein – oder zieh das Bild hierher.</p>
-          <div class="row center">
-            <button id="btnEmptyPaste" class="btn primary"><svg class="ic"><use href="#i-clipboard" /></svg>Aus der Zwischenablage</button>
-            <button id="btnEmptyFile" class="btn"><svg class="ic"><use href="#i-upload" /></svg>Datei wählen</button>
-          </div>
+          <i class="orn tl"></i><i class="orn tr"></i><i class="orn bl"></i><i class="orn br"></i>
+          <span class="lab">Noch keine Karte</span>
+          <h2 class="ser">Dein Gebiet,<br />immer dabei.</h2>
+          <p>Karte des Teamleiters einfügen. Die App findet, wo sie in Wien liegt, zeichnet die besuchten Häuser ein und macht daraus ein Bild fürs Team.</p>
+          <div class="pillin big"><span>Karte hierher ziehen oder <kbd>Strg</kbd>+<kbd>V</kbd></span><button id="btnEmptyPaste" class="btn primary">Karte einfügen</button></div>
+          <button id="btnEmptyFile" class="linkbtn">oder eine Datei wählen</button>
         </div>
       </div>
       <div id="tooltip" hidden></div>
@@ -166,6 +187,7 @@
         <button data-base="luft" class="active">Satellit</button>
         <button data-base="plan">Karte</button>
       </div>
+      <button id="btnGrey" class="greybtn" aria-pressed="false" title="Karten in Grau zeigen – die Linien heben sich besser ab">Grau</button>
 
       <div class="toolbar" role="toolbar" aria-label="Karte">
         <button id="btnDraw" class="tool wide" title="Vergessene Gasse von Hand einzeichnen"><svg class="ic"><use href="#i-pen" /></svg>Gasse einzeichnen</button>
@@ -186,11 +208,13 @@
 
       <div id="selCard" class="selcard" hidden></div>
     </main>
+    </div>
   </section>
 
   <!-- NACHRICHTEN -->
   <section id="tab-msgs" class="tab">
     <div class="page">
+      <div class="pagehead"><span class="lab">Nachrichten</span><h1 id="msgsTitle" class="ser">WhatsApp-Screenshots auslesen.</h1></div>
       <div id="keyNotice" class="notice" hidden>
         <svg class="ic"><use href="#i-key" /></svg>
         <span>Zum Auslesen der Screenshots braucht die App Claude Code oder einen Claude-API-Schlüssel.</span>
@@ -253,7 +277,7 @@
   <!-- EINSTELLUNGEN -->
   <section id="tab-settings" class="tab">
     <div class="page narrow">
-      <h1>Einstellungen</h1>
+      <div class="pagehead"><span class="lab">FundraisingKnecht</span><h1 class="ser">Einstellungen</h1></div>
 
       <section class="card">
         <div class="card-head"><h2><svg class="ic"><use href="#i-key" /></svg>Claude</h2><span id="keyStatus" class="badge"></span></div>
@@ -295,6 +319,9 @@
             <button data-theme="dark">Dunkel</button>
           </div>
         </div>
+        <label class="switch"><input id="greyMap" type="checkbox" /><span class="track"></span>Karten in Grau (Satellit und Karte)</label>
+        <label class="switch"><input id="greyShot" type="checkbox" /><span class="track"></span>Auch den Screenshot des Teamleiters grau zeigen</label>
+        <p class="hint">Gilt für die Karte in der App und für die Bilder fürs Team. Die eingezeichnete Grenze und die Linien des Teamleiters bleiben farbig.</p>
       </section>
 
       <section class="card" id="autoCard">
@@ -352,6 +379,9 @@
       </section>
     </div>
   </section>
+
+  </div>
+  </div>
 
   <!-- Teamleiter-Karte anreichern (von Hand, ohne Automatik) -->
   <div id="enrichModal" class="modal" hidden>

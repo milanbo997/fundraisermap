@@ -20,6 +20,7 @@ const areaNames = new Map(); // rounded centre -> street names around it
 const TILE_SOURCES = {
   ortho: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${x}.jpeg`,
   map: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/${z}/${y}/${x}.png`,
+  grey: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/bmapgrau/normal/google3857/${z}/${y}/${x}.png`,
   // street names and labels on a transparent background (for the detailed map)
   overlay: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/bmapoverlay/normal/google3857/${z}/${y}/${x}.png`,
 };
@@ -314,6 +315,8 @@ function registerIpc() {
     if ('drawStyle' in patch) clean.drawStyle = patch.drawStyle === 'klassisch' ? 'klassisch' : 'neu';
     if ('baseMap' in patch) clean.baseMap = patch.baseMap === 'plan' ? 'plan' : 'luft';
     if ('showDistricts' in patch) clean.showDistricts = patch.showDistricts === true;
+    if ('greyMap' in patch) clean.greyMap = patch.greyMap === true;
+    if ('greyShot' in patch) clean.greyShot = patch.greyShot === true;
     if ('exportFrame' in patch) clean.exportFrame = ['surroundings', 'screenshot'].includes(patch.exportFrame) ? patch.exportFrame : 'detail';
     store.setSettings(clean);
     if ('theme' in clean) applyTheme();

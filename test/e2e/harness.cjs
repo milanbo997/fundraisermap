@@ -25,7 +25,7 @@ const hash = (b64) => crypto.createHash('sha1').update(b64).digest('hex');
 const order = (process.env.SHOT_BATCHES || '').split(',').map(Number);
 waShots.forEach((f, i) => shotBatch.set(hash(fs.readFileSync(f).toString('base64')), fixture[order[i] ?? i]));
 
-const db = { settings: { myName: 'Ich', theme: process.env.THEME || 'dark', drawStyle: process.env.STYLE || 'neu', baseMap: process.env.BASE || 'luft', showDistricts: !!process.env.DISTRICTS, ...(process.env.FRAME ? { exportFrame: process.env.FRAME } : {}) }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
+const db = { settings: { myName: 'Ich', theme: process.env.THEME || 'dark', drawStyle: process.env.STYLE || 'neu', baseMap: process.env.BASE || 'luft', showDistricts: !!process.env.DISTRICTS, greyMap: !!process.env.GREY, greyShot: !!process.env.GREY_SHOT, ...(process.env.FRAME ? { exportFrame: process.env.FRAME } : {}) }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
 if (process.env.SEED) {
   // start from an earlier backup (e.g. the previous shift)
   const seed = JSON.parse(fs.readFileSync(process.env.SEED, 'utf8'));
@@ -156,7 +156,7 @@ async function route(r) {
       if (!fs.existsSync(cached)) {
         const up = layer === 'ortho'
           ? `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${xf}`
-          : `https://mapsneu.wien.gv.at/basemap/${layer === 'overlay' ? 'bmapoverlay' : 'geolandbasemap'}/normal/google3857/${z}/${y}/${xf}`;
+          : `https://mapsneu.wien.gv.at/basemap/${{ overlay: 'bmapoverlay', grey: 'bmapgrau' }[layer] || 'geolandbasemap'}/normal/google3857/${z}/${y}/${xf}`;
         const res = await fetch(up);
         if (!res.ok) return reply('tile', 'text/plain', res.status);
         fs.mkdirSync(path.dirname(cached), { recursive: true });
@@ -311,6 +311,22 @@ async function route(r) {
       await page.screenshot({ path: path.join(outDir, 'tour-luft-klassisch.png') });
       await page.selectOption('#exportFrame', 'screenshot');
       await copy('bild-klassisch-screenshot.jpg');
+      // the maps in grey: aerial photo, street map, and the team leader's screenshot as well
+      await page.selectOption('#exportFrame', 'detail');
+      await page.click('#btnGrey');
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: path.join(outDir, 'tour-luft-grau.png') });
+      await copy('bild-luft-grau.jpg');
+      await page.click('#baseMap button[data-base="plan"]');
+      await page.click('#drawStyle button[data-draw="neu"]');
+      await page.waitForTimeout(4000);
+      await page.screenshot({ path: path.join(outDir, 'tour-plan-grau.png') });
+      await copy('bild-plan-grau.jpg');
+      await page.evaluate(() => document.querySelector('#greyShot').click());
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: path.join(outDir, 'tour-plan-grau-screenshot-grau.png') });
+      await page.selectOption('#exportFrame', 'screenshot');
+      await copy('bild-screenshot-grau.jpg');
       console.log('settings:', JSON.stringify(db.settings));
     }
     await page.click('nav button[data-tab="settings"]');

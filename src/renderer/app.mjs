@@ -33,6 +33,8 @@ const ui = {
   style: 'neu', // how visits and area info are drawn: 'neu' | 'klassisch'
   base: 'luft', // what lies under them: 'luft' (aerial photo) | 'plan' (street map)
   districts: false, // draw the district borders (also in the pictures for sharing)
+  grey: false, // aerial photo and street map in grey
+  greyShot: false, // with `grey`: the team leader's screenshot in grey too (his markings stay in colour)
   frame: 'detail', // picture for sharing: 'detail' (only basemap.at, nothing of Google Maps) | 'screenshot' | 'surroundings'
   hoverId: null,
   selected: null, // { kind: 'visit' | 'drawing' | 'council', id }
@@ -185,7 +187,9 @@ async function reloadState() {
 // ---------------------------------------------------------------- map view
 const canvas = $('#map');
 const ctx = canvas.getContext('2d');
-const liveTiles = { luft: new TileCache('', 'ortho', () => redraw()), plan: new TileCache('', 'map', () => redraw()) };
+const liveTiles = { luft: new TileCache('', 'ortho', () => redraw()), plan: new TileCache('', 'map', () => redraw()), grau: new TileCache('', 'grey', () => redraw()) };
+/** Which tiles lie under the map: aerial photo, street map, or the grey street map of basemap.at. */
+const baseKey = () => (ui.base === 'plan' ? (ui.grey ? 'grau' : 'plan') : 'luft');
 let tiles = liveTiles.luft;
 
 // District borders of Vienna (Stadt Wien, thinned): loaded once, drawn on request.
@@ -202,6 +206,47 @@ const mapBox = (m) => { const [x0, y0, x1, y1] = m.crop; return lonLatBox([[x0, 
 /** The districts to draw for a view (or for the section of a placed map); null when switched off. */
 const districtsFor = (v, m) => (ui.districts && districtData.length ? districtsIn(v ? viewBox(v) : mapBox(m), districtData, { minShare: 0.004 }) : null);
 /** Says under the switch in which districts the selected area lies (from two on). */
+/** "Do, 3. Dezember" */
+const dayName = (date) => new Date(`${date}T12:00`).toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'long' });
+
+/** Over the map: day and district of the selected map as the headline, the numbers of the day, and
+ *  a small key at the foot of the map. Only touched when something in it changed. */
+let headFor = null;
+function renderHead() {
+  const m = selectedMap();
+  const visits = visibleVisits();
+  const days = [...new Set([...visits, ...visibleDrawings()].map((v) => v.date))].sort().reverse();
+  const n = ui.exShown ? exCounts(ui.exShown) : null;
+  const key = [m?.id, m?.date, m?.affine, districtData.length, !!(m && areas.get(m.id)), visits.length, days.join(), n && JSON.stringify(n), ui.style, ui.mode, JSON.stringify(ui.showEx)].join('|');
+  if (key === headFor) return;
+  headFor = key;
+  let title = 'Dein Gebiet';
+  if (m && !m.affine) title = 'Noch nicht eingepasst';
+  if (m?.affine && districtData.length) {
+    const found = areaOf(m);
+    const inv = found?.found ? invertAffine(m.affine) : null;
+    const inside = inv ? (p) => found.contains(...applyAffine(inv, toMerc(p))) : null;
+    const list = districtsIn(mapBox(m), districtData, { minShare: 0.12, n: 24, inside });
+    if (list.length) title = list.slice(0, 2).map((d) => d.name).join(' · ') + (list.length > 2 ? ` +${list.length - 2}` : '');
+  }
+  $('#headTitle').textContent = title;
+  $('#headDate').textContent = m ? new Date(`${m.date}T12:00`).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Heute';
+  $('#stHouses').textContent = visits.length || '–';
+  $('#stDays').textContent = days.length || '–';
+  $('#stNew').textContent = n ? n.newBuildings : '–';
+  $('#stLift').textContent = n ? n.council : '–';
+  // the key: the shown days in their colours, then the signs of the area info
+  const colors = dayColorMap(days);
+  const short = (d) => new Date(`${d}T12:00`).toLocaleDateString('de-AT', { weekday: 'short', day: 'numeric', month: 'numeric' });
+  const items = days.slice(0, 4).map((d) => { const i = el('i', { class: 'ln' }); i.style.background = colors.get(d); return el('span', {}, i, short(d)); });
+  if (days.length > 4) items.push(el('span', { class: 'more' }, `+${days.length - 4}`));
+  if (n?.newBuildings && ui.showEx.new) items.push(el('span', {}, el('i', { class: 'sym new' }), 'Neubau'));
+  if (n?.dorms && ui.showEx.dorm) items.push(el('span', {}, el('i', { class: 'sym dorm' }, 'S'), 'Heim'));
+  if ((n?.council || n?.councilMaybe) && ui.showEx.council) items.push(el('span', {}, el('i', { class: 'sym council' }), 'Lift'));
+  setChildren($('#mapLegend'), items);
+  $('#mapLegend').hidden = items.length === 0;
+}
+
 let hintFor = null;
 function showDistrictHint() {
   const m = state && selectedMap();
@@ -233,9 +278,10 @@ function redraw() {
     drawScene(ctx, view, {
       tiles, maps: shownMaps(), visits: visibleVisits(), drawings: visibleDrawings(), labels: ui.labels,
       highlightId: ui.selected?.id || ui.hoverId, mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
-      extras: ui.exShown, districts: districtsFor(view),
+      extras: ui.exShown, districts: districtsFor(view), grey: ui.grey, greyShot: ui.grey && ui.greyShot,
     });
     showDistrictHint();
+    renderHead();
     if (ui.draw?.points.length) drawPreview();
     $('#emptyState').hidden = state.maps.length > 0 || state.visits.length > 0 || state.drawings.length > 0;
   });
@@ -582,10 +628,10 @@ function renderMapList() {
   },
     el('img', { src: mapUrl(m), alt: '', loading: 'lazy', decoding: 'async' }),
     el('div', { class: 'meta' },
-      el('span', {}, fmtDate(m.date)),
+      el('span', {}, dayName(m.date)),
       placing.has(m.id)
-        ? el('span', { class: 'chip' }, placing.get(m.id))
-        : el('span', { class: `chip ${m.affine ? 'ok' : 'warn'}` }, m.affine ? 'eingepasst' : 'nicht eingepasst')))));
+        ? el('span', { class: 'state busy' }, placing.get(m.id))
+        : el('span', { class: `state ${m.affine ? 'ok' : 'warn'}` }, m.affine ? 'Eingepasst' : 'Nicht eingepasst')))));
 }
 
 /** A click selects; a second click on the same map right after opens it large. (The list is drawn
@@ -901,6 +947,7 @@ $('#mapFile').addEventListener('change', async (e) => {
   await addMapFiles(files);
 });
 $('#btnEmptyFile').addEventListener('click', () => $('#mapFile').click());
+$('#btnPasteMap').addEventListener('click', () => $('#btnEmptyPaste').click());
 // Leader's screenshots can be dragged from the desktop anywhere onto the map tab; several are added one after another.
 dropTarget($('#tab-map'), addMapFiles);
 onClick($('#btnEmptyPaste'), async () => {
@@ -1078,8 +1125,8 @@ function extraLegendRows(sh) {
 // the tiles of the last pictures stay loaded: a second copy of the same area is ready at once
 let exTiles = null;
 const exportTiles = () => {
-  exTiles ||= { luft: new TileCache(state.assetBase, 'ortho'), plan: new TileCache(state.assetBase, 'map'), overlay: new TileCache(state.assetBase, 'overlay') };
-  return { ortho: exTiles[ui.base], overlay: exTiles.overlay }; // `ortho` = the ground in use (aerial photo or street map)
+  exTiles ||= { luft: new TileCache(state.assetBase, 'ortho'), plan: new TileCache(state.assetBase, 'map'), grau: new TileCache(state.assetBase, 'grey'), overlay: new TileCache(state.assetBase, 'overlay') };
+  return { ortho: exTiles[baseKey()], overlay: exTiles.overlay }; // `ortho` = the ground in use (aerial photo or street map)
 };
 const detailTiles = () => exportTiles();
 // JPEG keeps the aerial photo at 1–2 MB instead of ~9 MB as PNG.
@@ -1090,7 +1137,7 @@ async function infoCardDataUrl(frame = ui.frame) {
   const m = selectedMap();
   if (!m?.affine || !ui.exShown) throw new Error('Erst eine eingepasste Karte mit geladenen Gebietsinfos wählen.');
   await loadMapImage(m);
-  const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: extraLegendRows(ui.exShown), districts: districtsFor };
+  const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: extraLegendRows(ui.exShown), districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot };
   const { canvas: cv } = frame === 'detail'
     ? await renderDetailMap({ ...common, ...detailTiles(), map: shownMaps()[0] })
     : await renderExport({ ...common, tiles: exportTiles().ortho, maps: shownMaps(), frame: 'screenshot' });
@@ -1205,8 +1252,13 @@ $('#showLabels').addEventListener('change', (e) => { ui.labels = e.target.checke
 function showMapOptions() {
   setDrawStyle(ui.style);
   document.documentElement.dataset.draw = ui.style;
-  tiles = liveTiles[ui.base];
+  tiles = liveTiles[baseKey()];
   $('.mapwrap').dataset.base = ui.base;
+  $('#greyMap').checked = ui.grey;
+  $('#btnGrey').classList.toggle('active', ui.grey);
+  $('#btnGrey').setAttribute('aria-pressed', ui.grey);
+  $('#greyShot').checked = ui.greyShot;
+  $('#greyShot').disabled = !ui.grey;
   for (const b of $$('#drawStyle button')) b.classList.toggle('active', b.dataset.draw === ui.style);
   for (const b of $$('#baseMap button')) b.classList.toggle('active', b.dataset.base === ui.base);
   $('#showDistricts').checked = ui.districts;
@@ -1227,6 +1279,18 @@ for (const b of $$('#baseMap button')) {
     state = await fm.setSettings({ baseMap: ui.base });
   });
 }
+async function setGrey(on) {
+  ui.grey = on;
+  showMapOptions();
+  state = await fm.setSettings({ greyMap: ui.grey });
+}
+$('#btnGrey').addEventListener('click', () => setGrey(!ui.grey));
+$('#greyMap').addEventListener('change', (e) => setGrey(e.target.checked));
+$('#greyShot').addEventListener('change', async (e) => {
+  ui.greyShot = e.target.checked;
+  showMapOptions();
+  state = await fm.setSettings({ greyShot: ui.greyShot });
+});
 $('#showDistricts').addEventListener('change', async (e) => {
   ui.districts = e.target.checked;
   redraw();
@@ -1257,7 +1321,7 @@ async function exportPicture({ labels = ui.labels } = {}) {
   const common = {
     visits: shown, drawings, labels, title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
     mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
-    extras: ui.exShown, extraRows: extraLegendRows(ui.exShown), districts: districtsFor,
+    extras: ui.exShown, extraRows: extraLegendRows(ui.exShown), districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot,
   };
   const { canvas: cv, outside } = frame === 'detail'
     ? await renderDetailMap({ ...common, ...detailTiles(), map: maps[0] })
@@ -1427,6 +1491,7 @@ function renderResults() {
   const bad = ui.rows.filter((r) => statusOf(r).cls === 'bad').length;
   $('#resultSummary').textContent = facts(`${n} zum Eintragen`, warn && `${warn} bitte prüfen`, bad && `${bad} nicht gefunden`);
   $('#btnCommit').disabled = n === 0;
+  $('#msgsTitle').textContent = `${n} ${n === 1 ? 'Adresse' : 'Adressen'} gefunden.${warn + bad ? ` ${warn + bad} bitte prüfen.` : ''}`;
 }
 
 /** Transcribed messages (per screenshot) -> rows with looked-up addresses. */
@@ -1865,6 +1930,8 @@ async function init() {
   ui.style = state.settings.drawStyle === 'klassisch' ? 'klassisch' : 'neu';
   ui.base = state.settings.baseMap === 'plan' ? 'plan' : 'luft';
   ui.districts = state.settings.showDistricts === true;
+  ui.grey = state.settings.greyMap === true;
+  ui.greyShot = state.settings.greyShot === true;
   $('#msgDate').value = today();
   showMode();
   showMapOptions();

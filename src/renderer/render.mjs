@@ -118,13 +118,14 @@ export function drawScene(ctx, v, layers) {
   // `project` (mercator -> pixel) draws onto another picture (the team leader's screenshot) instead of the map view.
   const project = layers.project || ((c) => toScreen(v, c));
   if (!layers.project && !layers.labelsOnly) {
-    ctx.fillStyle = layers.tiles?.layer === 'map' ? '#e9e7e2' : '#1d2226';
+    ctx.fillStyle = layers.tiles && layers.tiles.layer !== 'ortho' ? '#e9e7e2' : '#1d2226';
     ctx.fillRect(0, 0, v.w, v.h);
   }
 
   // 1) basemap tiles
   if (layers.tiles && !layers.project) {
     ctx.imageSmoothingQuality = 'high';
+    if (layers.grey) ctx.filter = 'grayscale(1)'; // the option "Karten in Grau": the ground steps back, the lines stand out
     for (const t of tilesForView(v, layers.tileZoom)) {
       const e = layers.tiles.get(t.z, t.x, t.y);
       if (!e.ready) continue;
@@ -134,6 +135,7 @@ export function drawScene(ctx, v, layers) {
       const size = (256 * t.tres) / v.res;
       ctx.drawImage(e.img, Math.floor(sx), Math.floor(sy), Math.ceil(size + 0.5), Math.ceil(size + 0.5));
     }
+    ctx.filter = 'none';
   }
 
   // 2) the team leader's screenshots, warped into place
@@ -146,7 +148,11 @@ export function drawScene(ctx, v, layers) {
     ctx.transform(a / r, -d / r, b / r, -e / r, (c - v.cx) / r + v.w / 2, (v.cy - f) / r + v.h / 2);
     const [x0, y0, x1, y1] = m.crop || [0, 0, m.img.naturalWidth, m.img.naturalHeight];
     ctx.globalAlpha = m.opacity ?? 1;
+    if (layers.greyShot) ctx.filter = 'grayscale(1)';
     ctx.drawImage(m.img, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    ctx.filter = 'none';
+    // his drawn border and lines stay in colour on the grey picture
+    if (layers.greyShot) ctx.drawImage(marksOf(m.img, [x0, y0, x1, y1]), 0, 0);
     if (layers.outline !== false) {
       ctx.globalAlpha = 1;
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
@@ -387,6 +393,13 @@ export function viewForExtent(ext, w, h) {
  * Copies the team leader's own markings (blue/violet border, red/pink lines) out of his screenshot:
  * a picture of the same size that is transparent everywhere else.
  */
+/** The markings of a screenshot, worked out once per picture and crop. */
+function marksOf(img, crop) {
+  const key = crop.join(',');
+  if (img.fmMarks?.key !== key) img.fmMarks = { key, canvas: markingsLayer(img, crop) };
+  return img.fmMarks.canvas;
+}
+
 export function markingsLayer(img, crop) {
   const w = img.naturalWidth, h = img.naturalHeight;
   const c = document.createElement('canvas');
@@ -420,8 +433,8 @@ export function markingsLayer(img, crop) {
  * (basemap.at), his own markings copied over, plus optional visits and area info. No phone buttons.
  * The scale is chosen so that the street names are drawn at their natural size (zoom 17).
  */
-export async function renderDetailMap({ ortho, overlay, map, visits = [], drawings = [], labels, mode, segments, unmatched, extras = null, extraRows = [], title, maxSide = 4000, districts = null }) {
-  const plan = ortho.layer === 'map'; // the street map carries its own names
+export async function renderDetailMap({ ortho, overlay, map, visits = [], drawings = [], labels, mode, segments, unmatched, extras = null, extraRows = [], title, maxSide = 4000, districts = null, grey = false }) {
+  const plan = ortho.layer !== 'ortho'; // the street map carries its own names
   const [x0, y0, x1, y1] = map.crop;
   const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => applyAffine(map.affine, p));
   const ext = { minX: Math.min(...pts.map((p) => p[0])), maxX: Math.max(...pts.map((p) => p[0])), minY: Math.min(...pts.map((p) => p[1])), maxY: Math.max(...pts.map((p) => p[1])) };
@@ -439,11 +452,11 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
-  drawScene(ctx, v, { tiles: ortho, maps: [] });
+  drawScene(ctx, v, { tiles: ortho, maps: [], grey });
   // street and lane names
-  if (!plan) drawScene(ctx, v, { tiles: overlay, labelsOnly: true, tileZoom: labelZoom });
+  if (!plan) drawScene(ctx, v, { tiles: overlay, labelsOnly: true, tileZoom: labelZoom, grey });
   // his markings (area border, earlier days), warped into place
-  const marks = markingsLayer(map.img, map.crop);
+  const marks = marksOf(map.img, map.crop);
   const [a, b, c, d, e, f] = map.affine;
   ctx.save();
   ctx.setTransform(a / res, -d / res, b / res, -e / res, (c - v.cx) / res + w / 2, (v.cy - f) / res + h / 2);
@@ -549,7 +562,7 @@ const legendRows = (colors, visits, drawings) => [...colors.entries()].map(([dat
  *   frame 'screenshot':   only the team leader's screenshot with the lines drawn on it (like he does by hand).
  * @returns {Promise<{canvas, outside}>} outside = visits that do not fit on the screenshot
  */
-export async function renderExport({ tiles, maps, visits, drawings = [], labels, title, mode, segments, unmatched, frame = 'surroundings', maxSide = 2000, extras = null, extraRows = [], districts = null }) {
+export async function renderExport({ tiles, maps, visits, drawings = [], labels, title, mode, segments, unmatched, frame = 'surroundings', maxSide = 2000, extras = null, extraRows = [], districts = null, grey = false, greyShot = false }) {
   if (frame === 'screenshot') {
     const m = maps[0];
     if (!m?.affine || !m.img) throw new Error('Für „nur Screenshot“ zuerst eine eingepasste Karte wählen.');
@@ -560,7 +573,10 @@ export async function renderExport({ tiles, maps, visits, drawings = [], labels,
     canvas.height = Math.round(H * k);
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
+    if (greyShot) ctx.filter = 'grayscale(1)';
     ctx.drawImage(m.img, 0, 0, canvas.width, canvas.height);
+    ctx.filter = 'none';
+    if (greyShot) ctx.drawImage(marksOf(m.img, m.crop), 0, 0, canvas.width, canvas.height);
     const inv = invertAffine(m.affine);
     const project = (c) => { const q = applyAffine(inv, c); return [q[0] * k, q[1] * k]; };
     const [x0, y0, x1, y1] = m.crop;
@@ -599,14 +615,14 @@ export async function renderExport({ tiles, maps, visits, drawings = [], labels,
   const ctx = canvas.getContext('2d');
   // Sizes relative to the image so that points and legend stay readable after WhatsApp shrinks it.
   const s = Math.max(1, Math.max(w, h) / 1000);
-  const colors = drawScene(ctx, v, { tiles, maps, visits, drawings, labels, mode, segments, unmatched, pointRadius: 6 * s, lineWidth: 6 * s, extras, extraScale: s, districts: districts?.(v), districtScale: s * 1.3 });
+  const colors = drawScene(ctx, v, { tiles, maps, grey, greyShot, visits, drawings, labels, mode, segments, unmatched, pointRadius: 6 * s, lineWidth: 6 * s, extras, extraScale: s, districts: districts?.(v), districtScale: s * 1.3 });
   drawLegend(ctx, { rows: legendRows(colors, visits, drawings), extraRows, title, mode, s, x: 16 * s, bottom: h - 16 * s });
   ctx.save();
   ctx.font = `${Math.round(12 * s)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
   ctx.textAlign = 'right';
   ctx.lineWidth = 3 * s;
-  ctx.strokeStyle = tiles.layer === 'map' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.55)';
-  ctx.fillStyle = tiles.layer === 'map' ? '#231f1e' : 'rgba(255,255,255,0.9)';
+  ctx.strokeStyle = tiles.layer !== 'ortho' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.55)';
+  ctx.fillStyle = tiles.layer !== 'ortho' ? '#231f1e' : 'rgba(255,255,255,0.9)';
   ctx.strokeText('Karte: basemap.at', w - 8 * s, h - 8 * s);
   ctx.fillText('Karte: basemap.at', w - 8 * s, h - 8 * s);
   ctx.restore();
