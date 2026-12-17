@@ -279,4 +279,4 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
 - **Nachtrag: Geräterahmen.** Handy und Tablet sind in CSS gezeichnet, in den Proportionen heutiger Geräte
   (Metallkante, Kamera-Insel, Tasten, Statusleiste, Griffleiste). Vorlage für Maße: devices.css von
   picturepan2 (MIT), neu geschrieben und mit der Breite skalierend (Container-Einheiten). Das Tablet zeigt
-  die App im Querformat; dafür nimmt `abend.mjs` zusätzlich „Tablet-quer“ auf und prüft es (15 Prüfungen).
+  die App im Querformat; dafür nimmt `abend.mjs` zusätzlich „Tablet-quer“ (1194 × 834) auf und prüft es (15 Prüfungen).
