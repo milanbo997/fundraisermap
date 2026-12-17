@@ -208,6 +208,7 @@ async function runView(id) {
       rest.textContent = err.message; return; // e.g. no connection for a moment: keep asking
     }
     if (mine !== shown) return;
+    $('#signOut').hidden = false;
     if (run.status === 'fertig') { stopPolling(); return doneView(run).catch(fail); }
     if (run.status === 'fehler') {
       stopPolling();

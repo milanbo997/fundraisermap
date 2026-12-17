@@ -82,7 +82,7 @@ ul.plain .btn { width: auto; min-height: 44px; min-width: 44px; padding: 8px 14p
 #toast { position: fixed; left: 16px; right: 16px; bottom: calc(150px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 608px; background: var(--accent); color: var(--on-accent); padding: 12px 16px; border-radius: 12px; text-align: center; }
 
 /* tablet and PC: more air, the picture beside the text */
-@media (min-width: 900px) {
+@media (min-width: 720px) {
   main { max-width: 1040px; }
   .two { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 20px; align-items: start; }
   .actions { position: static; background: none; padding: 0; margin-top: 14px; }

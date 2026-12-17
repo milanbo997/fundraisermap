@@ -251,6 +251,8 @@ for (const [name, opts] of [['iPhone', devices['iPhone 14']], ['Tablet', devices
     await p.getByRole('button', { name: 'Zur Startseite' }).waitFor();
     await p.waitForFunction(() => document.querySelector('img.result')?.complete);
     assert.ok(await noSideScroll(p), 'result');
+    assert.ok(await p.getByRole('button', { name: 'Abmelden' }).isVisible(), 'sign-out is reachable');
+    if (name !== 'iPhone') { const list = await p.locator('.two > div').first().boundingBox(), pic = await p.locator('img.result').boundingBox(); assert.ok(pic.x > list.x + list.width - 1, 'list and map side by side'); }
     for (const b of await p.locator('.btn, .pick').all()) { const box = await b.boundingBox(); assert.ok(box.height >= 44 && box.width >= 44, `Knopf ${Math.round(box.width)} × ${Math.round(box.height)}`); }
     await p.screenshot({ path: path.join(out, `8-${name}-ergebnis.png`) });
     await ctx.close();
