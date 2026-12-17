@@ -104,9 +104,12 @@ const cropCenter = (affine, crop) => toLonLat(applyAffine(affine, [(crop[0] + cr
  *   2. orthophoto tiles around the hint – a small area, since the place is roughly known –,
  *      then around `center` (the current view) and Vienna.
  * @param hint Promise of { center: [lon, lat] } | null
+ * @param hintMore () => Promise of the same, read a second time and thoroughly (asked only if needed)
+ * @param onRough called with [lon, lat] as soon as the place is roughly known
  * @param refs [{ load: () => Promise<img>, crop, affine }] earlier georeferenced maps, most recent first
  * @returns {Promise<{affine, inliers, via, confirmed?, approx?}>}
  */
+let running = 0; // placements going on right now (they share the processor cores)
 // Whole-picture comparison (see georef-worker.js): how alike the map and the aerial photo must be.
 // Right placements score 0.35-0.40 and about twice the next best direction; wrong ones about 0.1.
 const WHOLE_MIN = 0.22; // below: not found
@@ -117,91 +120,141 @@ const WHOLE_AHEAD = 1.5;
  * @param area { center: [lon, lat], radiusM } search only there with the whole-picture comparison
  *             (the user chose a district)
  */
-export async function autoGeoref({ img, crop, center, hint = null, area = null, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
+export async function autoGeoref({ img, crop, center, hint = null, hintMore = null, onRough = () => {}, area = null, assetBase, refs = [], radiusM = 1300, onProgress = () => {} }) {
   const shot = imageData(img);
+  const t0 = performance.now();
+  const mark = (what) => { if (globalThis.FM_DEBUG) console.error(`DBG ${((performance.now() - t0) / 1000).toFixed(1)} s ${what}`); };
   const worker = new Worker(new URL('./georef-worker.js', import.meta.url));
   /** Plausible matches of the screenshot (tried at several sizes) inside `ref`, best first. */
   let stuck = false; // the matcher did not answer: nothing more is asked of it
-  const match = (ref, refCrop, scales, minScale, maxScale, minCells = 0, minInliers = MIN_INLIERS) => new Promise((resolve) => {
+  const match = (ref, refCrop, scales, minScale, maxScale, minCells = 0, minInliers = MIN_INLIERS, w = worker) => new Promise((resolve) => {
     if (stuck) { resolve([]); return; }
     // never wait forever for the matcher: the map would stay "wird eingepasst …" and block the queue
-    const timer = setTimeout(() => { stuck = true; worker.terminate(); resolve([]); }, 150000);
-    worker.onmessage = (ev) => {
+    const timer = setTimeout(() => { if (w === worker) stuck = true; w.terminate(); resolve([]); }, 150000);
+    w.onmessage = (ev) => {
       if (ev.data.progress) return;
       clearTimeout(timer);
       const ok = (ev.data.results || []).filter((r) => r.inliers >= minInliers && r.cells >= minCells && plausible(r.affine, minScale, maxScale));
       resolve(ok.sort((x, y) => y.inliers - x.inliers));
     };
-    worker.onerror = () => { clearTimeout(timer); resolve([]); };
+    w.onerror = () => { clearTimeout(timer); resolve([]); };
     const copy = new Uint8ClampedArray(shot.data);
-    worker.postMessage(
+    w.postMessage(
       { shot: { data: copy, width: shot.width, height: shot.height }, mosaic: { data: ref.data, width: ref.width, height: ref.height }, crop, refCrop, scales },
       [copy.buffer, ref.data.buffer],
     );
   });
-  /** Whole-picture comparison of the map with an aerial mosaic; `o` see denseSearch in the worker. */
-  const dense = (ref, o, say) => new Promise((resolve) => {
-    if (stuck) { resolve([]); return; }
-    const timer = setTimeout(() => { stuck = true; worker.terminate(); resolve([]); }, 900000); // the largest district takes about 12 minutes
-    worker.onmessage = (ev) => {
-      if (typeof ev.data.progress === 'number') { if (say) onProgress(`${say} ${Math.round(ev.data.progress * 100)} %`); return; }
+  // The whole-picture comparison is spread over several processor cores: each worker takes a share of
+  // the directions. Maps placed at the same time share the cores.
+  const pool = [worker];
+  const coresNow = () => Math.max(1, Math.min(4, Math.floor(((navigator.hardwareConcurrency || 2) - 1) / Math.max(1, running))));
+  // the workers start OpenCV (1-2 s) while Claude is still reading the map
+  const warmUp = () => { while (pool.length < coresNow()) pool.push(new Worker(new URL('./georef-worker.js', import.meta.url))); for (const w of pool) w.postMessage({ warm: true }); };
+  const turn = (p, q) => { const d = Math.abs(p - q) % 360; return Math.min(d, 360 - d); };
+  const denseOn = (w, ref, o, onShare) => new Promise((resolve) => {
+    const timer = setTimeout(() => { stuck = true; for (const x of pool) x.terminate(); resolve([]); }, 900000); // the largest district takes about 12 minutes
+    w.onmessage = (ev) => {
+      if (typeof ev.data.progress === 'number') { onShare(ev.data.progress); return; }
       if (ev.data.progress) return;
       clearTimeout(timer);
       resolve(ev.data.dense || []);
     };
-    worker.onerror = () => { clearTimeout(timer); resolve([]); };
+    w.onerror = () => { clearTimeout(timer); resolve([]); };
     const copy = new Uint8ClampedArray(shot.data);
-    worker.postMessage({ dense: o, shot: { data: copy, width: shot.width, height: shot.height }, mosaic: { data: ref.data, width: ref.width, height: ref.height }, crop }, [copy.buffer, ref.data.buffer]);
+    w.postMessage({ dense: o, shot: { data: copy, width: shot.width, height: shot.height }, mosaic: ref, crop }, [copy.buffer, ref.data.buffer]);
   });
+  /** Whole-picture comparison of the map with an aerial mosaic; `o` see denseSearch in the worker. */
+  const dense = async (ref, o, say) => {
+    if (stuck) return [];
+    const n = o.angles.length >= 3 ? Math.min(coresNow(), o.angles.length) : 1;
+    while (pool.length < n) pool.push(new Worker(new URL('./georef-worker.js', import.meta.url)));
+    const share = new Array(n).fill(0);
+    const parts = await Promise.all(Array.from({ length: n }, (_, k) => {
+      // every worker gets its own copy of the aerial picture (the last one the original)
+      const data = k < n - 1 ? new Uint8ClampedArray(ref.data) : ref.data;
+      const mine = { ...o, angles: o.angles.filter((_, i) => i % n === k), top: Math.max(3, o.top || 3) };
+      return denseOn(pool[k], { data, width: ref.width, height: ref.height }, mine, (p) => {
+        share[k] = p;
+        if (say) onProgress(`${say} ${Math.round((share.reduce((a, b) => a + b, 0) / n) * 100)} %`);
+      });
+    }));
+    // best first; then only directions/sizes clearly different from the ones before (as in the worker)
+    const picked = [];
+    for (const c of parts.flat().sort((a, b) => b.score - a.score)) {
+      if (picked.some((q) => turn(q.angle, c.angle) <= 15 && Math.abs(c.scale / q.scale - 1) <= 0.2)) continue;
+      picked.push(c);
+      if (picked.length >= (o.top || 3)) break;
+    }
+    return picked;
+  };
   const steps = (from, to, by) => Array.from({ length: Math.round((to - from) / by) + 1 }, (_, i) => from + i * by);
+  const mid = [(crop[0] + crop[2]) / 2, (crop[1] + crop[3]) / 2];
+  const halfDiag = Math.hypot(crop[2] - crop[0], crop[3] - crop[1]) / 2;
+  const pixelOf = (lonlat, mo, z) => { const [tx, ty] = tileXY(toMerc(lonlat), z); return [(tx - mo.tx0) * 256, (ty - mo.ty0) * 256]; };
+  // [template width, angle step, size step, metres around, angle steps each way, size steps each way]
+  const EXACT = [[200, 1, 1.012, 400, 3, 4], [440, 0.25, 1.004, 150, 3, 4]];
+  // after a placement by street names, which is right to 10-30 m already: far fewer tries
+  const EXACT_NEAR = [[200, 1, 1.012, 150, 2, 3], [440, 0.3, 1.005, 60, 1, 2]];
   /**
-   * Looks for the map within `aroundM` metres of `at`: first roughly in all directions and sizes,
-   * then twice more exactly around the best. null if nothing stands out.
+   * Compares the map exactly with the aerial photo around a placement that is roughly right.
+   * @param start { affine (to mercator), angle (degrees), scale (metres per picture pixel) }
+   * @returns {Promise<{ affine, score } | null>} score about 0.35 where the map really is, about 0.1 elsewhere
+   */
+  async function exact(start, stages = EXACT) {
+    let { affine, angle, scale } = start;
+    let score = 0;
+    for (const [tw, da, ds, dist, na, ns] of stages) {
+      const mc = toLonLat(applyAffine(affine, mid));
+      const ground = groundScale(mc[1]);
+      const m2 = await orthoMosaic(assetBase, 15, toMerc(mc), (halfDiag * scale + dist + 300) / ground);
+      mark(`exact ${tw}: mosaic ${m2.data.width}x${m2.data.height}`);
+      const r = await dense(m2.data, {
+        angles: steps(-na, na, 1).map((i) => angle + i * da), scales: steps(-ns, ns, 1).map((i) => scale * ds ** i),
+        tw, maxDist: dist + halfDiag * scale, hint: pixelOf(mc, m2, 15), resM: (TILE_RES0 / 2 ** 15) * ground, top: 1,
+      });
+      if (!r.length) return null;
+      ({ angle, scale, score } = r[0]);
+      affine = mosaicAffineToMerc(r[0].affine, 15, m2.tx0, m2.ty0);
+      if (tw === 200 && stages.length > 1 && score < 0.12) return null; // clearly not here: the last, slowest step is not needed
+    }
+    return { affine, score };
+  }
+  /**
+   * Looks for the map within `aroundM` metres of `at`: roughly in all directions and sizes, then
+   * exactly around the best. Most screenshots are (nearly) north-up, so those directions come first;
+   * only if the map is not found that way, all others are tried. null if nothing stands out.
    * @returns {Promise<{ affine, score, ahead } | null>}
    */
   async function wholePicture(at, aroundM, say) {
     const ground = groundScale(at[1]);
-    const pixelOf = (lonlat, mo, z) => { const [tx, ty] = tileXY(toMerc(lonlat), z); return [(tx - mo.tx0) * 256, (ty - mo.ty0) * 256]; };
-    const resM = (z) => (TILE_RES0 / 2 ** z) * ground;
     const z = aroundM > 2600 ? 14 : 15; // a whole district: coarser tiles are enough for the rough search
-    const m = await orthoMosaic(assetBase, z, toMerc(at), (aroundM + 2800) / ground);
+    const resM = (TILE_RES0 / 2 ** z) * ground;
     const scales = [];
     for (let g = 0.6; g <= 5; g *= 1.04) scales.push(g);
-    const rough = await dense(m.data, { angles: steps(0, 357, 3), scales, tw: 64, maxDist: aroundM, hint: pixelOf(at, m, z), resM: resM(z), top: 2 }, say);
-    if (!rough.length || rough[0].score < 0.15) return null;
-    // The rough search often has two directions close together; only the exact comparison tells them
-    // apart (right: about 0.35, wrong: about 0.1). So the best two are both looked at exactly.
-    const mid = [(crop[0] + crop[2]) / 2, (crop[1] + crop[3]) / 2];
-    const halfDiag = Math.hypot(crop[2] - crop[0], crop[3] - crop[1]) / 2;
-    const exact = async (start) => {
-      let c = start;
-      let affine = mosaicAffineToMerc(c.affine, z, m.tx0, m.ty0);
-      for (const [tw, da, ds, dist] of [[200, 1, 1.012, 400], [440, 0.25, 1.004, 150]]) {
-        const mc = toLonLat(applyAffine(affine, mid));
-        const m2 = await orthoMosaic(assetBase, 15, toMerc(mc), (halfDiag * c.scale + dist + 300) / ground);
-        const r = await dense(m2.data, {
-          angles: steps(-3, 3, 1).map((i) => c.angle + i * da), scales: steps(-4, 4, 1).map((i) => c.scale * ds ** i),
-          tw, maxDist: dist + halfDiag * c.scale, hint: pixelOf(mc, m2, 15), resM: resM(15), top: 1,
-        });
-        if (!r.length) return null;
-        [c] = r;
-        affine = mosaicAffineToMerc(c.affine, 15, m2.tx0, m2.ty0);
-        if (tw === 200 && c.score < 0.12) return null; // clearly not here: the last, slowest step is not needed
-      }
-      return { affine, score: c.score };
-    };
-    if (say) onProgress('Genaue Lage wird bestimmt …');
+    const northUp = steps(-12, 12, 3).map((a) => (a + 360) % 360);
+    const passes = [northUp, steps(0, 357, 3).filter((a) => !northUp.includes(a))];
     const tries = [];
-    for (const start of rough.slice(0, 2)) {
-      if (start.score < Math.max(0.15, rough[0].score * 0.8)) break; // far behind the best: not worth the time
-      const e = await exact(start);
-      if (e) tries.push(e);
-      if (e && e.score >= WHOLE_SURE && rough.indexOf(start) === 0 && rough[0].score / Math.max(0.01, rough[1]?.score || 0) >= WHOLE_AHEAD) break; // clear already
+    let roughBest = [];
+    for (const [n, angles] of passes.entries()) {
+      // the worker takes the picture data over, so each pass needs its own mosaic (tiles come from the cache)
+      const m = await orthoMosaic(assetBase, z, toMerc(at), (aroundM + 2800) / ground);
+      const rough = await dense(m.data, { angles, scales, tw: 64, maxDist: aroundM, hint: pixelOf(at, m, z), resM, top: 2 }, say);
+      roughBest = [...roughBest, ...rough].sort((a, b) => b.score - a.score);
+      if (say) onProgress('Genaue Lage wird bestimmt …');
+      for (const start of rough.slice(0, 2)) {
+        if (start.score < Math.max(0.15, rough[0].score * 0.8)) break; // far behind the best: not worth the time
+        const e = await exact({ affine: mosaicAffineToMerc(start.affine, z, m.tx0, m.ty0), angle: start.angle, scale: start.scale });
+        if (e) tries.push(e);
+        if (e && e.score >= WHOLE_SURE) break;
+      }
+      tries.sort((a, b) => b.score - a.score);
+      // found beyond doubt (a wrong place scores about 0.1): the other directions need not be tried
+      if (tries[0]?.score >= WHOLE_SURE) return { affine: tries[0].affine, score: tries[0].score, ahead: Math.max(WHOLE_AHEAD, tries[0].score / Math.max(0.01, tries[1]?.score || 0.12)) };
+      if (n === 0 && say) onProgress(say);
     }
-    tries.sort((a, b) => b.score - a.score);
     if (!tries.length || tries[0].score < WHOLE_MIN) return null;
     // how far ahead of the next best direction: after the exact look if there was one, else from the rough search
-    const ahead = tries[1] ? tries[0].score / Math.max(0.01, tries[1].score) : rough[0].score / Math.max(0.01, rough[1]?.score || 0.01);
+    const ahead = tries[1] ? tries[0].score / Math.max(0.01, tries[1].score) : roughBest[0].score / Math.max(0.01, roughBest[1]?.score || 0.01);
     return { affine: tries[0].affine, score: tries[0].score, ahead };
   }
 
@@ -237,30 +290,116 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
     if (cand.inliers < MIN_INLIERS && !cand.confirmed) return;
     found.push(cand);
   };
+  running++;
   try {
-    // Where the street names on the map are (Claude takes a few seconds; never wait forever).
-    if (hint) onProgress('Lese die Straßennamen auf der Karte …');
+    // While Claude reads the names on the map (a few seconds), the newest earlier maps are compared
+    // already: leaders often send the same area again, and then the answer is there at once.
+    const refMatches = new Map(); // ref -> its matches
+    const matchRef = async (ref, w = worker) => {
+      if (refMatches.has(ref)) return;
+      const refImg = await ref.load().catch(() => null);
+      const rs = refImg ? await match(imageData(refImg), ref.crop, [1, 2, 0.5], 0.2, 5, MIN_CELLS_EARLIER, MIN_INLIERS, w) : [];
+      if (!refMatches.has(ref)) refMatches.set(ref, rs);
+    };
+    warmUp();
+    let hintThere = !hint;
+    // on a worker of its own: if the street names are enough, the placement does not wait for this
+    const earlyWorker = area || !hint || !refs.length ? null : new Worker(new URL('./georef-worker.js', import.meta.url));
+    if (earlyWorker) pool.push(earlyWorker); // (only so that it is closed at the end; it gets no share of the search)
+    const early = earlyWorker ? (async () => { for (const ref of refs.slice(0, 2)) { if (hintThere) break; await matchRef(ref, earlyWorker); } })() : Promise.resolve();
+    if (hint) onProgress('Lese die Namen auf der Karte …');
     near = hint ? await within(hint, 90000) : null;
-    labels = prepareLabels(near?.labels);
-    // Where the labels alone put the map: a better middle for the aerial search than the addresses
-    // (house number 1 is where a street starts, not where the map is).
-    fromLabels = fitFromLabels(labels);
-    const labelCenter = fromLabels ? cropCenter(fromLabels.affine, crop) : null;
-    // The whole picture against the aerial photo, around the street names (or in the district the
-    // user chose). Clearly found and not against the street names: done, without the slower search.
-    // Other names on the map: stations, quarters ("Sonnwendviertel"), parks, estates, hotels, restaurants.
-    // They tell the place when street names are missing, and check a placement like the street names do.
-    let placeCenter = null;
-    if (near?.placesRead?.length) {
-      const r = resolvePlaces(near.placesRead, await loadPlaces(), labelCenter || near.center || null);
-      places = r.places;
-      placeCenter = r.center;
+    hintThere = true;
+    mark('names read');
+    // enough street names: they place the map faster than the comparison with earlier maps would end
+    if (earlyWorker && fitFromLabels(prepareLabels(near?.labels))) { earlyWorker.terminate(); pool.splice(pool.indexOf(earlyWorker), 1); } else await early;
+    mark('early maps compared');
+    let labelCenter = null;
+    /** Takes over what was read from the map: street labels, other places, postcode. */
+    const takeHint = async () => {
+      labels = prepareLabels(near?.labels);
+      // Where the labels alone put the map: a better middle for the aerial search than the addresses
+      // (house number 1 is where a street starts, not where the map is).
+      fromLabels = fitFromLabels(labels);
+      labelCenter = fromLabels ? cropCenter(fromLabels.affine, crop) : null;
+      // Other names on the map: stations, quarters ("Sonnwendviertel"), parks, estates, hotels, restaurants.
+      // They tell the place when street names are missing, and check a placement like the street names do.
+      let placeCenter = null;
+      places = [];
+      if (near?.placesRead?.length) {
+        const r = resolvePlaces(near.placesRead, await loadPlaces(), labelCenter || near.center || null);
+        places = r.places;
+        placeCenter = r.center;
+      }
+      at = near?.center || placeCenter;
+    };
+    await takeHint();
+    // Neither streets nor places tell where the map is: Claude reads once more, thoroughly (slower).
+    let readTwice = false;
+    const readMore = async () => {
+      if (readTwice || !hintMore) return false;
+      readTwice = true;
+      onProgress('Lese die Karte noch einmal gründlich …');
+      const more = await within(hintMore(), 120000);
+      if (!more) return false;
+      near = {
+        ...(near || {}), ...more,
+        center: near?.center || more.center,
+        labels: more.labels?.length > (near?.labels?.length || 0) ? more.labels : near?.labels,
+        placesRead: [...(near?.placesRead || []), ...(more.placesRead || [])],
+        postcode: near?.postcode || more.postcode, districtRead: near?.districtRead || more.districtRead,
+      };
+      await takeHint();
+      return true;
+    };
+    if (!area && !at) await readMore();
+    if (at || labelCenter) onRough(labelCenter || at); // the area info can be loaded meanwhile
+    const takeRefMatches = () => {
+      for (const [ref, rs] of refMatches) {
+        if (ref.taken) continue;
+        ref.taken = true;
+        for (const r of rs) {
+          const cand = { affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' };
+          if (!at || kmApart(at, cropCenter(cand.affine, crop)) <= 2) add(cand);
+        }
+      }
+    };
+    const finish = () => { const b = best(); return b.inliers < MIN_INLIERS ? { ...b, approx: true } : b; };
+    if (!area) {
+      // 1. an earlier map of the same area matched while Claude was reading
+      takeRefMatches();
+      if (done()) return finish();
+      mark('start street-name placement');
+      // 2. Enough street names: they give place, direction and size to 10-30 m; one exact comparison
+      //    with the aerial photo around that does the rest, without the long search.
+      if (fromLabels) {
+        onProgress('Lage aus den Straßennamen – genauer Abgleich mit dem Luftbild …');
+        const [a, b, , d] = fromLabels.affine;
+        const start = { affine: fromLabels.affine, angle: (Math.atan2(b, a) * 180) / Math.PI, scale: Math.hypot(a, d) * groundScale(labelCenter[1]) };
+        let e = await exact(start, EXACT_NEAR);
+        if (!e || e.score < WHOLE_MIN) e = await exact(start); // not found that close: look a bit wider
+        mark(`exact after street names: ${e ? e.score.toFixed(2) : 'nothing'}`);
+        if (e && e.score >= WHOLE_MIN && !contradicts(e.affine, labels) && !placesAgainst(e.affine)) {
+          return { affine: e.affine, inliers: 0, score: e.score, via: 'Gesamtbild', confirmed: true, approx: false };
+        }
+      }
+      // 3. earlier maps near the place (others cannot match and only cost time; a "match" with one
+      //    far away would be wrong anyway: Google Maps looks the same everywhere)
+      const candidates = at
+        ? refs.map((r) => ({ r, km: kmApart(at, cropCenter(r.affine, r.crop)) })).filter((x) => x.km <= 2).sort((x, y) => x.km - y.km).map((x) => x.r).slice(0, 2)
+        : refs.slice(0, 3);
+      for (const [i, ref] of candidates.entries()) {
+        if (refMatches.has(ref)) continue;
+        onProgress(`Vergleich mit früherer Karte ${i + 1} …`);
+        await matchRef(ref);
+        takeRefMatches();
+        if (done()) return finish();
+      }
     }
-    at = near?.center || placeCenter;
     // Nothing tells the place, but a postcode or district name stands on the map: search that district.
     district = !area && !at && near ? districtFromText({ postcode: near.postcode, district: near.districtRead }) : null;
-    // The whole picture against the aerial photo, around the street names (or in the district the
-    // user chose). Clearly found and not against the street names: done, without the slower search.
+    // 4. The whole picture against the aerial photo, around the names (or in the district the user
+    //    chose). Clearly found and not against the names: done, without the slower search.
     if (area || at || district) {
       const say = area ? 'Suche im gewählten Bezirk …'
         : district ? `Suche im ${district.nr}. Bezirk (${district.name}), der auf der Karte steht …`
@@ -281,23 +420,8 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
       }
       if (whole && !whole.approx) return whole;
     }
-    // Earlier maps: only those near the street names (others cannot match and only cost time;
-    // a "match" with one far away would be wrong anyway: Google Maps looks the same everywhere).
-    const candidates = at
-      ? refs.map((r) => ({ r, km: kmApart(at, cropCenter(r.affine, r.crop)) })).filter((x) => x.km <= 2).sort((a, b) => a.km - b.km).map((x) => x.r).slice(0, 2)
-      : refs.slice(0, 3);
-    for (const [i, ref] of candidates.entries()) {
-      onProgress(`Vergleich mit früherer Karte ${i + 1} …`);
-      const refImg = await ref.load().catch(() => null);
-      if (!refImg) continue;
-      for (const r of await match(imageData(refImg), ref.crop, [1, 2, 0.5], 0.2, 5, MIN_CELLS_EARLIER)) {
-        add({ affine: composeAffine(ref.affine, r.affine), inliers: r.inliers, via: 'frühere Karte' });
-      }
-      if (done()) break;
-    }
-    if (at) {
-      for (let i = found.length - 1; i >= 0; i--) if (kmApart(at, cropCenter(found[i].affine, crop)) > 2) found.splice(i, 1);
-    }
+    // too few street names for a placement by them alone: a second, thorough reading may find more
+    if (!whole && !fromLabels) await readMore();
     // Where to search the aerial photo: where the street names put the map (then nowhere else – a
     // search all over Vienna would only cost minutes), else around the streets found, else around
     // the current view and then all over Vienna.
@@ -322,7 +446,8 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
       }
     }
   } finally {
-    worker.terminate();
+    running--;
+    for (const w of pool) w.terminate();
   }
   let result = best();
   if (result && result.inliers < MIN_INLIERS) result = { ...result, approx: true }; // weak match: to be checked

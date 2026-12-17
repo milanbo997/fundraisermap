@@ -41,7 +41,8 @@ const api = {
   claudeCodeStatus: async () => ({ ok: true, version: '2.1.347', path: '/usr/bin/claude' }),
   // HINT=lon,lat: where the street names on a map are (as Claude + address service would say)
   // HINT=lon,lat or HINT=<picture width>:lon,lat;<width>:lon,lat (per picture); answers after ~4 s like Claude
-  locateMap: async (id) => {
+  locateMap: async (id, opts) => {
+    if (opts?.thorough) return null; // the second, thorough reading: nothing more in the test
     if (process.env.LOCATE) {
       // LOCATE=<json file> {"<map date>": {center, labels:[{street,x,y}]}} – real answers recorded earlier
       const e = JSON.parse(fs.readFileSync(process.env.LOCATE, 'utf8'))[db.maps.find((m) => m.id === id)?.date];
@@ -173,6 +174,7 @@ async function route(r) {
   const scale = Number(process.env.SCALE || 1);
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale });
+  if (process.env.DEBUG_TIMES) await page.addInitScript(() => { globalThis.FM_DEBUG = true; });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('[browser]', m.type(), m.text()); });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   page.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });

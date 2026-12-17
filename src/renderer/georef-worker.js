@@ -109,6 +109,7 @@ async function denseSearch({ shot, mosaic, crop, dense: o }) {
 }
 
 self.onmessage = async (ev) => {
+  if (ev.data.warm) { await cvReady().catch(() => {}); return; } // start OpenCV ahead of the first task
   if (ev.data.dense) { await denseSearch(ev.data); return; }
   const { shot, mosaic, crop, refCrop, scales = [1], fast = 7, equalize = true } = ev.data;
   const trash = [];

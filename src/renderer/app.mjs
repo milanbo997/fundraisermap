@@ -834,6 +834,9 @@ async function placeMap(m, { quiet = false, area = null } = {}) {
       .map((x) => ({ crop: x.crop, affine: x.affine, load: () => loadMapImage(x) }));
     const res = await autoGeoref({
       img, crop: m.crop, center: toLonLat([view.cx, view.cy]), hint, area, assetBase: state.assetBase, refs,
+      hintMore: state.claudeReady ? () => fm.locateMap(m.id, { thorough: true }).catch(() => null) : null,
+      // the place is roughly known: the area info (new buildings) is fetched while the map is being placed
+      onRough: ([lon, lat]) => { fm.areaLayers([lon - 0.016, lat - 0.011, lon + 0.016, lat + 0.011]).catch(() => {}); },
       onProgress: progress,
     });
     georefs.delete(m.id);

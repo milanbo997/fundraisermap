@@ -61,12 +61,22 @@ async function newBuildings(fetchFn, [minLon, minLat, maxLon, maxLat]) {
   const res = 1.0; // mercator metres per pixel
   const w = Math.min(2048, Math.ceil((x1 - x0) / res)), h = Math.min(2048, Math.ceil((y1 - y0) / res));
   const bbox = `${x0},${y0},${x1},${y1}`;
-  const map = await fetchFn(`${GWR}?${new URLSearchParams({
+  const mapUrl = `${GWR}?${new URLSearchParams({
     service: 'WMS', version: '1.3.0', request: 'GetMap', layers: 'GWR_NEUERRICHTUNGEN', styles: '',
     crs: 'EPSG:3857', bbox, width: String(w), height: String(h), format: 'image/png', transparent: 'true',
-  })}`);
-  if (!map.ok) throw new Error(`Statistik Austria antwortet mit ${map.status}`);
-  const { dots } = dotsInPng(Buffer.from(await map.arrayBuffer()));
+  })}`;
+  let dots;
+  for (let i = 1; ; i++) {
+    try {
+      const map = await fetchFn(mapUrl);
+      if (!map.ok) throw new Error(`Statistik Austria antwortet mit ${map.status}`);
+      ({ dots } = dotsInPng(Buffer.from(await map.arrayBuffer())));
+      break;
+    } catch (err) {
+      if (i >= 3) throw err;
+      await sleep(600 * i);
+    }
+  }
   const found = new Map();
   // one small feature query per dot (the service allows up to 10 results per query), four at a time
   let next = 0;
@@ -83,7 +93,7 @@ async function newBuildings(fetchFn, [minLon, minLat, maxLon, maxLat]) {
       if (found.has(f.id) || !f.geometry?.coordinates) continue;
       const [lon, lat] = toLonLat(f.geometry.coordinates);
       found.set(f.id, {
-        lon, lat,
+        id: f.id, lon, lat,
         status: p.BAUSTATUS === 'F' ? 'fertiggestellt' : 'bewilligt',
         approved: p.jahr_bewilligung || null,
         completed: p.jahr_fertigstellung || null,
@@ -132,26 +142,71 @@ function dormsIn([minLon, minLat, maxLon, maxLat]) {
   return DORMS.dorms.filter((d) => d.lon >= minLon && d.lon <= maxLon && d.lat >= minLat && d.lat <= maxLat);
 }
 
-const CACHE_DAYS = 30;
+const FRESH_DAYS = 30;
+// New buildings are kept for good, in fixed cells of about 750 m (0.01° x 0.0067°): an area asked
+// for once is there at once the next time, also when the next map overlaps it only partly.
+const CELL = [0.01, 0.0067];
+const cellsOf = ([minLon, minLat, maxLon, maxLat]) => {
+  const cells = [];
+  for (let i = Math.floor(minLon / CELL[0]); i <= Math.floor(maxLon / CELL[0]); i++) {
+    for (let j = Math.floor(minLat / CELL[1]); j <= Math.floor(maxLat / CELL[1]); j++) cells.push([i, j]);
+  }
+  return cells;
+};
+const cellBox = ([i, j]) => [i * CELL[0], j * CELL[1], (i + 1) * CELL[0], (j + 1) * CELL[1]];
+const cellKey = ([i, j]) => `nb:${i}:${j}`;
+const loading = new Map(); // cell key -> running query (asked twice at the same time: one query)
+
+/** Loads one cell from Statistik Austria and stores it. Only buildings inside the cell: none twice. */
+function loadCell(fetchFn, cell, cache) {
+  const key = cellKey(cell);
+  if (!loading.has(key)) {
+    const box = cellBox(cell);
+    const run = newBuildings(fetchFn, box).then((found) => {
+      const inside = found.filter((b) => b.lon >= box[0] && b.lon < box[2] && b.lat >= box[1] && b.lat < box[3]);
+      cache[key] = { at: Date.now(), data: { newBuildings: inside.filter(isRelevantNewBuilding).map(({ id: _id, ...b }) => b) } };
+      return cache[key];
+    }).finally(() => loading.delete(key));
+    loading.set(key, run);
+  }
+  return loading.get(key);
+}
+
+/** Runs `job` for every item, at most `n` at a time. */
+async function inParallel(items, n, job) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (next < items.length) await job(items[next++]); }));
+}
 
 /**
  * Everything for a bounding box [minLon, minLat, maxLon, maxLat]. Council housing and dorms come from
- * the lists shipped with the app; only the new buildings are fetched (and cached per box for 30 days).
+ * the lists shipped with the app. New buildings: cells already stored are used at once; only missing
+ * cells are fetched. Cells older than 30 days are used too and fetched anew in the background
+ * (`onRefreshed` is called when that is done), so the wait happens once per area, not every month.
+ * @param opts.force     fetch every cell anew and wait for it
+ * @param opts.prefetch  only make sure the cells get loaded (returns nothing of use)
  * @returns {Promise<{ newBuildings, councilHousing, dorms, errors, cached? }>}
  */
-async function areaLayers(fetchFn, bbox, cache = {}, { force = false } = {}) {
+async function areaLayers(fetchFn, bbox, cache = {}, { force = false, onRefreshed = null } = {}) {
   const local = { councilHousing: councilFromBundle(bbox), dorms: dormsIn(bbox) };
-  const key = bbox.map((v) => v.toFixed(3)).join(',');
-  const hit = cache[key];
-  if (!force && hit?.data?.newBuildings && Date.now() - hit.at < CACHE_DAYS * 24 * 3600 * 1000) {
-    return { newBuildings: hit.data.newBuildings, ...local, errors: [], cached: true };
-  }
+  // outside Vienna and its surroundings, or a box far too large: nothing to ask for
+  const cells = cellsOf(bbox);
+  if (cells.length > 400) return { newBuildings: [], ...local, errors: ['Neubauten: Gebiet zu groß'] };
+  const old = (c) => Date.now() - (cache[cellKey(c)]?.at || 0) > FRESH_DAYS * 24 * 3600 * 1000;
+  const missing = cells.filter((c) => force || !cache[cellKey(c)]?.data?.newBuildings);
+  const stale = force ? [] : cells.filter((c) => cache[cellKey(c)]?.data?.newBuildings && old(c));
   const errors = [];
-  const found = await newBuildings(fetchFn, bbox).catch((e) => { errors.push(`Neubauten: ${e.message}`); return null; });
-  const relevant = (found || []).filter(isRelevantNewBuilding);
-  if (found) cache[key] = { at: Date.now(), data: { newBuildings: relevant } };
-  // offline: better last month's new buildings than none
-  return { newBuildings: found ? relevant : hit?.data?.newBuildings || [], ...local, errors };
+  let failed = 0;
+  await inParallel(missing, 2, (c) => loadCell(fetchFn, c, cache).catch((e) => { failed++; if (!errors.length) errors.push(`Neubauten: ${e.message}`); }));
+  if (failed && failed < missing.length) errors[0] = `Neubauten: ${failed} von ${cells.length} Teilgebieten konnten nicht geladen werden`;
+  if (stale.length) {
+    // last month's buildings now, this month's from the next time on
+    inParallel(stale, 1, (c) => loadCell(fetchFn, c, cache).catch(() => {})).then(() => onRefreshed?.());
+  }
+  const [minLon, minLat, maxLon, maxLat] = bbox;
+  const newB = cells.flatMap((c) => cache[cellKey(c)]?.data?.newBuildings || [])
+    .filter((b) => b.lon >= minLon && b.lon <= maxLon && b.lat >= minLat && b.lat <= maxLat);
+  return { newBuildings: newB, ...local, errors, cached: !missing.length };
 }
 
-module.exports = { areaLayers, liftEstimate, dotsInPng, isRelevantNewBuilding, councilFromBundle };
+module.exports = { areaLayers, cellsOf, liftEstimate, dotsInPng, isRelevantNewBuilding, councilFromBundle };

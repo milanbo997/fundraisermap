@@ -140,6 +140,46 @@ async function pruneTiles(limit = 1.5e9, target = 1e9) {
   }
 }
 
+/**
+ * Fetches the aerial photo of all of Vienna once, in the two coarse zoom levels the search for a
+ * map's place uses (about 1,500 tiles, 30 MB), quietly in the background. After that a search does
+ * not wait for downloads. Tiles already there are skipped; a marker file says it is done.
+ */
+async function preloadAerial() {
+  const dir = path.join(app.getPath('userData'), 'tiles', 'ortho');
+  const marker = path.join(dir, 'wien-vorab.json');
+  if (isFile(marker)) return;
+  const [minLon, minLat, maxLon, maxLat] = [16.18, 48.11, 16.58, 48.33];
+  const jobs = [];
+  for (const z of [14, 15]) {
+    const n = 2 ** z;
+    const tx = (lon) => Math.floor(((lon + 180) / 360) * n);
+    const ty = (lat) => Math.floor(((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * n);
+    for (let x = tx(minLon); x <= tx(maxLon); x++) for (let y = ty(maxLat); y <= ty(minLat); y++) jobs.push([z, y, x]);
+  }
+  let failed = 0, next = 0;
+  const work = async () => {
+    while (next < jobs.length && failed < 40) {
+      const [z, y, x] = jobs[next++];
+      const file = path.join(dir, String(z), String(y), `${x}.jpeg`);
+      if (isFile(file)) continue;
+      try {
+        const res = await net.fetch(TILE_SOURCES.ortho(z, y, x), { signal: AbortSignal.timeout(15000) });
+        const buf = res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+        if (!buf?.length || !String(res.headers.get('content-type') || '').startsWith('image/')) { failed++; continue; }
+        const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+        await fs.promises.mkdir(path.dirname(file), { recursive: true });
+        await fs.promises.writeFile(tmp, buf);
+        await fs.promises.rename(tmp, file);
+      } catch { failed++; }
+      await new Promise((r) => setTimeout(r, 60)); // gently: this is not urgent
+    }
+  };
+  await Promise.all([work(), work(), work()]);
+  // offline or the server unwilling: tried again at the next start
+  if (!failed) await fs.promises.writeFile(marker, JSON.stringify({ at: new Date().toISOString(), tiles: jobs.length })).catch(() => {});
+}
+
 /** At most `limit` of the given jobs run at the same time, however many are asked for. */
 function limiter(limitOf) {
   let active = 0;
@@ -283,7 +323,7 @@ function registerIpc() {
     return store.addMap({ date, bytes, ext, width, height, crop });
   });
   ipcMain.handle('map:update', (_e, id, patch) => store.updateMap(id, patch));
-  ipcMain.handle('map:delete', (_e, id) => { locating.delete(id); return store.deleteMap(id); });
+  ipcMain.handle('map:delete', (_e, id) => { locating.delete(id); locating.delete(`${id}:gründlich`); return store.deleteMap(id); });
 
   ipcMain.handle('transcribe', async (_e, images) => {
     let auth;
@@ -306,7 +346,7 @@ function registerIpc() {
 
   ipcMain.handle('layers:get', async (_e, bbox, opts) => {
     store.data.layercache ||= {};
-    const r = await areaLayers(fetchNet, bbox, store.data.layercache, { force: !!opts?.force });
+    const r = await areaLayers(fetchNet, bbox, store.data.layercache, { force: !!opts?.force, onRefreshed: () => store.saveCache() });
     store.saveCache();
     return r;
   });
@@ -327,22 +367,24 @@ function registerIpc() {
   });
 
   // Where a leader's map lies, from the street names on it (see map-locate.cjs). null if that does not work out.
-  ipcMain.handle('map:locate', async (_e, id) => {
+  ipcMain.handle('map:locate', async (_e, id, opts) => {
+    const key = opts?.thorough ? `${id}:gründlich` : id;
     const m = store.data.maps.find((x) => x.id === id);
     if (!m) return null;
     let auth;
     try { auth = store.claudeAuth(CLAUDE_CODE); } catch { return null; } // Claude not set up: search without
     // One reading per map: asked again (second try, "Automatisch" once more) the answer is there at once.
     // A reading that failed or found nothing is tried afresh next time.
-    if (!locating.has(id)) {
+    if (!locating.has(key)) {
       const run = locateMap({
+        thorough: !!opts?.thorough,
         auth, file: path.join(store.mapsDir, m.file), model: store.data.settings.model,
         fetchFn: fetchNet, geocache: store.data.geocache, streetcache: store.data.streetcache,
-      }).then((where) => { store.saveCache(); if (!where) locating.delete(id); return where; },
-        (err) => { locating.delete(id); console.log('map:locate', err?.message || err); return null; });
-      locating.set(id, run);
+      }).then((where) => { store.saveCache(); if (!where) locating.delete(key); return where; },
+        (err) => { locating.delete(key); console.log('map:locate', err?.message || err); return null; });
+      locating.set(key, run);
     }
-    return locating.get(id);
+    return locating.get(key);
   });
 
   ipcMain.handle('geocode', async (_e, items, center) => {
@@ -489,6 +531,7 @@ app.whenReady().then(() => {
   if (!SMOKE) auto = setupAutomation({ store, getWin: () => win, onQuitRequest: () => { quitting = true; app.quit(); } });
   if (SMOKE) win.webContents.once('did-finish-load', smokeTest);
   else setTimeout(() => pruneTiles().catch(() => {}), 60000).unref?.();
+  if (!SMOKE) setTimeout(() => preloadAerial().catch(() => {}), 90000).unref?.();
 });
 
 app.on('before-quit', () => { quitting = true; auto?.stop(); if (store?.cacheTimer) store.saveCacheNow(); });

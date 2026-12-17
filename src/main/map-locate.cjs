@@ -30,7 +30,7 @@ function locateFromHits(hits, names) {
  *                     placesRead: [{ name, x, y }], postcode, districtRead } | null>}
  *          center is null if the streets alone do not tell the place; null if nothing was read at all
  */
-async function locateMap({ auth, file, model, fetchFn, geocache = {}, streetcache = {} }) {
+async function locateMap({ auth, file, model, fetchFn, geocache = {}, streetcache = {}, thorough = false }) {
   // Claude sees pictures at most 1568 px long anyway; sending that size makes its pixel positions exact.
   let img = nativeImage.createFromPath(file);
   if (img.isEmpty()) return null; // picture file gone or not readable
@@ -45,9 +45,10 @@ async function locateMap({ auth, file, model, fetchFn, geocache = {}, streetcach
     const found = await geocodeAll(fetchFn, names.map((n) => ({ street: n, number: streets.find((s) => s.name === n).number || '1' })), geocache);
     names.forEach((n, i) => byName.set(n, found[i]));
   };
-  const usable = (streets) => streets.filter((s) => byName.get(s.name)?.ok && Number.isFinite(s.x) && Number.isFinite(s.y));
-  const first = await readMapStreets(auth, picture, model, size);
-  let streets = first.streets.slice(0, 12);
+  // thorough: the second reading, asked for only if the first did not tell the place – with the most
+  // careful model, also small, pale and slanted names
+  const first = thorough ? await readMapStreets(auth, picture, 'claude-opus-5-5', size, { thorough: true }) : await readMapStreets(auth, picture, model, size);
+  const streets = first.streets.slice(0, thorough ? 16 : 12);
   // other names on the map and a postcode, in pixels of the full picture
   const extra = {
     placesRead: (first.places || []).filter((p) => p.name && Number.isFinite(p.x) && Number.isFinite(p.y)).slice(0, 12).map((p) => ({ name: p.name, x: p.x / f, y: p.y / f })),
@@ -56,15 +57,6 @@ async function locateMap({ auth, file, model, fetchFn, geocache = {}, streetcach
   };
   const known = extra.placesRead.length || extra.postcode || extra.districtRead;
   await lookUp(streets);
-  if (usable(streets).length < 4) {
-    // few names: read once more, thoroughly and with the most careful model (only for such maps)
-    try {
-      const more = (await readMapStreets(auth, picture, 'claude-opus-5-5', size, { thorough: true })).streets;
-      const same = (a, b) => a.name === b.name && Math.hypot((a.x ?? 0) - (b.x ?? 0), (a.y ?? 0) - (b.y ?? 0)) < 40;
-      streets = [...streets, ...more.filter((b) => !streets.some((a) => same(a, b)))].slice(0, 16);
-      await lookUp(streets);
-    } catch (err) { console.log('map:locate (2)', err?.message || err); }
-  }
   const names = [...new Set(streets.map((s) => s.name))];
   const hits = names.map((n) => byName.get(n)).filter((r) => r?.ok && !r.corrected);
   const where = locateFromHits(hits, names);
