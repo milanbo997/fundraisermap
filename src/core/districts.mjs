@@ -36,3 +36,20 @@ export function districtAt([lon, lat]) {
   }
   return best && best.score < 1.4 ? best.d : null;
 }
+
+/**
+ * The district meant by what stands on a map: a postcode ("1210" -> 21) or a district's number or
+ * name ("10.", "Favoriten"). null if neither says it.
+ */
+export function districtFromText({ postcode = null, district = null } = {}) {
+  const pc = /\b1(\d\d)0\b/.exec(String(postcode || ''));
+  const byNr = (n) => DISTRICTS.find((d) => d.nr === Number(n)) || null;
+  if (pc && byNr(pc[1])) return byNr(pc[1]);
+  const text = String(district || '').trim().toLowerCase();
+  if (!text) return null;
+  const pc2 = /\b1(\d\d)0\b/.exec(text);
+  if (pc2 && byNr(pc2[1])) return byNr(pc2[1]);
+  const nr = /^(\d{1,2})\.?(\s|$)/.exec(text);
+  if (nr) return byNr(nr[1]);
+  return DISTRICTS.find((d) => text.includes(d.name.toLowerCase())) || null;
+}

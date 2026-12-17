@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DISTRICTS, districtAt } from '../src/core/districts.mjs';
+import { DISTRICTS, districtAt, districtFromText } from '../src/core/districts.mjs';
 
 test('all 23 districts with a centre and a radius', () => {
   assert.equal(DISTRICTS.length, 23);
@@ -15,4 +15,15 @@ test('districtAt finds the district of a point', () => {
   assert.equal(districtAt([16.3725, 48.2085]).nr, 1); // Stephansplatz
   assert.equal(districtAt([16.3990, 48.2570]).nr, 21); // Floridsdorf, Am Spitz
   assert.equal(districtAt([16.3560, 48.2230]).nr, 9); // Porzellangasse
+});
+
+test('districtFromText reads a postcode, a number or a name', () => {
+  assert.equal(districtFromText({ postcode: '1210' }).nr, 21);
+  assert.equal(districtFromText({ postcode: '1210 Wien' }).nr, 21);
+  assert.equal(districtFromText({ district: '10.' }).nr, 10);
+  assert.equal(districtFromText({ district: 'Favoriten' }).nr, 10);
+  assert.equal(districtFromText({ district: '1100 Wien' }).nr, 10);
+  assert.equal(districtFromText({ postcode: '2340' }), null); // not Vienna
+  assert.equal(districtFromText({ postcode: '1240' }), null); // no 24th district
+  assert.equal(districtFromText({}), null);
 });

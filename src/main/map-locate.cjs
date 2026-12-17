@@ -1,7 +1,8 @@
 // Where in Vienna a leader's map lies: Claude reads the street names on it and where they are written,
 // the address service finds the streets, the Straßengraph gives their course. The app uses this to
 // start the search in the right district, to check a placement and as a fallback placement
-// (src/core/label-fit.mjs).
+// (src/core/label-fit.mjs). Claude also reads other names on the map (stations, quarters, parks, shops)
+// and a postcode; the app window looks those up in its list of places (src/core/places.mjs).
 const { nativeImage } = require('electron');
 const { readMapStreets } = require('./claude.cjs');
 const { geocodeAll } = require('./geocode.cjs');
@@ -25,7 +26,9 @@ function locateFromHits(hits, names) {
 
 /**
  * @param file path of the map picture
- * @returns {Promise<{ center, streets, read, district, labels?: [{ street, x, y, lines }] } | null>}
+ * @returns {Promise<{ center, streets, read, district, labels?: [{ street, x, y, lines }],
+ *                     placesRead: [{ name, x, y }], postcode, districtRead } | null>}
+ *          center is null if the streets alone do not tell the place; null if nothing was read at all
  */
 async function locateMap({ auth, file, model, fetchFn, geocache = {}, streetcache = {} }) {
   // Claude sees pictures at most 1568 px long anyway; sending that size makes its pixel positions exact.
@@ -43,7 +46,15 @@ async function locateMap({ auth, file, model, fetchFn, geocache = {}, streetcach
     names.forEach((n, i) => byName.set(n, found[i]));
   };
   const usable = (streets) => streets.filter((s) => byName.get(s.name)?.ok && Number.isFinite(s.x) && Number.isFinite(s.y));
-  let streets = (await readMapStreets(auth, picture, model, size)).streets.slice(0, 12);
+  const first = await readMapStreets(auth, picture, model, size);
+  let streets = first.streets.slice(0, 12);
+  // other names on the map and a postcode, in pixels of the full picture
+  const extra = {
+    placesRead: (first.places || []).filter((p) => p.name && Number.isFinite(p.x) && Number.isFinite(p.y)).slice(0, 12).map((p) => ({ name: p.name, x: p.x / f, y: p.y / f })),
+    postcode: first.postcode || null,
+    districtRead: first.district || null,
+  };
+  const known = extra.placesRead.length || extra.postcode || extra.districtRead;
   await lookUp(streets);
   if (usable(streets).length < 4) {
     // few names: read once more, thoroughly and with the most careful model (only for such maps)
@@ -57,7 +68,8 @@ async function locateMap({ auth, file, model, fetchFn, geocache = {}, streetcach
   const names = [...new Set(streets.map((s) => s.name))];
   const hits = names.map((n) => byName.get(n)).filter((r) => r?.ok && !r.corrected);
   const where = locateFromHits(hits, names);
-  if (!where) return null;
+  if (!where) return known ? { center: null, streets: 0, read: names.length, district: null, ...extra } : null;
+  Object.assign(where, extra);
   // where each label is written + where its street runs: lets the app check a placement
   try {
     const official = [...new Set(names.map((n) => byName.get(n)).filter((h) => h?.ok).map((h) => h.street))];

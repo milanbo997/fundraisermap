@@ -1,6 +1,13 @@
 // Automatic and manual georeferencing of the team leader's map screenshots.
 import { mosaicAffineToMerc, tileXY, toMerc, applyAffine, groundScale, toLonLat, composeAffine, TILE_RES0 } from '../core/geo.mjs';
 import { prepareLabels, labelFit, contradicts, fitFromLabels } from '../core/label-fit.mjs';
+import { placeIndex, resolvePlaces, placeFit } from '../core/places.mjs';
+import { districtFromText } from '../core/districts.mjs';
+
+// The list of named places in Vienna (stations, quarters, parks, estates, hotels, restaurants …), loaded once.
+let placesReady = null;
+const loadPlaces = () => (placesReady ||= fetch(new URL('../data/orte.json', import.meta.url)).then((r) => r.json()).then(placeIndex)
+  .catch(() => { placesReady = null; return new Map(); }));
 
 /** Guesses the map area of a phone screenshot (cuts status bar, search bar, chips and bottom sheet). */
 export function guessCrop(img) {
@@ -196,12 +203,20 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
   let whole = null; // result of the whole-picture comparison
   let fromLabels = null;
   let near = null;
+  let places = []; // other names on the map (station, quarter, park, shop …) and where they are in Vienna
+  let at = null; // where the map roughly is: from the street names, else from those places
+  /** Do the named places lie where a placement puts them? */
+  const placesAt = (affine) => placeFit((px) => toLonLat(applyAffine(affine, px)), places);
+  const placesAgree = (affine) => { const p = placesAt(affine); return p.good >= 2 && p.good > p.bad; };
+  const placesAgainst = (affine) => { const p = placesAt(affine); return p.bad >= 2 && p.good === 0; };
   const add = (cand) => {
     if (labels.length >= 3 && contradicts(cand.affine, labels)) return;
+    if (placesAgainst(cand.affine)) return;
     if (labels.length >= 2) {
       const f = labelFit(cand.affine, labels);
       cand.confirmed = f.n >= 3 ? f.good >= 3 && f.good / f.n >= 0.6 : f.good === f.n;
     }
+    if (placesAgree(cand.affine)) cand.confirmed = true;
     // a weak match (zoomed-out maps match only a little) counts only if the street names agree
     if (cand.inliers < MIN_INLIERS && !cand.confirmed) return;
     found.push(cand);
@@ -217,13 +232,30 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
     const labelCenter = fromLabels ? cropCenter(fromLabels.affine, crop) : null;
     // The whole picture against the aerial photo, around the street names (or in the district the
     // user chose). Clearly found and not against the street names: done, without the slower search.
-    if (area || near?.center) {
-      const say = area ? 'Suche im gewählten Bezirk …' : 'Vergleiche das ganze Kartenbild mit dem Luftbild …';
+    // Other names on the map: stations, quarters ("Sonnwendviertel"), parks, estates, hotels, restaurants.
+    // They tell the place when street names are missing, and check a placement like the street names do.
+    let placeCenter = null;
+    if (near?.placesRead?.length) {
+      const r = resolvePlaces(near.placesRead, await loadPlaces(), labelCenter || near.center || null);
+      places = r.places;
+      placeCenter = r.center;
+    }
+    at = near?.center || placeCenter;
+    // Nothing tells the place, but a postcode or district name stands on the map: search that district.
+    const district = !area && !at && near ? districtFromText({ postcode: near.postcode, district: near.districtRead }) : null;
+    // The whole picture against the aerial photo, around the street names (or in the district the
+    // user chose). Clearly found and not against the street names: done, without the slower search.
+    if (area || at || district) {
+      const say = area ? 'Suche im gewählten Bezirk …'
+        : district ? `Suche im ${district.nr}. Bezirk (${district.name}), der auf der Karte steht …`
+          : 'Vergleiche das ganze Kartenbild mit dem Luftbild …';
       onProgress(say);
-      const w = area ? await wholePicture(area.center, area.radiusM, say) : await wholePicture(labelCenter || near.center, labelCenter ? 1500 : 2500, say);
-      if (w && !(labels.length >= 3 && contradicts(w.affine, labels))) {
+      const w = area ? await wholePicture(area.center, area.radiusM, say)
+        : district ? await wholePicture(district.center, district.radiusM + 800, say)
+          : await wholePicture(labelCenter || at, labelCenter ? 1500 : near?.center ? 2500 : 2000, say);
+      if (w && !(labels.length >= 3 && contradicts(w.affine, labels)) && !placesAgainst(w.affine)) {
         const f = labels.length >= 2 ? labelFit(w.affine, labels) : null;
-        const confirmed = !!f && (f.n >= 3 ? f.good >= 3 && f.good / f.n >= 0.6 : f.good === f.n);
+        const confirmed = (!!f && (f.n >= 3 ? f.good >= 3 && f.good / f.n >= 0.6 : f.good === f.n)) || placesAgree(w.affine);
         whole = { affine: w.affine, inliers: 0, score: w.score, via: 'Gesamtbild', confirmed, approx: !(confirmed || (w.score >= WHOLE_SURE && w.ahead >= WHOLE_AHEAD)) };
       }
       if (area) {
@@ -234,8 +266,8 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
     }
     // Earlier maps: only those near the street names (others cannot match and only cost time;
     // a "match" with one far away would be wrong anyway: Google Maps looks the same everywhere).
-    const candidates = near?.center
-      ? refs.map((r) => ({ r, km: kmApart(near.center, cropCenter(r.affine, r.crop)) })).filter((x) => x.km <= 2).sort((a, b) => a.km - b.km).map((x) => x.r).slice(0, 2)
+    const candidates = at
+      ? refs.map((r) => ({ r, km: kmApart(at, cropCenter(r.affine, r.crop)) })).filter((x) => x.km <= 2).sort((a, b) => a.km - b.km).map((x) => x.r).slice(0, 2)
       : refs.slice(0, 3);
     for (const [i, ref] of candidates.entries()) {
       onProgress(`Vergleich mit früherer Karte ${i + 1} …`);
@@ -246,8 +278,8 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
       }
       if (done()) break;
     }
-    if (near?.center) {
-      for (let i = found.length - 1; i >= 0; i--) if (kmApart(near.center, cropCenter(found[i].affine, crop)) > 2) found.splice(i, 1);
+    if (at) {
+      for (let i = found.length - 1; i >= 0; i--) if (kmApart(at, cropCenter(found[i].affine, crop)) > 2) found.splice(i, 1);
     }
     // Where to search the aerial photo: where the street names put the map (then nowhere else – a
     // search all over Vienna would only cost minutes), else around the streets found, else around
@@ -255,8 +287,8 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
     const VIENNA = [16.3725, 48.2085];
     const stages = labelCenter
       ? [{ z: 17, at: labelCenter, radius: radiusM * 0.6 }, { z: 16, at: labelCenter, radius: radiusM }]
-      : near?.center
-        ? [{ z: 17, at: near.center, radius: radiusM * 0.6 }, { z: 16, at: near.center, radius: radiusM * 1.6 }]
+      : at
+        ? [{ z: 17, at, radius: radiusM * 0.6 }, { z: 16, at, radius: radiusM * 1.6 }]
         : [
           { z: 17, at: center, radius: radiusM },
           { z: 16, at: center, radius: radiusM },
@@ -287,7 +319,7 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
     // say why, so it is clear what helps
     const why = !hint ? ''
       : !near ? ' Die Straßennamen konnten nicht gelesen werden (Claude nicht erreichbar?).'
-        : !near.center ? ' Auf der Karte waren keine Straßennamen zu finden, die zusammenpassen.'
+        : !at ? ' Auf der Karte waren weder Straßennamen, die zusammenpassen, noch bekannte Orte (Bahnhof, Park, Viertel …) oder eine Postleitzahl zu finden.'
           : ` Auf der Karte sind nur ${labels.length} Straßennamen lesbar – zu wenige, um sie allein damit einzupassen.`;
     throw new Error(`Keine sichere Übereinstimmung gefunden.${why} Bitte von Hand einpassen.`);
   }

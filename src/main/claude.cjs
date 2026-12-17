@@ -186,6 +186,12 @@ const MapStreets = z.object({
     x: z.number().nullable().describe('Mitte der Beschriftung: Pixel von links'),
     y: z.number().nullable().describe('Mitte der Beschriftung: Pixel von oben'),
   })).describe('Bis zu 12 gut lesbare Straßen- und Platznamen, über die ganze Karte verteilt'),
+  postcode: z.string().nullable().describe('Postleitzahl, falls eine in der Suchleiste, im Infofeld oder auf der Karte steht (z.B. "1210" aus "1210 Wien"); sonst null'),
+  places: z.array(z.object({
+    name: z.string().describe('Name exakt wie beschriftet, z.B. "Wien Hauptbahnhof", "SONNWENDVIERTEL", "Schlingerhof"'),
+    x: z.number().nullable().describe('Pixel von links: das Symbol (Pin) des Ortes, wenn eines da ist; sonst die Mitte der Schrift'),
+    y: z.number().nullable().describe('Pixel von oben, ebenso'),
+  })).describe('Bis zu 12 andere beschriftete Orte auf der Karte (keine Straßen)'),
 });
 
 const MAP_SYSTEM = `Du siehst einen Kartenausschnitt (Google Maps, oft Satellitenansicht) eines Gebiets in Wien.
@@ -193,8 +199,11 @@ Schreibe die Straßen- und Platznamen ab, die als Beschriftung auf der Karte ste
 Gib zu jedem Namen die Mitte seiner Beschriftung als Pixelkoordinate an (x nach rechts, y nach unten, 0,0 = links oben).
 Steht ein Name mehrmals da, nimm ihn bis zu zweimal mit verschiedenen Stellen.
 Straßennamen stehen in kleiner Schrift entlang der Straße, oft schräg oder senkrecht – auch am Bildrand, dort teilweise abgeschnitten.
-Nicht nehmen: Namen neben einem U-Bahn-, Bahn- oder Straßenbahn-Symbol (das sind Haltestellen, auch wenn sie wie eine Straße heißen, z.B. „Längenfeldgasse“ mit U-Symbol),
+Nicht als Straße nehmen: Namen neben einem U-Bahn-, Bahn- oder Straßenbahn-Symbol (das sind Haltestellen, auch wenn sie wie eine Straße heißen, z.B. „Längenfeldgasse“ mit U-Symbol),
 Geschäfte, Lokale, Hotels, Sehenswürdigkeiten, Parks, Bezirks- und Grätzlnamen in GROSSBUCHSTABEN und die Suchleiste oben.
+Diese anderen Orte kommen stattdessen in „places“: Bahnhöfe und Haltestellen, Viertel- und Grätzlnamen (z.B. „SONNWENDVIERTEL“), Parks, Wohnhausanlagen und Höfe,
+Einkaufszentren, Hotels, Lokale, Bars, Schulen, Spitäler, Museen, Sehenswürdigkeiten – mit der Stelle ihres Symbols (Pin); gibt es keines, mit der Mitte der Schrift.
+Steht irgendwo eine Postleitzahl (oft in der Suchleiste oder im weißen Feld unten, z.B. „1210 Wien“), kommt sie in „postcode“.
 Nichts raten: nur, was eindeutig zu lesen ist.`;
 
 const MAP_SYSTEM_MORE = `${MAP_SYSTEM}

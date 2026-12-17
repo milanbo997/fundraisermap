@@ -46,10 +46,12 @@ const api = {
       // LOCATE=<json file> {"<map date>": {center, labels:[{street,x,y}]}} – real answers recorded earlier
       const e = JSON.parse(fs.readFileSync(process.env.LOCATE, 'utf8'))[db.maps.find((m) => m.id === id)?.date];
       await new Promise((r) => setTimeout(r, (e?.secs || 4) * 1000));
-      if (!e?.center) return null;
+      const extra = { placesRead: e?.placesRead || [], postcode: e?.postcode || null, districtRead: e?.districtRead || null };
+      if (process.env.NO_STREETS && e) return { center: null, streets: 0, ...extra }; // as if no street name was readable
+      if (!e?.center) return e && (extra.placesRead.length || extra.postcode || extra.districtRead) ? { center: null, streets: 0, ...extra } : null;
       const lines = await streetLines(fetch, e.labels.map((l) => l.street), db.streetcache);
       const near = ([lon, lat]) => Math.hypot((lon - e.center[0]) * 74.4, (lat - e.center[1]) * 111.2) < 2.5;
-      return { center: e.center, streets: 5, labels: e.labels.map((l) => ({ ...l, lines: (lines[l.street.toLowerCase()] || []).filter((p) => p.some(near)) })) };
+      return { center: e.center, streets: 5, ...extra, labels: e.labels.map((l) => ({ ...l, lines: (lines[l.street.toLowerCase()] || []).filter((p) => p.some(near)) })) };
     }
     if (!process.env.HINT) return null;
     await new Promise((r) => setTimeout(r, 4000));

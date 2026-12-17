@@ -12,7 +12,7 @@ import { openManualGeoref } from './manual-georef.mjs';
 import { setupEnrichDialog, enrichDialogOpen, enrichFromDataUrl } from './enrich-dialog.mjs';
 import { setupAutomationSettings } from './automation-settings.mjs';
 import { setupUpdates } from './updates.mjs';
-import { DISTRICTS, districtAt } from '../core/districts.mjs';
+import { DISTRICTS, districtAt, districtFromText } from '../core/districts.mjs';
 
 const fm = window.fm;
 
@@ -613,9 +613,10 @@ async function openMapView(id) {
   showDialog($('#viewModal'));
   if (!m.affine && state.claudeReady) {
     fm.locateMap(id).then((where) => {
-      if (viewId !== id || viewDistrictChosen || !where?.center) return;
-      const d = districtAt(where.center);
-      if (d) { $('#viewDistrict').value = String(d.nr); showViewButtons(); $('#viewSub').textContent += ` Vorschlag nach den Straßennamen: ${d.nr}. ${d.name}.`; }
+      if (viewId !== id || viewDistrictChosen || !where) return;
+      const read = districtFromText({ postcode: where.postcode, district: where.districtRead });
+      const d = (where.center && districtAt(where.center)) || read;
+      if (d) { $('#viewDistrict').value = String(d.nr); showViewButtons(); $('#viewSub').textContent += ` Vorschlag nach ${where.center ? 'den Straßennamen' : 'der Karte'}: ${d.nr}. ${d.name}.`; }
     }).catch(() => {});
   }
 }
