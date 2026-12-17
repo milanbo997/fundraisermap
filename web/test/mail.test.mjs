@@ -5,6 +5,13 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { smtpSender } from '../server/mail.mjs';
 import { desktopLocate, standIn } from '../server/locate.mjs';
+import { createRequire } from 'node:module';
+
+// The mail library belongs to the web app's own packages (web/package.json). The automatic check
+// installs them; a working copy with only the main folder's packages skips the sending test and says so.
+let hasMailer = true;
+try { createRequire(import.meta.url).resolve('nodemailer'); } catch { hasMailer = false; }
+const needsMailer = { skip: !hasMailer && 'nodemailer ist hier nicht installiert (läuft in der automatischen Prüfung)' };
 
 /** A mail server that accepts one message and keeps what it was told. */
 function fakeSmtp() {
@@ -38,7 +45,7 @@ function fakeSmtp() {
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ server, seen, port: server.address().port })));
 }
 
-test('the sign-in code is sent by SMTP to the address, with the code in subject and text', async (t) => {
+test('the sign-in code is sent by SMTP to the address, with the code in subject and text', needsMailer, async (t) => {
   const { server, seen, port } = await fakeSmtp();
   t.after(() => server.close());
   const send = smtpSender({ host: '127.0.0.1', port, user: 'hallo@example.org', pass: 'geheim', from: 'Dorvomap <hallo@example.org>', insecureLocal: true });
@@ -50,7 +57,7 @@ test('the sign-in code is sent by SMTP to the address, with the code in subject 
   assert.match(seen.data, /10 Minuten/);
 });
 
-test('sending needs its settings, and unencrypted sending is for the own computer only', () => {
+test('sending needs its settings, and unencrypted sending is for the own computer only', needsMailer, () => {
   assert.throws(() => smtpSender({ host: 'mail.example.org', user: 'a', pass: '', from: 'a@example.org' }), /SMTP_PASS/);
   assert.throws(() => smtpSender({ host: 'mail.example.org', user: 'a', pass: 'b', from: 'a@example.org', insecureLocal: true }), /nur zum Testen/);
 });

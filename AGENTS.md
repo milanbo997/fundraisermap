@@ -15,6 +15,9 @@ git config core.hooksPath .githooks   # Sperre beim Commit einschalten (einmal p
 ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --ignore-scripts   # ohne Electron-Programm; für Tests genügt das
 npm test                              # bestehende Tests = Maßstab; müssen grün sein
 node --test web/test/*.test.mjs       # Tests der Web-App
+                                      # (der Test zum E-Mail-Versand braucht das Paket nodemailer aus web/package.json; ohne es wird er
+                                      #  übersprungen und läuft in der automatischen Prüfung. In Cloud-Sitzungen `npm ci --prefix web` nicht
+                                      #  ausführen: Es brächte ein Playwright mit, das nicht zum vorinstallierten Browser passt.)
 git log --oneline -10                 # was zuletzt geschah
 ```
 
