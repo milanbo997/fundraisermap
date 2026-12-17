@@ -128,21 +128,32 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .tablet .leiste { height: 2.6cqw; padding: .3cqw 1.8cqw 0; font-size: 1.25cqw; }
 .tablet .akku { width: 2.3cqw; height: 1.1cqw; border-width: .13cqw; border-radius: .35cqw; background-size: 62% .55cqw; background-position: .14cqw center; }
 
-/* ---------- Rechenbeispiel: die Zeitersparnis einer Organisation */
+/* ---------- Rechenbeispiel zum Selberstellen. Die Regler erscheinen erst, wenn rechner.js läuft;
+   ohne Skript steht das fertige Beispiel mit fünf Teamleitungen da. */
 .rechnung { display: grid; gap: 32px; padding-top: 8px; padding-bottom: 88px; }
-.rechnung h2 { margin-bottom: 22px; }
-.rechnung-zahl { font-size: 1.2rem; color: var(--muted); margin: 0 0 14px; max-width: 22em; }
-.rechnung-zahl b { display: block; font: 400 clamp(2.8rem, 1.8rem + 4vw, 4.6rem)/1 var(--serif); letter-spacing: -.02em; color: var(--text); margin-bottom: 10px; }
-.rechnung-weg { margin: 0; font-size: 1rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.rechnung table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.rechnung caption { text-align: left; font-weight: 600; padding-bottom: 12px; }
-.rechnung th, .rechnung td { text-align: left; padding: 14px 12px 14px 0; border-top: 1px solid var(--line); vertical-align: baseline; }
-.rechnung thead th { font-size: .875rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-top: 0; padding-top: 0; }
-.rechnung tbody tr:last-child > * { border-bottom: 1px solid var(--line); }
-.rechnung tbody th { font-weight: 600; }
-.rechnung td { color: var(--muted); }
-.rechnung td:last-child { color: var(--text); font-weight: 600; white-space: nowrap; padding-right: 0; }
-.rechnung-branchen > p { margin: 16px 0 0; max-width: none; }
+.rechnung h2 { margin-bottom: 26px; }
+.regler { display: none; gap: 22px; }
+.mit-rechner .regler { display: grid; }
+.regler label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; margin-bottom: 6px; }
+.regler output { font: 400 1.7rem/1 var(--serif); font-variant-numeric: tabular-nums; }
+.regler input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--teal); cursor: pointer; touch-action: manipulation; }
+.branchen { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; }
+.branchen legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+.branchen label { display: inline-flex; margin: 0; cursor: pointer; }
+.branchen input { position: absolute; opacity: 0; pointer-events: none; }
+.branchen span { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--line-strong); font-weight: 600; transition: background-color .15s var(--kurve), border-color .15s var(--kurve), color .15s var(--kurve), transform .15s var(--kurve); }
+.branchen label:hover span { border-color: var(--teal); }
+.branchen label:active span { transform: scale(.97); }
+.branchen input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.branchen input:focus-visible + span { outline: 3px solid var(--teal); outline-offset: 3px; }
+.ausgabe { background: var(--band); color: var(--band-text); border-radius: 20px; padding: 28px 30px 30px; }
+.ausgabe .stand-zeile { color: var(--band-muted); margin-bottom: 12px; }
+.ausgabe-gross { font: 400 clamp(2.6rem, 1.8rem + 3.2vw, 4.2rem)/1 var(--serif); letter-spacing: -.02em; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.ausgabe > p:not([class]) { color: var(--band-muted); margin: 0 0 22px; }
+.ausgabe-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px 24px; border-top: 1px solid var(--band-line); padding-top: 18px; }
+.ausgabe-zwei b { display: block; white-space: nowrap; font: 400 clamp(1.5rem, 1.2rem + 1.2vw, 2rem)/1.15 var(--serif); font-variant-numeric: tabular-nums; }
+.ausgabe-zwei div > span { color: var(--band-muted); font-size: .9375rem; }
+.rechnung-ergebnis > p { margin: 16px 0 0; max-width: none; }
 
 /* ---------- So wertest du den Tag aus: dunkles Band */
 .band { background: var(--band); color: var(--band-text); padding: 72px 0 80px; }
@@ -292,7 +303,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .karte { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; padding-top: 112px; padding-bottom: 96px; }
   .gebiet { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-bottom: 120px; }
   .daten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
-  .rechnung { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 64px; align-items: end; padding-bottom: 112px; }
+  .rechnung { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; padding-bottom: 112px; }
   .grenzen, .fragen { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
   .grenzen { padding-bottom: 104px; }
   .daten { padding-bottom: 104px; }

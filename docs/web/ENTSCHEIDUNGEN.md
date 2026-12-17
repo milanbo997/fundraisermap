@@ -292,6 +292,14 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
   Aufklapp-Menü. Die Fußzeile wiederholt Sprungmarken, Zugang, Anmelden, Impressum, Datenschutz und nennt
   die Kartenquellen; sie steht auf allen vier Seiten.
 
+**Nachtrag Rechner (17.12.2026):** Das Rechenbeispiel ist zum Selberstellen: Teamleitungen (1–20),
+Einsatztage pro Woche (1–6), Branche. Dafür gibt es das erste Skript der Website, `web/site/rechner.js`
+(eigene Datei, keine fremde Bibliothek, Sicherheitsregel der Seite unverändert). Die Rechnung selbst ist
+eine Funktion mit Test (`web/test/rechner.test.mjs`). Ohne Skript bleiben die Regler unsichtbar und das
+fertige Beispiel mit fünf Teamleitungen steht da; der Rechenweg und die Beträge der drei Branchen stehen
+immer als Text auf der Seite, damit Suchmaschinen und KI-Assistenten sie lesen können. Beträge werden auf
+zehn Euro gerundet (Stromvertrieb deshalb 680 statt 675 €).
+
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
 **Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
 Screenshot sichtbar sein, auch nicht in der App. Entschieden: Stufe 2 als Versuch –
