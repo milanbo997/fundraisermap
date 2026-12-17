@@ -635,3 +635,16 @@ input[type=time] { width: 116px; }
 .shotview { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 28px; overflow: auto; background: rgba(0, 0, 0, .78); cursor: zoom-out; }
 .shotview[hidden] { display: none; }
 .shotview img { max-width: 100%; border-radius: 10px; box-shadow: 0 30px 70px -20px #000; }
+/* read screenshots on the phone: speech bubbles written by the app */
+.phone-screen { position: relative; }
+.chat { display: flex; flex-direction: column; gap: 5px; width: 100cqw; padding: 0 8px 12px; cursor: zoom-in; }
+.chat-head { position: sticky; top: 0; z-index: 1; margin: 0 -8px 4px; padding: 6px 10px; background: color-mix(in srgb, var(--tile) 88%, transparent); backdrop-filter: blur(6px); color: var(--accent-text); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.bub-date { align-self: center; margin: 4px 0; padding: 2px 9px; border-radius: 9px; background: var(--band); color: var(--muted); font-size: 10.5px; }
+.bub { align-self: flex-start; max-width: 86%; padding: 6px 9px 5px; border-radius: 3px 11px 11px 11px; background: var(--raised); box-shadow: 0 1px 1px rgba(0, 0, 0, .08); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.bub.me { align-self: flex-end; border-radius: 11px 3px 11px 11px; background: color-mix(in srgb, var(--accent-text) 20%, var(--raised)); }
+.bub b { display: block; margin-bottom: 1px; color: var(--accent-text); font-size: 11px; font-weight: 650; }
+.bub q { display: block; margin: 2px 0 4px; padding: 3px 7px; border-left: 3px solid var(--accent-text); border-radius: 5px; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--muted); font-size: 11.5px; quotes: none; }
+.bub q i { display: block; font-style: normal; font-weight: 650; font-size: 10.5px; }
+.bub time { float: right; margin: 5px 0 0 10px; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.bub.hi { box-shadow: 0 0 0 2.5px var(--warn), 0 6px 14px -6px rgba(0, 0, 0, .4); }
+.bub.hi span { background: color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 3px; box-decoration-break: clone; padding: 0 2px; }

@@ -1393,9 +1393,12 @@ let phoneShown = []; // the screenshots the phone holds right now
 let phoneJump = 0; // until then the phone was moved by the app, not by the user's scrolling
 function renderPhone({ jump = false } = {}) {
   const list = $('#phoneList');
-  if (phoneShown.length !== ui.shots.length || phoneShown.some((x, i) => x !== ui.shots[i])) {
-    phoneShown = [...ui.shots];
-    setChildren(list, phoneShown.map((s, i) => {
+  const key = (s) => (s.batches ? 'chat' : 'bild');
+  if (phoneShown.length !== ui.shots.length || phoneShown.some((x, i) => x.shot !== ui.shots[i] || x.as !== key(ui.shots[i]))) {
+    phoneShown = ui.shots.map((s) => ({ shot: s, as: key(s) }));
+    setChildren(list, ui.shots.map((s, i) => {
+      // once read, the messages are shown as speech bubbles written by the app - not the picture itself
+      if (s.batches) return chatOf(s, i);
       const img = el('img', { src: s.dataUrl, alt: `Screenshot ${i + 1}`, decoding: 'async' });
       img.addEventListener('load', () => {
         // a wide cut-out (made on the PC) fills the phone's height and scrolls sideways, so the text stays readable
@@ -1407,6 +1410,7 @@ function renderPhone({ jump = false } = {}) {
     jump = true;
     phoneJump = Date.now() + 1500; // the pictures are still loading: stay at the chosen one
   }
+  markBubble();
   if (jump) scrollPhone();
   $('#phoneEmpty').hidden = ui.shots.length > 0;
   phoneCaption();
@@ -1421,6 +1425,37 @@ function renderPhone({ jump = false } = {}) {
     ]);
   }
 }
+/** One read screenshot as a chat: date lines and speech bubbles (name, quoted message, text, time). */
+function chatOf(shot, i) {
+  const seen = new Set(); // the pieces of a long screenshot overlap
+  const items = [];
+  let lastDate = null;
+  for (const m of shot.batches.flat()) {
+    const k = `${normTime(m.time)}|${normalizeText(m.text || '')}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    if (m.date_label && m.date_label !== lastDate) { lastDate = m.date_label; items.push(el('div', { class: 'bub-date' }, m.date_label)); }
+    const bub = el('div', { class: `bub${m.is_me ? ' me' : ''}` },
+      !m.is_me && m.sender ? el('b', {}, m.sender) : null,
+      m.quote?.text ? el('q', {}, el('i', {}, m.quote.is_me ? 'Du' : m.quote.sender || ''), m.quote.text) : null,
+      el('span', {}, m.text || ''),
+      m.time ? el('time', {}, m.time) : null);
+    bub.dataset.k = k;
+    bub.dataset.t = normalizeText(m.text || '');
+    items.push(bub);
+  }
+  return el('div', { class: 'chat' }, el('div', { class: 'chat-head' }, `Screenshot ${i + 1}`), ...items);
+}
+/** Marks the speech bubble of the clicked row; returns it (or null). */
+function markBubble() {
+  const row = ui.selRow && ui.rows?.includes(ui.selRow) ? ui.selRow : null;
+  const text = row ? normalizeText(row.text || '') : null;
+  const k = row ? `${normTime(row.time)}|${text}` : null;
+  const all = [...$('#phoneList').querySelectorAll('.bub')];
+  const hit = row ? all.find((b) => b.dataset.k === k) || all.find((b) => b.dataset.t === text) || null : null;
+  for (const b of all) b.classList.toggle('hi', b === hit);
+  return hit;
+}
 function phoneCaption() {
   const i = ui.shots.indexOf(ui.phoneShot);
   $('#phoneCap').textContent = i < 0 ? 'Noch kein Screenshot' : `Screenshot ${i + 1} von ${ui.shots.length}`;
@@ -1432,7 +1467,10 @@ function scrollPhone() {
   const img = $('#phoneList').children[ui.shots.indexOf(ui.phoneShot)];
   if (!img) return;
   phoneJump = Math.max(phoneJump, Date.now() + 350);
-  $('#phoneScreen').scrollTo({ top: img.offsetTop, left: 0 });
+  // the marked speech bubble of that screenshot goes to the upper third, else the screenshot's start
+  const hi = img.querySelector?.('.bub.hi');
+  const sc = $('#phoneScreen');
+  sc.scrollTo({ top: hi ? Math.max(img.offsetTop, hi.offsetTop - sc.clientHeight * 0.3) : img.offsetTop, left: 0 });
 }
 function showOnPhone(shot) {
   ui.phoneShot = shot;
