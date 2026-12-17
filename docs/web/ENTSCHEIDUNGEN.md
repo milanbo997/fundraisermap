@@ -308,7 +308,10 @@ verschiedene Gebiete, weil im Testgebiet der Tageskarte kaum Neubauten liegen; d
 Bildunterschriften. Aussagen über Einkommen der Bewohner stehen bewusst nicht auf der Seite. Im Ablauf
 „So wertest du den Tag aus" ist das mitlaufende Handy mit den hohen Abständen entfernt; die drei Schritte
 stehen nebeneinander. Gewählt hat der Eigentümer danach Variante 2: ein Handy links, die drei Schritte
-rechts untereinander; Bildschirm und Hervorhebung wechseln beim normalen Scrollen. Wo der Browser das
+rechts untereinander. Auf seinen Wunsch blättert man im Handy selbst: Der Bildschirm ist ein eigener
+Scroll-Bereich (Mausrad, Finger, Tastatur), sein Stand steuert Balken und Hervorhebung; die Seite bleibt
+dabei stehen und scrollt erst am Ende des Handys weiter. Ohne Skript, ohne Einrasten (ein Mausrad-Schritt
+sprang sonst zurück). Wo der Browser das
 nicht kann oder „weniger Bewegung“ eingestellt ist, stehen weiter drei Handys nebeneinander.
 
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)

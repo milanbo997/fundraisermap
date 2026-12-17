@@ -329,24 +329,27 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
     .ausfuellen .voll { position: relative; animation: aufgehen linear both; animation-timeline: view(); animation-range: entry 55% cover 52%; }
   }
 }
-/* Am PC und Tablet: ein Handy links, die drei Schritte rechts untereinander. Während der Abschnitt durchs
-   Fenster zieht, wechselt der Bildschirm und der passende Schritt wird hervorgehoben. Gescrollt wird ganz
-   normal, nichts hält an. Nur wo der Browser das kann und niemand „weniger Bewegung“ eingestellt hat;
-   sonst stehen die drei Schritte mit je einem eigenen Bild nebeneinander (siehe oben). */
+/* Am PC und Tablet: ein Handy links, die drei Schritte rechts untereinander. Der Bildschirm des Handys ist
+   ein eigener kleiner Scroll-Bereich mit den drei Bildern untereinander: Wer mit dem Mauszeiger (oder Finger)
+   darauf scrollt, blättert im Handy, nicht in der Seite. Der Stand dieses Blätterns (--handy) steuert den
+   Balken und welcher Schritt hervorgehoben ist. Am Ende des Handys scrollt die Seite normal weiter.
+   Nur wo der Browser das kann und niemand „weniger Bewegung“ eingestellt hat; sonst stehen die drei
+   Schritte mit je einem eigenen Bild nebeneinander (siehe oben). */
 @media (prefers-reduced-motion: no-preference) and (min-width: 940px) {
-  @supports (animation-timeline: view()) {
-    .band .fortschritt { display: none; }
-    .lauf { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 56px; align-items: center; margin-top: 48px; view-timeline: --lauf block; }
+  @supports (timeline-scope: --handy) and (animation-timeline: scroll()) {
+    #auswertung { timeline-scope: --handy; }
+    .fortschritt::after { animation: fuellen-handy linear both; animation-timeline: --handy; animation-range: normal; }
+    .lauf { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 56px; align-items: center; margin-top: 48px; }
     .lauf-handy { display: block; width: 250px; justify-self: center; }
-    .stapel { position: relative; }
-    .stapel img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --lauf; }
-    .stapel img:nth-child(2) { animation-range: cover 41% cover 43%; }
-    .stapel img:nth-child(3) { animation-range: cover 51% cover 53%; }
+    .stapel { aspect-ratio: 541 / 1101; overflow-y: auto; scrollbar-width: none; scroll-timeline: --handy block; cursor: ns-resize; }
+    .stapel img { display: block; }
+    .stapel:focus-visible { outline: 3px solid #4cc7bf; outline-offset: -3px; }
+    .lauf-hinweis { margin: 18px 0 0; text-align: center; font-size: .9375rem; color: var(--band-muted); }
     .schritte { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 0; }
-    .schritte li { padding: 20px 24px; border-left: 2px solid var(--band-line); animation: hervorheben linear both; animation-timeline: --lauf; }
-    .schritte li:nth-child(1) { animation-range: cover 15% cover 44%; }
-    .schritte li:nth-child(2) { animation-range: cover 39% cover 55%; }
-    .schritte li:nth-child(3) { animation-range: cover 50% cover 80%; }
+    .schritte li { padding: 20px 24px; border-left: 2px solid var(--band-line); opacity: .68; animation: linear both; animation-timeline: --handy; }
+    .schritte li:nth-child(1) { animation-name: schritt-1; }
+    .schritte li:nth-child(2) { animation-name: schritt-2; }
+    .schritte li:nth-child(3) { animation-name: schritt-3; }
     .schritte li .geraet { display: none; }
     .schritte p { max-width: 34em; }
   }
@@ -360,5 +363,8 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 @keyframes fuellen { from { transform: scaleX(0); } }
 @keyframes kopflinie { from { border-bottom-color: transparent; } }
 @keyframes aufgehen { from { clip-path: circle(0% at 58% 44%); } to { clip-path: circle(80% at 58% 44%); } }
-@keyframes einblenden { to { opacity: 1; } }
-@keyframes hervorheben { 0%, 100% { opacity: .68; border-left-color: var(--band-line); } 15%, 85% { opacity: 1; border-left-color: #4cc7bf; } } /* nicht dunkler: der Text muss auch abgedunkelt lesbar bleiben */
+@keyframes fuellen-handy { from { transform: scaleX(.3333); } to { transform: scaleX(1); } }
+/* abgedunkelt nicht unter .68: der Text muss lesbar bleiben */
+@keyframes schritt-1 { 0%, 20% { opacity: 1; border-left-color: #4cc7bf; } 30%, 100% { opacity: .68; border-left-color: var(--band-line); } }
+@keyframes schritt-2 { 0%, 20%, 80%, 100% { opacity: .68; border-left-color: var(--band-line); } 30%, 70% { opacity: 1; border-left-color: #4cc7bf; } }
+@keyframes schritt-3 { 0%, 70% { opacity: .68; border-left-color: var(--band-line); } 80%, 100% { opacity: 1; border-left-color: #4cc7bf; } }
