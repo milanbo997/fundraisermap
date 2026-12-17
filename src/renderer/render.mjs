@@ -125,7 +125,6 @@ export function drawScene(ctx, v, layers) {
   // 1) basemap tiles
   if (layers.tiles && !layers.project) {
     ctx.imageSmoothingQuality = 'high';
-    if (layers.grey) ctx.filter = 'grayscale(1)'; // the option "Karten in Grau": the ground steps back, the lines stand out
     for (const t of tilesForView(v, layers.tileZoom)) {
       const e = layers.tiles.get(t.z, t.x, t.y);
       if (!e.ready) continue;
@@ -133,9 +132,9 @@ export function drawScene(ctx, v, layers) {
       const my = ORIGIN - t.y * 256 * t.tres;
       const [sx, sy] = toScreen(v, [mx, my]);
       const size = (256 * t.tres) / v.res;
-      ctx.drawImage(e.img, Math.floor(sx), Math.floor(sy), Math.ceil(size + 0.5), Math.ceil(size + 0.5));
+      // the option "Karten in Grau": the ground steps back, the lines stand out
+      ctx.drawImage(layers.grey ? greyOf(e.img) : e.img, Math.floor(sx), Math.floor(sy), Math.ceil(size + 0.5), Math.ceil(size + 0.5));
     }
-    ctx.filter = 'none';
   }
 
   // 2) the team leader's screenshots, warped into place
@@ -148,9 +147,7 @@ export function drawScene(ctx, v, layers) {
     ctx.transform(a / r, -d / r, b / r, -e / r, (c - v.cx) / r + v.w / 2, (v.cy - f) / r + v.h / 2);
     const [x0, y0, x1, y1] = m.crop || [0, 0, m.img.naturalWidth, m.img.naturalHeight];
     ctx.globalAlpha = m.opacity ?? 1;
-    if (layers.greyShot) ctx.filter = 'grayscale(1)';
-    ctx.drawImage(m.img, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-    ctx.filter = 'none';
+    ctx.drawImage(layers.greyShot ? greyOf(m.img) : m.img, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
     // his drawn border and lines stay in colour on the grey picture
     if (layers.greyShot) ctx.drawImage(marksOf(m.img, [x0, y0, x1, y1]), 0, 0);
     if (layers.outline !== false) {
@@ -393,6 +390,19 @@ export function viewForExtent(ext, w, h) {
  * Copies the team leader's own markings (blue/violet border, red/pink lines) out of his screenshot:
  * a picture of the same size that is transparent everywhere else.
  */
+/** A picture in grey, made once and kept with it (a filter on every frame makes moving the map slow). */
+function greyOf(img) {
+  if (!img.fmGrey) {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const cx = c.getContext('2d');
+    cx.filter = 'grayscale(1)';
+    cx.drawImage(img, 0, 0);
+    img.fmGrey = c;
+  }
+  return img.fmGrey;
+}
+
 /** The markings of a screenshot, worked out once per picture and crop. */
 function marksOf(img, crop) {
   const key = crop.join(',');
@@ -573,9 +583,7 @@ export async function renderExport({ tiles, maps, visits, drawings = [], labels,
     canvas.height = Math.round(H * k);
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    if (greyShot) ctx.filter = 'grayscale(1)';
-    ctx.drawImage(m.img, 0, 0, canvas.width, canvas.height);
-    ctx.filter = 'none';
+    ctx.drawImage(greyShot ? greyOf(m.img) : m.img, 0, 0, canvas.width, canvas.height);
     if (greyShot) ctx.drawImage(marksOf(m.img, m.crop), 0, 0, canvas.width, canvas.height);
     const inv = invertAffine(m.affine);
     const project = (c) => { const q = applyAffine(inv, c); return [q[0] * k, q[1] * k]; };

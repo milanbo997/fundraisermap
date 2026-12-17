@@ -1491,7 +1491,7 @@ function renderResults() {
   const bad = ui.rows.filter((r) => statusOf(r).cls === 'bad').length;
   $('#resultSummary').textContent = facts(`${n} zum Eintragen`, warn && `${warn} bitte prüfen`, bad && `${bad} nicht gefunden`);
   $('#btnCommit').disabled = n === 0;
-  $('#msgsTitle').textContent = `${n} ${n === 1 ? 'Adresse' : 'Adressen'} gefunden.${warn + bad ? ` ${warn + bad} bitte prüfen.` : ''}`;
+  $('#msgsTitle').textContent = `${n} ${n === 1 ? 'Adresse' : 'Adressen'} für die Karte.${warn + bad ? ` ${warn + bad} bitte prüfen.` : ''}`;
 }
 
 /** Transcribed messages (per screenshot) -> rows with looked-up addresses. */

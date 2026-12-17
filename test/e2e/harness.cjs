@@ -340,6 +340,28 @@ async function route(r) {
     await page.click('nav button[data-tab="msgs"]');
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, 'msgs-empty.png') });
+    if (process.env.LOOK) {
+      // LOOK=1: the rest of the settings and the dialogs, for a look at colours and layout
+      await page.click('nav button[data-tab="settings"]');
+      await page.evaluate(() => { document.querySelector('#tab-settings').scrollTop = 99999; });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(outDir, 'settings-end.png') });
+      await page.click('nav button[data-tab="map"]');
+      const snap = async (name, open) => {
+        try {
+          await open();
+          await page.waitForTimeout(1500);
+          await page.screenshot({ path: path.join(outDir, name) });
+        } catch (e) { console.log('look:', name, e.message.split('\n')[0]); }
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(400);
+      };
+      await snap('dlg-anreichern.png', () => page.click('#btnEnrich'));
+      await snap('dlg-gross.png', async () => { await page.click('#mapList li'); await page.waitForTimeout(100); await page.click('#mapList li'); });
+      await snap('dlg-menue.png', () => page.click('#mapList li', { button: 'right' }));
+      await snap('dlg-von-hand.png', () => page.click('#btnManual'));
+      await snap('dlg-loeschen.png', () => page.click('#btnDeleteMap'));
+    }
     await browser.close();
     return;
   }

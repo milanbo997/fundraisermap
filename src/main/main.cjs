@@ -53,7 +53,7 @@ let store;
 let win;
 let auto = null; // WhatsApp automation
 let quitting = false;
-const TITLEBAR_HEIGHT = 48; // px, the height of the header in style.css
+const TITLEBAR_HEIGHT = 36; // px, the height of the header in style.css
 
 const MIME = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
@@ -537,7 +537,7 @@ function createWindow() {
     ...(process.platform === 'win32'
       ? { titleBarStyle: 'hidden', titleBarOverlay: { color: chrome().bg, symbolColor: chrome().symbols, height: TITLEBAR_HEIGHT } }
       : {}),
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 18, y: 17 } } : {}),
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 18, y: 11 } } : {}),
     show: !(HIDDEN && store.data.settings.auto?.enabled),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

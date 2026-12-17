@@ -531,7 +531,11 @@ nav button.active .ic { color: var(--accent-text); }
 .update-banner { margin: 0 auto; }
 body.overlay-controls .titlebar { padding-right: 150px; }
 body.mac-controls .titlebar { padding-left: 88px; }
-#toast { top: 46px; }
+/* messages appear at the foot of the window: the headline and the buttons above the map stay free */
+#toast { top: auto; bottom: 30px; transform: translate(-50%, 12px) scale(.98); }
+#toast.show { transform: translate(-50%, 0) scale(1); }
+input[type=time] { width: 116px; }
+.selcard { bottom: 62px; } /* above the key at the foot of the map */
 
 /* ---------- map tab */
 .mapcol { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 0 22px 18px 24px; gap: 14px; }
