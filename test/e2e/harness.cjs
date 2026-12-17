@@ -25,7 +25,7 @@ const hash = (b64) => crypto.createHash('sha1').update(b64).digest('hex');
 const order = (process.env.SHOT_BATCHES || '').split(',').map(Number);
 waShots.forEach((f, i) => shotBatch.set(hash(fs.readFileSync(f).toString('base64')), fixture[order[i] ?? i]));
 
-const db = { settings: { myName: 'Ich', theme: process.env.THEME || 'dark', ...(process.env.FRAME ? { exportFrame: process.env.FRAME } : {}) }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
+const db = { settings: { myName: 'Ich', theme: process.env.THEME || 'dark', drawStyle: process.env.STYLE || 'neu', baseMap: process.env.BASE || 'luft', showDistricts: !!process.env.DISTRICTS, ...(process.env.FRAME ? { exportFrame: process.env.FRAME } : {}) }, maps: [], visits: [], drawings: [], files: new Map(), geocache: {}, streetcache: {} };
 if (process.env.SEED) {
   // start from an earlier backup (e.g. the previous shift)
   const seed = JSON.parse(fs.readFileSync(process.env.SEED, 'utf8'));
@@ -38,6 +38,7 @@ const state = () => ({ appName: 'FundraisingKnecht', version: '0.3.0', settings:
 const api = {
   state: () => state(),
   setSettings: (p) => { db.settings = { ...db.settings, ...p }; return state(); },
+  log: () => null,
   claudeCodeStatus: async () => ({ ok: true, version: '2.1.347', path: '/usr/bin/claude' }),
   // HINT=lon,lat: where the street names on a map are (as Claude + address service would say)
   // HINT=lon,lat or HINT=<picture width>:lon,lat;<width>:lon,lat (per picture); answers after ~4 s like Claude
@@ -282,6 +283,36 @@ async function route(r) {
   if (process.env.SNAP_ONLY) {
     await page.waitForTimeout(Number(process.env.SNAP_WAIT || 1500));
     await page.screenshot({ path: path.join(outDir, 'start.png') });
+    if (process.env.TOUR) {
+      // TOUR=1 (with SEED): the map options one after the other, each with the picture for sharing
+      const copy = async (file) => {
+        await page.evaluate(() => { document.querySelector('#toast').textContent = ''; });
+        await page.click('#btnCopy');
+        await page.waitForFunction(() => /Zwischenablage/.test(document.querySelector('#toast').textContent), null, { timeout: 90000 });
+        fs.renameSync(path.join(outDir, 'Karte-mit-Hausnummern.jpg'), path.join(outDir, file));
+      };
+      await page.click('#daysAll').catch(() => {});
+      await page.setChecked('#showDistricts', true);
+      await page.waitForTimeout(1500);
+      console.log('district hint:', (await page.isVisible('#districtHint')) ? await page.textContent('#districtHint') : '(keiner – ein Bezirk)');
+      await page.screenshot({ path: path.join(outDir, 'tour-luft-neu.png') });
+      await copy('bild-luft-neu.jpg');
+      await page.click('#baseMap button[data-base="plan"]');
+      await page.waitForTimeout(4000);
+      await page.screenshot({ path: path.join(outDir, 'tour-plan-neu.png') });
+      await copy('bild-plan-neu.jpg');
+      await page.click('#drawStyle button[data-draw="klassisch"]');
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: path.join(outDir, 'tour-plan-klassisch.png') });
+      await page.selectOption('#exportFrame', 'surroundings');
+      await copy('bild-plan-klassisch-umgebung.jpg');
+      await page.click('#baseMap button[data-base="luft"]');
+      await page.waitForTimeout(2500);
+      await page.screenshot({ path: path.join(outDir, 'tour-luft-klassisch.png') });
+      await page.selectOption('#exportFrame', 'screenshot');
+      await copy('bild-klassisch-screenshot.jpg');
+      console.log('settings:', JSON.stringify(db.settings));
+    }
     await page.click('nav button[data-tab="settings"]');
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, 'settings.png') });

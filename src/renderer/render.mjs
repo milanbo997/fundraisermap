@@ -71,13 +71,40 @@ export function tilesForView(v, z = zoomForRes(v.res)) {
   return list;
 }
 
-/** Red tones by day: newest day darkest. */
-export const DAY_COLORS = ['#d7191c', '#f0603a', '#f79a6e', '#fbc4a4', '#fde0cf'];
+/**
+ * Two ways to draw what lies on the map (Einstellungen → Karte):
+ *   klassisch  red tones by day (newest darkest), dark edge around lines – as the team leader draws
+ *   neu        one clearly different colour per day, white edge (readable on the aerial photo and the
+ *              street map), area info in colours that do not clash with the days
+ */
+export const DRAW_STYLES = {
+  klassisch: {
+    days: ['#d7191c', '#f0603a', '#f79a6e', '#fbc4a4', '#fde0cf'],
+    edge: 'rgba(0,0,0,0.35)', edgeExtra: 3,
+    council: { fill: 'rgba(255, 193, 7, 0.5)', stroke: '#ffa000' },
+    councilMaybe: { fill: 'rgba(255, 193, 7, 0.2)', stroke: '#ffa000' },
+    newBuilding: { fill: '#c13cff', square: false },
+    dorm: { fill: '#1e88e5' },
+  },
+  neu: {
+    days: ['#e2574c', '#1f6fd6', '#1f9e97', '#d99a00', '#8e5bd0', '#6b7280'],
+    edge: '#ffffff', edgeExtra: 4,
+    council: { fill: 'rgba(86, 180, 233, 0.42)', stroke: '#1d7fb8' },
+    councilMaybe: { fill: 'rgba(86, 180, 233, 0.26)', stroke: '#1d7fb8' },
+    newBuilding: { fill: '#e9a100', square: true },
+    dorm: { fill: '#d6409f' },
+  },
+};
+let drawStyle = DRAW_STYLES.neu;
+export function setDrawStyle(name) { drawStyle = DRAW_STYLES[name] || DRAW_STYLES.neu; }
+/** The colours of the days in the style in use (for the lists beside the map). */
+export const DAY_COLORS = DRAW_STYLES.klassisch.days;
 
+/** A colour per day: newest day first in the list of the style. */
 export function dayColorMap(dates) {
   const sorted = [...new Set(dates)].sort().reverse();
   const map = new Map();
-  sorted.forEach((d, i) => map.set(d, DAY_COLORS[Math.min(i, DAY_COLORS.length - 1)]));
+  sorted.forEach((d, i) => map.set(d, drawStyle.days[Math.min(i, drawStyle.days.length - 1)]));
   return map;
 }
 
@@ -91,7 +118,7 @@ export function drawScene(ctx, v, layers) {
   // `project` (mercator -> pixel) draws onto another picture (the team leader's screenshot) instead of the map view.
   const project = layers.project || ((c) => toScreen(v, c));
   if (!layers.project && !layers.labelsOnly) {
-    ctx.fillStyle = '#1d2226';
+    ctx.fillStyle = layers.tiles?.layer === 'map' ? '#e9e7e2' : '#1d2226';
     ctx.fillRect(0, 0, v.w, v.h);
   }
 
@@ -129,6 +156,9 @@ export function drawScene(ctx, v, layers) {
     ctx.restore();
   }
 
+  // 2a) district borders (when the area lies in more than one district)
+  if (layers.districts?.length) drawDistricts(ctx, project, layers.districts, layers.districtScale || 1);
+
   // 2b) extra information for the area: council housing with lift, new buildings, student dorms
   if (layers.extras) drawExtras(ctx, project, layers.extras, layers.extraScale || 1);
 
@@ -153,8 +183,8 @@ export function drawScene(ctx, v, layers) {
       if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
     });
     const selected = seg.drawn && seg.id && seg.id === layers.highlightId;
-    ctx.strokeStyle = selected ? '#ffffff' : 'rgba(0,0,0,0.35)';
-    ctx.lineWidth = width + (selected ? 6 : 3);
+    ctx.strokeStyle = selected ? (drawStyle === DRAW_STYLES.neu ? '#111111' : '#ffffff') : drawStyle.edge;
+    ctx.lineWidth = width + (selected ? 6 : drawStyle.edgeExtra);
     ctx.stroke();
     ctx.strokeStyle = colors.get(seg.date);
     ctx.lineWidth = width;
@@ -208,7 +238,7 @@ function isLight(color) {
  */
 export function drawVisitLabels(ctx, project, visits, colors, { size, dx = 2, pill = false }) {
   ctx.save();
-  ctx.font = `${pill ? 700 : 600} ${Math.round(size)}px "Segoe UI", system-ui, sans-serif`;
+  ctx.font = `${pill ? 700 : 600} ${Math.round(size)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
   ctx.textBaseline = 'middle';
   for (const p of [...visits].sort((a, b) => (a.date < b.date ? -1 : 1))) {
     if (!p.number) continue;
@@ -239,17 +269,47 @@ export function drawVisitLabels(ctx, project, visits, colors, { size, dx = 2, pi
   ctx.restore();
 }
 
-export const EXTRA_STYLE = {
-  council: { fill: 'rgba(255, 193, 7, 0.5)', stroke: '#ffa000', label: 'Gemeindebau mit Lift (geschätzt)' },
-  councilMaybe: { fill: 'rgba(255, 193, 7, 0.2)', stroke: '#ffa000', label: 'Gemeindebau, Lift möglich (Nachrüstung)' },
-  newBuilding: { fill: '#c13cff', label: 'Neubau seit 2011 (Wohnhaus)' },
-  dorm: { fill: '#1e88e5', label: 'Studentenheim' },
-};
+/** Borders and names of the districts in view (`list` from districtsIn). */
+export function drawDistricts(ctx, project, list, s = 1) {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  // long dashes on a white band: not to be mixed up with the solid border the team leader drew
+  for (const [color, width, dash] of [['rgba(255,255,255,0.92)', 7 * s, []], ['#6d28d9', 3.4 * s, [14 * s, 7 * s]]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    for (const d of list) {
+      for (const ring of d.rings) ring.forEach((p, i) => { const [x, y] = project(toMerc(p)); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    }
+    ctx.stroke();
+  }
+  ctx.font = `600 ${Math.round(13 * s)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const d of list) {
+    const text = `${d.nr}. ${d.name}`;
+    const [x, y] = project(toMerc(d.label));
+    const w = ctx.measureText(text).width + 16 * s, h = 22 * s;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+    ctx.fillStyle = '#6d28d9';
+    ctx.fill();
+    ctx.lineWidth = 1.5 * s;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, x, y + 0.5 * s);
+  }
+  ctx.restore();
+}
+
 
 export function drawExtras(ctx, project, ex, s = 1) {
   ctx.save();
   for (const c of ex.councilHousing || []) {
-    const st = c.lift === 'möglich' ? EXTRA_STYLE.councilMaybe : EXTRA_STYLE.council;
+    const st = c.lift === 'möglich' ? drawStyle.councilMaybe : drawStyle.council;
     ctx.beginPath();
     for (const ring of c.rings) ring.forEach((p, i) => { const [x, y] = project(toMerc(p)); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
     ctx.closePath();
@@ -264,8 +324,9 @@ export function drawExtras(ctx, project, ex, s = 1) {
   for (const b of ex.newBuildings || []) {
     const [x, y] = project(toMerc([b.lon, b.lat]));
     ctx.beginPath();
-    ctx.arc(x, y, 3.6 * s, 0, Math.PI * 2);
-    ctx.fillStyle = EXTRA_STYLE.newBuilding.fill;
+    if (drawStyle.newBuilding.square) ctx.roundRect(x - 4 * s, y - 4 * s, 8 * s, 8 * s, 1.6 * s);
+    else ctx.arc(x, y, 3.6 * s, 0, Math.PI * 2);
+    ctx.fillStyle = drawStyle.newBuilding.fill;
     ctx.fill();
     ctx.lineWidth = 1.3 * s;
     ctx.strokeStyle = '#ffffff';
@@ -276,13 +337,13 @@ export function drawExtras(ctx, project, ex, s = 1) {
     const r = 7.5 * s;
     ctx.beginPath();
     ctx.roundRect(x - r, y - r, 2 * r, 2 * r, 3 * s);
-    ctx.fillStyle = EXTRA_STYLE.dorm.fill;
+    ctx.fillStyle = drawStyle.dorm.fill;
     ctx.fill();
     ctx.lineWidth = 1.5 * s;
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = `700 ${Math.round(10 * s)}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `700 ${Math.round(10 * s)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('S', x, y + 0.5 * s);
@@ -359,7 +420,8 @@ export function markingsLayer(img, crop) {
  * (basemap.at), his own markings copied over, plus optional visits and area info. No phone buttons.
  * The scale is chosen so that the street names are drawn at their natural size (zoom 17).
  */
-export async function renderDetailMap({ ortho, overlay, map, visits = [], drawings = [], labels, mode, segments, unmatched, extras = null, extraRows = [], title, maxSide = 4000 }) {
+export async function renderDetailMap({ ortho, overlay, map, visits = [], drawings = [], labels, mode, segments, unmatched, extras = null, extraRows = [], title, maxSide = 4000, districts = null }) {
+  const plan = ortho.layer === 'map'; // the street map carries its own names
   const [x0, y0, x1, y1] = map.crop;
   const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => applyAffine(map.affine, p));
   const ext = { minX: Math.min(...pts.map((p) => p[0])), maxX: Math.max(...pts.map((p) => p[0])), minY: Math.min(...pts.map((p) => p[1])), maxY: Math.max(...pts.map((p) => p[1])) };
@@ -371,7 +433,7 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
   const labelZoom = Math.max(10, zoomForRes(res) - 1);
   await Promise.all([
     ...tilesForView(v).map((t) => ortho.get(t.z, t.x, t.y).promise),
-    ...tilesForView(v, labelZoom).map((t) => overlay.get(t.z, t.x, t.y).promise),
+    ...(plan ? [] : tilesForView(v, labelZoom).map((t) => overlay.get(t.z, t.x, t.y).promise)),
   ]);
 
   const canvas = document.createElement('canvas');
@@ -379,7 +441,7 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
   const ctx = canvas.getContext('2d');
   drawScene(ctx, v, { tiles: ortho, maps: [] });
   // street and lane names
-  drawScene(ctx, v, { tiles: overlay, labelsOnly: true, tileZoom: labelZoom });
+  if (!plan) drawScene(ctx, v, { tiles: overlay, labelsOnly: true, tileZoom: labelZoom });
   // his markings (area border, earlier days), warped into place
   const marks = markingsLayer(map.img, map.crop);
   const [a, b, c, d, e, f] = map.affine;
@@ -390,14 +452,17 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
   ctx.restore();
   const s = Math.max(1, Math.max(w, h) / 1600);
   const project = (q) => toScreen(v, q);
-  const colors = drawScene(ctx, v, { visits, drawings, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s, extras, extraScale: s * 1.2 });
+  const colors = drawScene(ctx, v, { visits, drawings, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s, extras, extraScale: s * 1.2, districts: districts?.(v), districtScale: s * 1.3 });
   // house numbers only of the visited houses, as boxes in the colour of the day
   if (labels) drawVisitLabels(ctx, project, visits, colors, { size: 11 * s, pill: true });
   drawLegend(ctx, { rows: legendRows(colors, visits, drawings), extraRows, title, mode, s, x: 16 * s, bottom: h - 16 * s });
   ctx.save();
-  ctx.font = `${Math.round(11 * s)}px "Segoe UI", system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = `${Math.round(11 * s)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
   ctx.textAlign = 'right';
+  ctx.lineWidth = 3 * s;
+  ctx.strokeStyle = plan ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.55)';
+  ctx.fillStyle = plan ? '#231f1e' : 'rgba(255,255,255,0.9)';
+  ctx.strokeText('Karte: basemap.at · Gebietsgrenze: Teamleiter', w - 8 * s, h - 8 * s);
   ctx.fillText('Karte: basemap.at · Gebietsgrenze: Teamleiter', w - 8 * s, h - 8 * s);
   ctx.restore();
   const outside = visits.filter((p) => {
@@ -409,7 +474,7 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
 
 function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
   const pad = 14 * s, lh = 28 * s;
-  const font = (px, bold) => `${bold ? '600 ' : ''}${Math.round(px * s)}px "Segoe UI", system-ui, sans-serif`;
+  const font = (px, bold) => `${bold ? '600 ' : ''}${Math.round(px * s)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
   const label = (r) => `${fmtDate(r.date)} · ${r.n} Häuser${r.drawn ? ` + ${r.drawn} von Hand` : ''}`;
   ctx.save();
   ctx.font = font(20, true);
@@ -456,7 +521,7 @@ function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
     // the symbol as on the map, at the start of the row
     const at = [x + pad + 8 * s, y - 6 * s];
     if (r.kind === 'council' || r.kind === 'councilMaybe') {
-      const st = EXTRA_STYLE[r.kind];
+      const st = drawStyle[r.kind];
       ctx.fillStyle = st.fill; ctx.strokeStyle = st.stroke; ctx.lineWidth = 2 * s;
       ctx.setLineDash(r.kind === 'councilMaybe' ? [4 * s, 3 * s] : []);
       ctx.fillRect(at[0] - 8 * s, at[1] - 6 * s, 16 * s, 12 * s); ctx.strokeRect(at[0] - 8 * s, at[1] - 6 * s, 16 * s, 12 * s);
@@ -465,7 +530,7 @@ function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
       drawExtras(ctx, () => at, { [r.kind === 'new' ? 'newBuildings' : 'dorms']: [{ lon: 0, lat: 0 }] }, s);
     }
     ctx.fillStyle = '#e8eaed';
-    ctx.font = `${Math.round(17 * s)}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `${Math.round(17 * s)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(r.text, x + pad + 24 * s, y);
@@ -484,7 +549,7 @@ const legendRows = (colors, visits, drawings) => [...colors.entries()].map(([dat
  *   frame 'screenshot':   only the team leader's screenshot with the lines drawn on it (like he does by hand).
  * @returns {Promise<{canvas, outside}>} outside = visits that do not fit on the screenshot
  */
-export async function renderExport({ tiles, maps, visits, drawings = [], labels, title, mode, segments, unmatched, frame = 'surroundings', maxSide = 2000, extras = null, extraRows = [] }) {
+export async function renderExport({ tiles, maps, visits, drawings = [], labels, title, mode, segments, unmatched, frame = 'surroundings', maxSide = 2000, extras = null, extraRows = [], districts = null }) {
   if (frame === 'screenshot') {
     const m = maps[0];
     if (!m?.affine || !m.img) throw new Error('Für „nur Screenshot“ zuerst eine eingepasste Karte wählen.');
@@ -506,7 +571,7 @@ export async function renderExport({ tiles, maps, visits, drawings = [], labels,
     ctx.clip();
     const v = { cx: 0, cy: 0, res: 1, w: canvas.width, h: canvas.height };
     // symbols a bit larger than on screen: the picture is looked at on a phone
-    const colors = drawScene(ctx, v, { visits, drawings, labels, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s, extras, extraScale: s * 1.4 });
+    const colors = drawScene(ctx, v, { visits, drawings, labels, mode, segments, unmatched, project, pointRadius: 5 * s, lineWidth: 5 * s, extras, extraScale: s * 1.4, districts: districts?.(null, m), districtScale: s * 1.3 });
     ctx.restore();
     const outside = visits.filter((p) => {
       const [px, py] = project(toMerc([p.lon, p.lat]));
@@ -534,13 +599,16 @@ export async function renderExport({ tiles, maps, visits, drawings = [], labels,
   const ctx = canvas.getContext('2d');
   // Sizes relative to the image so that points and legend stay readable after WhatsApp shrinks it.
   const s = Math.max(1, Math.max(w, h) / 1000);
-  const colors = drawScene(ctx, v, { tiles, maps, visits, drawings, labels, mode, segments, unmatched, pointRadius: 6 * s, lineWidth: 6 * s, extras, extraScale: s });
+  const colors = drawScene(ctx, v, { tiles, maps, visits, drawings, labels, mode, segments, unmatched, pointRadius: 6 * s, lineWidth: 6 * s, extras, extraScale: s, districts: districts?.(v), districtScale: s * 1.3 });
   drawLegend(ctx, { rows: legendRows(colors, visits, drawings), extraRows, title, mode, s, x: 16 * s, bottom: h - 16 * s });
   ctx.save();
-  ctx.font = `${Math.round(12 * s)}px "Segoe UI", system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.font = `${Math.round(12 * s)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
   ctx.textAlign = 'right';
-  ctx.fillText('Luftbild: basemap.at', w - 8 * s, h - 8 * s);
+  ctx.lineWidth = 3 * s;
+  ctx.strokeStyle = tiles.layer === 'map' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.55)';
+  ctx.fillStyle = tiles.layer === 'map' ? '#231f1e' : 'rgba(255,255,255,0.9)';
+  ctx.strokeText('Karte: basemap.at', w - 8 * s, h - 8 * s);
+  ctx.fillText('Karte: basemap.at', w - 8 * s, h - 8 * s);
   ctx.restore();
   return { canvas, outside: [] };
 }

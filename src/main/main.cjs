@@ -272,7 +272,7 @@ function publicState() {
 const THEMES = ['system', 'light', 'dark'];
 const themeOrDefault = (t) => (THEMES.includes(t) ? t : 'system');
 // Window colours per theme: must match --bg in style.css (Windows draws its title bar buttons in them).
-const CHROME = { dark: { bg: '#0d0f12', symbols: '#e8eaed' }, light: { bg: '#f4f5f7', symbols: '#1c1f23' } };
+const CHROME = { dark: { bg: '#171614', symbols: '#f1efea' }, light: { bg: '#f4f3f0', symbols: '#1e1d1b' } };
 const chrome = () => CHROME[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'];
 
 function applyTheme() {
@@ -311,6 +311,9 @@ function registerIpc() {
     if ('liftOverrides' in patch && patch.liftOverrides && typeof patch.liftOverrides === 'object') {
       clean.liftOverrides = Object.fromEntries(Object.entries(patch.liftOverrides).filter(([, v]) => v === 'ja' || v === 'nein'));
     }
+    if ('drawStyle' in patch) clean.drawStyle = patch.drawStyle === 'klassisch' ? 'klassisch' : 'neu';
+    if ('baseMap' in patch) clean.baseMap = patch.baseMap === 'plan' ? 'plan' : 'luft';
+    if ('showDistricts' in patch) clean.showDistricts = patch.showDistricts === true;
     if ('exportFrame' in patch) clean.exportFrame = ['surroundings', 'screenshot'].includes(patch.exportFrame) ? patch.exportFrame : 'detail';
     store.setSettings(clean);
     if ('theme' in clean) applyTheme();

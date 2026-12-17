@@ -5,7 +5,8 @@ import { toMerc, toLonLat, applyAffine, invertAffine } from '../core/geo.mjs';
 import { detectArea, pointInPolygon } from '../core/area.mjs';
 import { streetSegments, streetKey, chainLines, snapToStreets, pathAlong } from '../core/streets.mjs';
 import { areaSummary } from '../core/summary.mjs';
-import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, renderDetailMap, dayColorMap } from './render.mjs';
+import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, renderDetailMap, dayColorMap, setDrawStyle } from './render.mjs';
+import { districtsIn, withBoxes } from '../core/district-borders.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
 import { $, $$, IS_MAC, PASTE_KEYS, el, icon, setChildren, today, fmtDate, formatCost, toast, confirmDialog, dialogOpen, showDialog, hideDialog, readFileAsDataUrl, loadImg, imageFiles, dropTarget, onClick } from './dom.mjs';
 import { openManualGeoref } from './manual-georef.mjs';
@@ -29,6 +30,9 @@ const ui = {
   areaOnly: true, // show only what lies in the area of the selected map
   labels: false, // house numbers next to the visits
   mode: 'lines', // 'lines' = red lines along the street, 'points'
+  style: 'neu', // how visits and area info are drawn: 'neu' | 'klassisch'
+  base: 'luft', // what lies under them: 'luft' (aerial photo) | 'plan' (street map)
+  districts: false, // draw the district borders (also in the pictures for sharing)
   frame: 'detail', // picture for sharing: 'detail' (only basemap.at, nothing of Google Maps) | 'screenshot' | 'surroundings'
   hoverId: null,
   selected: null, // { kind: 'visit' | 'drawing' | 'council', id }
@@ -181,7 +185,39 @@ async function reloadState() {
 // ---------------------------------------------------------------- map view
 const canvas = $('#map');
 const ctx = canvas.getContext('2d');
-const tiles = new TileCache('', 'ortho', () => redraw());
+const liveTiles = { luft: new TileCache('', 'ortho', () => redraw()), plan: new TileCache('', 'map', () => redraw()) };
+let tiles = liveTiles.luft;
+
+// District borders of Vienna (Stadt Wien, thinned): loaded once, drawn on request.
+let districtData = [];
+fetch(new URL('../data/bezirksgrenzen.json', import.meta.url)).then((r) => r.json())
+  .then((d) => { districtData = withBoxes(d); showDistrictHint(); redraw(); })
+  .catch((e) => fm.log?.('bezirke', e.message));
+const lonLatBox = (pts) => {
+  const ll = pts.map(toLonLat);
+  return [Math.min(...ll.map((p) => p[0])), Math.min(...ll.map((p) => p[1])), Math.max(...ll.map((p) => p[0])), Math.max(...ll.map((p) => p[1]))];
+};
+const viewBox = (v) => lonLatBox([[v.cx - v.res * v.w / 2, v.cy - v.res * v.h / 2], [v.cx + v.res * v.w / 2, v.cy + v.res * v.h / 2]]);
+const mapBox = (m) => { const [x0, y0, x1, y1] = m.crop; return lonLatBox([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => applyAffine(m.affine, p))); };
+/** The districts to draw for a view (or for the section of a placed map); null when switched off. */
+const districtsFor = (v, m) => (ui.districts && districtData.length ? districtsIn(v ? viewBox(v) : mapBox(m), districtData, { minShare: 0.004 }) : null);
+/** Says under the switch in which districts the selected area lies (from two on). */
+let hintFor = null;
+function showDistrictHint() {
+  const m = state && selectedMap();
+  // within the border the team leader drew, if it was found; otherwise within his whole picture
+  const found = m?.affine ? areaOf(m) : null;
+  const area = found?.found ? found : null;
+  const key = `${m?.id}|${m?.affine}|${m?.crop}|${districtData.length}|${!!area}`;
+  if (key === hintFor) return;
+  hintFor = key;
+  const inv = area && m.affine ? invertAffine(m.affine) : null;
+  const inside = inv ? (p) => area.contains(...applyAffine(inv, toMerc(p))) : null;
+  const list = m?.affine && districtData.length ? districtsIn(mapBox(m), districtData, { minShare: 0.03, n: 24, inside }) : [];
+  $('#districtHint').hidden = list.length < 2;
+  if (list.length < 2) $('#districtHint').textContent = '';
+  if (list.length >= 2) $('#districtHint').textContent = `Dieses Gebiet liegt in ${list.length} Bezirken: ${list.map((d) => `${d.nr}. ${d.name}`).join(', ')}.`;
+}
 /** { cx, cy, res, w, h }: centre in mercator metres, metres per pixel, size in pixels */
 let view = { cx: 0, cy: 0, res: 1.2, w: 800, h: 600 };
 let viewReady = false;
@@ -197,8 +233,9 @@ function redraw() {
     drawScene(ctx, view, {
       tiles, maps: shownMaps(), visits: visibleVisits(), drawings: visibleDrawings(), labels: ui.labels,
       highlightId: ui.selected?.id || ui.hoverId, mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
-      extras: ui.exShown,
+      extras: ui.exShown, districts: districtsFor(view),
     });
+    showDistrictHint();
     if (ui.draw?.points.length) drawPreview();
     $('#emptyState').hidden = state.maps.length > 0 || state.visits.length > 0 || state.drawings.length > 0;
   });
@@ -1040,7 +1077,10 @@ function extraLegendRows(sh) {
 
 // the tiles of the last pictures stay loaded: a second copy of the same area is ready at once
 let exTiles = null;
-const exportTiles = () => (exTiles ||= { ortho: new TileCache(state.assetBase, 'ortho'), overlay: new TileCache(state.assetBase, 'overlay') });
+const exportTiles = () => {
+  exTiles ||= { luft: new TileCache(state.assetBase, 'ortho'), plan: new TileCache(state.assetBase, 'map'), overlay: new TileCache(state.assetBase, 'overlay') };
+  return { ortho: exTiles[ui.base], overlay: exTiles.overlay }; // `ortho` = the ground in use (aerial photo or street map)
+};
 const detailTiles = () => exportTiles();
 // JPEG keeps the aerial photo at 1–2 MB instead of ~9 MB as PNG.
 const toJpeg = (cv) => cv.toDataURL('image/jpeg', 0.9);
@@ -1050,7 +1090,7 @@ async function infoCardDataUrl(frame = ui.frame) {
   const m = selectedMap();
   if (!m?.affine || !ui.exShown) throw new Error('Erst eine eingepasste Karte mit geladenen Gebietsinfos wählen.');
   await loadMapImage(m);
-  const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: extraLegendRows(ui.exShown) };
+  const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: extraLegendRows(ui.exShown), districts: districtsFor };
   const { canvas: cv } = frame === 'detail'
     ? await renderDetailMap({ ...common, ...detailTiles(), map: shownMaps()[0] })
     : await renderExport({ ...common, tiles: exportTiles().ortho, maps: shownMaps(), frame: 'screenshot' });
@@ -1160,6 +1200,38 @@ $('#daysAll').addEventListener('click', () => setAllDaysShown(true));
 $('#daysNone').addEventListener('click', () => setAllDaysShown(false));
 for (const b of $$('.seg button[data-mode]')) b.addEventListener('click', () => setMode(b.dataset.mode));
 $('#showLabels').addEventListener('change', (e) => { ui.labels = e.target.checked; redraw(); });
+
+/** Shows the three map options as chosen (buttons, symbols beside the map, the map itself). */
+function showMapOptions() {
+  setDrawStyle(ui.style);
+  document.documentElement.dataset.draw = ui.style;
+  tiles = liveTiles[ui.base];
+  $('.mapwrap').dataset.base = ui.base;
+  for (const b of $$('#drawStyle button')) b.classList.toggle('active', b.dataset.draw === ui.style);
+  for (const b of $$('#baseMap button')) b.classList.toggle('active', b.dataset.base === ui.base);
+  $('#showDistricts').checked = ui.districts;
+  renderLegend();
+  redraw();
+}
+for (const b of $$('#drawStyle button')) {
+  b.addEventListener('click', async () => {
+    ui.style = b.dataset.draw;
+    showMapOptions();
+    state = await fm.setSettings({ drawStyle: ui.style });
+  });
+}
+for (const b of $$('#baseMap button')) {
+  b.addEventListener('click', async () => {
+    ui.base = b.dataset.base;
+    showMapOptions();
+    state = await fm.setSettings({ baseMap: ui.base });
+  });
+}
+$('#showDistricts').addEventListener('change', async (e) => {
+  ui.districts = e.target.checked;
+  redraw();
+  state = await fm.setSettings({ showDistricts: ui.districts });
+});
 $('#areaOnly').addEventListener('change', (e) => { ui.areaOnly = e.target.checked; renderFilter(); fitAll(); });
 $('#exportFrame').addEventListener('change', async (e) => {
   ui.frame = e.target.value;
@@ -1185,7 +1257,7 @@ async function exportPicture({ labels = ui.labels } = {}) {
   const common = {
     visits: shown, drawings, labels, title: `Besuchte Häuser · Stand ${fmtDate(newest)}`,
     mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
-    extras: ui.exShown, extraRows: extraLegendRows(ui.exShown),
+    extras: ui.exShown, extraRows: extraLegendRows(ui.exShown), districts: districtsFor,
   };
   const { canvas: cv, outside } = frame === 'detail'
     ? await renderDetailMap({ ...common, ...detailTiles(), map: maps[0] })
@@ -1779,7 +1851,7 @@ function adaptTextsForMac() {
 
 async function init() {
   state = await fm.state();
-  tiles.assetBase = state.assetBase;
+  for (const t of Object.values(liveTiles)) t.assetBase = state.assetBase;
   document.title = `${state.appName || 'FundraisingKnecht'} ${state.version || ''}`.trim();
   // window buttons sit in the header: Windows on the right, macOS on the left
   document.body.classList.toggle('overlay-controls', state.platform === 'win32');
@@ -1790,8 +1862,12 @@ async function init() {
   // the detailed map is the default: what goes out contains nothing of the leader's Google Maps picture
   ui.frame = ['surroundings', 'screenshot'].includes(state.settings.exportFrame) ? state.settings.exportFrame : 'detail';
   $('#exportFrame').value = ui.frame;
+  ui.style = state.settings.drawStyle === 'klassisch' ? 'klassisch' : 'neu';
+  ui.base = state.settings.baseMap === 'plan' ? 'plan' : 'luft';
+  ui.districts = state.settings.showDistricts === true;
   $('#msgDate').value = today();
   showMode();
+  showMapOptions();
   applyTheme();
 
   const placed = state.maps.filter((m) => m.affine).sort(byDateAsc);

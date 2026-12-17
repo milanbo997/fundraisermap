@@ -99,7 +99,15 @@
           <button data-mode="lines" class="active">Linien</button>
           <button data-mode="points">Punkte</button>
         </div>
+        <div class="row between optrow">Zeichenstil
+          <div id="drawStyle" class="seg" role="radiogroup" aria-label="Zeichenstil" title="Neu: eine eigene Farbe pro Tag mit weißem Rand. Klassisch: Rottöne wie bisher.">
+            <button data-draw="neu" class="active">Neu</button>
+            <button data-draw="klassisch">Klassisch</button>
+          </div>
+        </div>
         <label class="switch"><input id="showLabels" type="checkbox" /><span class="track"></span>Hausnummern beschriften</label>
+        <label class="switch" title="Zeichnet die Grenzen und Namen der Bezirke ein – auch im Bild für das Team."><input id="showDistricts" type="checkbox" /><span class="track"></span>Bezirksgrenzen einblenden</label>
+        <div id="districtHint" class="hint district-hint" hidden></div>
         <label id="areaOnlyRow" class="switch" hidden title="Besuche aus früheren Gebieten bleiben gespeichert, stören aber auf dieser Karte nicht."><input id="areaOnly" type="checkbox" checked /><span class="track"></span>Nur dieses Gebiet</label>
         <div class="days-head"><span>Angezeigte Tage</span><span id="dayTools" class="row"><button id="daysAll" class="linkbtn">Alle</button><button id="daysNone" class="linkbtn">Keine</button></span></div>
         <div id="legend" class="legend"></div>
@@ -118,7 +126,7 @@
         <button id="btnInfoCopy" class="btn block"><svg class="ic"><use href="#i-copy" /></svg>Infokarte kopieren</button>
         <details class="more">
           <summary>Woher kommen die Angaben?</summary>
-          <p class="hint">Gezählt wird nur innerhalb der blauen Grenze des Teamleiters. „Mit Lift“ ist eine Schätzung aus Baujahr und Geschossen (Stadt Wien) – einen Gemeindebau auf der Karte anklicken, um sie zu korrigieren. Neubauten: Statistik Austria, nur fertiggestellte Wohnhäuser.</p>
+          <p class="hint">Gezählt wird nur innerhalb der blauen Grenze des Teamleiters. „Mit Lift“ ist eine Schätzung aus Baujahr und Geschossen (Stadt Wien) – einen Gemeindebau auf der Karte anklicken, um sie zu korrigieren. Neubauten: Statistik Austria, nur fertiggestellte Wohnhäuser. Bezirksgrenzen: Stadt Wien – data.wien.gv.at.</p>
         </details>
       </section>
 
@@ -153,6 +161,11 @@
         </div>
       </div>
       <div id="tooltip" hidden></div>
+
+      <div id="baseMap" class="basemap seg" role="radiogroup" aria-label="Kartenansicht">
+        <button data-base="luft" class="active">Satellit</button>
+        <button data-base="plan">Karte</button>
+      </div>
 
       <div class="toolbar" role="toolbar" aria-label="Karte">
         <button id="btnDraw" class="tool wide" title="Vergessene Gasse von Hand einzeichnen"><svg class="ic"><use href="#i-pen" /></svg>Gasse einzeichnen</button>
