@@ -10,7 +10,7 @@
   --line: rgba(35, 31, 30, .12); --line-strong: rgba(35, 31, 30, .22);
   --text: #1e1d1b; --muted: #5d5851;
   --ink: #231f1e; --ink-hover: #3a3532; --on-ink: #ffffff;
-  --teal: #137a74;
+  --teal: #137a74; --rahmen: #1b1917;
   --band: #231f1e; --band-text: #f1efea; --band-muted: #bdb6ab; --band-line: rgba(255, 250, 240, .16);
   --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
@@ -23,7 +23,7 @@
     --line: rgba(255, 250, 240, .13); --line-strong: rgba(255, 250, 240, .24);
     --text: #f1efea; --muted: #aaa399;
     --ink: #f1efea; --ink-hover: #ffffff; --on-ink: #1e1d1b;
-    --teal: #4cc7bf;
+    --teal: #4cc7bf; --rahmen: #0d0c0b;
     --band: #201f1c; --band-text: #f1efea; --band-muted: #aaa399; --band-line: rgba(255, 250, 240, .13);
     color-scheme: dark;
   }
@@ -73,7 +73,16 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .einstieg { display: grid; gap: 36px; padding-top: 28px; padding-bottom: 64px; }
 .vorspann { font-size: clamp(1.125rem, 1rem + .5vw, 1.3rem); color: var(--muted); margin: 24px 0 0; max-width: 33em; }
 .einstieg-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; margin: 30px 0 0; max-width: none; }
-.einstieg-bild img { width: 100%; border-radius: 20px; border: 1px solid var(--line); background: var(--hover); aspect-ratio: 4 / 5; object-fit: cover; }
+.einstieg-notiz { margin: 14px 0 0; font-size: 1rem; color: var(--muted); }
+.stand-zeile { margin: 0 0 18px; font-size: .875rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+/* Geräte: ein schlichter dunkler Rahmen für beide, nicht gekippt; das Handy steht vor dem Tablet */
+.geraete { position: relative; padding: 0 0 9% 7%; }
+.geraet { background: var(--rahmen); border: 1px solid var(--line-strong); box-shadow: 0 24px 48px -24px rgba(20, 17, 15, .45); }
+.geraet img { width: 100%; }
+.geraet.tablet { padding: 2%; border-radius: 4.2% / 4.5%; }
+.geraet.tablet img { border-radius: 2.6% / 2.8%; }
+.geraet.handy { position: absolute; left: 0; bottom: 0; width: 34%; padding: 1.2%; border-radius: 13% / 6.4%; }
+.geraet.handy img { border-radius: 11% / 5.4%; aspect-ratio: 9 / 17; object-fit: cover; object-position: top; }
 
 /* ---------- So läuft ein Abend: dunkles Band */
 .band { background: var(--band); color: var(--band-text); padding: 72px 0 80px; }
@@ -147,7 +156,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .zweispaltig { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 40px; }
 }
 @media (min-width: 940px) {
-  .einstieg { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; padding-top: 48px; padding-bottom: 96px; }
+  .einstieg { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 48px; align-items: center; padding-top: 48px; padding-bottom: 96px; }
   .band { padding: 96px 0 104px; }
   .band-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
   .karte { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-top: 112px; padding-bottom: 112px; }
@@ -158,10 +167,11 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 /* ---------- Bewegung: ein Seitenstart, ein Moment beim Scrollen; ohne beides fehlt keine Information */
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: no-preference) {
-  .einstieg-text > *, .einstieg-bild { animation: steigen .55s var(--kurve) backwards; }
-  .einstieg-text > :nth-child(2) { animation-delay: .07s; }
-  .einstieg-text > :nth-child(3) { animation-delay: .14s; }
-  .einstieg-bild { animation-delay: .2s; }
+  .einstieg-text > *, .geraet { animation: steigen .55s var(--kurve) backwards; }
+  .einstieg-text > :nth-child(2) { animation-delay: .06s; }
+  .einstieg-text > :nth-child(3) { animation-delay: .12s; }
+  .einstieg-text > :nth-child(n+4) { animation-delay: .18s; }
+  .geraet.handy { animation-delay: .16s; }
   @supports (animation-timeline: view()) {
     .fortschritt::after { animation: fuellen linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; }
   }
