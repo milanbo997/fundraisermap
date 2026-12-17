@@ -101,7 +101,16 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .karte { display: grid; gap: 36px; padding-top: 80px; padding-bottom: 80px; }
 .karte-bild img { width: 100%; border-radius: 14px; border: 1px solid var(--line); }
 .karte-text h2 { margin-bottom: 28px; }
-.hinweis { margin: 28px 0 0; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 1.0625rem; }
+
+/* ---------- Was im Gebiet wartet: die angereicherte Karte, mit der Zahlenreihe der App */
+.gebiet { display: grid; gap: 36px; padding-top: 8px; padding-bottom: 96px; }
+.gebiet h2 { margin-bottom: 20px; }
+.gebiet-text > p { color: var(--muted); }
+.gebiet-bild img { width: 100%; border-radius: 14px; border: 1px solid var(--line); }
+.zahlen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 26px 0 18px; }
+.zahlen > div { display: flex; flex-direction: column; padding: 14px 0; border-top: 1px solid var(--line); }
+.zahlen dt { font-size: .875rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--teal); }
+.zahlen dd { font: 400 2.75rem/1.1 var(--serif); }
 
 /* ---------- Häuser, nicht Personen */
 .daten { padding-top: 24px; padding-bottom: 80px; }
@@ -175,7 +184,8 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .einstieg { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 48px; align-items: center; padding-top: 48px; padding-bottom: 96px; }
   .band { padding: 96px 0 104px; }
   .band-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
-  .karte { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-top: 112px; padding-bottom: 112px; }
+  .karte { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-top: 112px; padding-bottom: 96px; }
+  .gebiet { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-bottom: 120px; }
   .daten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
   .daten { padding-bottom: 104px; }
   .dahinter { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; }
