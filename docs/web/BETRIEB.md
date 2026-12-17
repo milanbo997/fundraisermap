@@ -9,7 +9,7 @@ Für den Eigentümer, in einfacher Sprache. Alles hier bezieht sich auf **einen 
 | `/opt/dorvomap` | das Programm (Kopie des Repositorys) |
 | `/etc/dorvomap/app.env` | Schlüssel und Postfach-Zugang – **geheim**, nur für root lesbar |
 | `/etc/dorvomap/compose.env` | Domain und Kontakt-Adresse |
-| `/etc/dorvomap/seite.env` | Angaben für Impressum und Datenschutz |
+| `/etc/dorvomap/seite.env` | Angaben für Impressum und Datenschutz; `SEITE_GRUENDER` (Name im Abschnitt „Wer steht hinter Dorvomap?“, sonst `SEITE_NAME`) und `SEITE_LINKEDIN` (Profil-Adresse; leer = kein Symbol) |
 | `/srv/dorvomap/daten` | die Daten: `teams.json` (wer sich anmelden darf), je Team Karten und besuchte Häuser, laufende Auswertungen, Kartenkacheln |
 | `/srv/dorvomap/seite` | die fertige Website |
 

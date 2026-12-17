@@ -124,10 +124,26 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .frage h3 { font-size: 1.1875rem; margin: 0; }
 .frage p { color: var(--muted); margin: 0; }
 
-/* ---------- Stand */
-.stand { padding-top: 24px; padding-bottom: 104px; }
-.stand h2 { margin-bottom: 18px; }
-.stand p { font-size: 1.2rem; margin: 0; }
+/* ---------- Wer dahintersteht, Zugang anfragen */
+.dahinter { display: grid; gap: 40px; padding-top: 24px; padding-bottom: 104px; }
+.dahinter h2 { margin-bottom: 24px; }
+.notiz { font: 400 clamp(1.5rem, 1.1rem + 1.4vw, 2rem)/1.25 var(--serif); letter-spacing: -.01em; max-width: 24em; margin: 0 0 22px; }
+.unterschrift { display: flex; align-items: center; gap: 12px; margin: 0; font-weight: 600; }
+.linkedin { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 10px; transition: transform .15s var(--kurve); }
+.linkedin:hover { transform: translateY(-2px); }
+.linkedin:active { transform: scale(.94); opacity: 1; }
+.li-grund { fill: var(--ink); transition: fill .15s var(--kurve); }
+.linkedin:hover .li-grund { fill: var(--teal); }
+.li-zeichen { fill: var(--on-ink); }
+.anfrage { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px; align-self: start; }
+.anfrage h3 { font-size: 1.25rem; margin-bottom: 12px; }
+.zeiten-titel { margin: 0 0 6px; font-weight: 600; }
+.zeiten { margin: 0 0 22px; }
+.zeiten > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.zeiten > div:last-child { border-bottom: 1px solid var(--line); }
+.zeiten dd { color: var(--muted); }
+.anfrage p:last-child { margin: 0; }
+.klein-text { font-size: .9375rem; }
 
 /* ---------- Fuß */
 .fuss { border-top: 1px solid var(--line); color: var(--muted); font-size: 1rem; }
@@ -162,6 +178,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .karte { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-top: 112px; padding-bottom: 112px; }
   .daten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
   .daten { padding-bottom: 104px; }
+  .dahinter { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; }
 }
 
 /* ---------- Bewegung: ein Seitenstart, ein Moment beim Scrollen; ohne beides fehlt keine Information */

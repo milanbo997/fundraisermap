@@ -70,7 +70,7 @@
           { "@type": "Question", "name": "Kann ich sehen, wer wie viele Häuser gemacht hat?", "acceptedAnswer": { "@type": "Answer", "text": "Nein, und das ist Absicht. Dorvomap speichert zu einem Besuch weder einen Namen noch eine Uhrzeit. Es gibt keine Ansicht, keine Zählung und keine Rangliste pro Person. Die Karte zeigt, welche Häuser besucht wurden, damit niemand doppelt geht." } },
           { "@type": "Question", "name": "Was, wenn eine Adresse falsch gelesen wird?", "acceptedAnswer": { "@type": "Answer", "text": "Jede Adresse wird im Adressregister der Stadt Wien nachgeschlagen. Wo Dorvomap unsicher ist, zeigt es das Haus unter „Bitte kurz prüfen“ an. Was nicht stimmt, entfernst du mit einem Tipp, und die Tageskarte wird neu gezeichnet. Eine Adresse zu ändern statt zu entfernen ist in Arbeit." } },
           { "@type": "Question", "name": "Funktioniert Dorvomap außerhalb von Wien?", "acceptedAnswer": { "@type": "Answer", "text": "Derzeit nicht. Die Adressen kommen aus dem Adressdienst der Stadt Wien, und das Einpassen der Gebietskarte ist auf Wien abgestimmt. Ob andere Städte folgen, ist offen." } },
-          { "@type": "Question", "name": "Was kostet Dorvomap?", "acceptedAnswer": { "@type": "Answer", "text": "Es gibt noch keinen Preis. Dorvomap wird derzeit bei einem Team in Wien erprobt, eine Bezahlversion ist für später geplant. Wenn du es mit deinem Team ausprobieren möchtest, schreib uns eine E-Mail." } }
+          { "@type": "Question", "name": "Was kostet Dorvomap?", "acceptedAnswer": { "@type": "Answer", "text": "Die Erprobung ist 14 Tage lang kostenlos. Einen Preis für die Zeit danach gibt es noch nicht, eine Bezahlversion ist geplant. Wenn du Dorvomap mit deinem Team ausprobieren möchtest, schreib uns eine E-Mail. Du bekommst innerhalb von zwei Tagen eine Antwort." } }
         ]
       }
     ]
@@ -96,7 +96,7 @@
           <a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
           <a class="weiter" href="#abend">So läuft ein Abend</a>
         </p>
-        <p class="einstieg-notiz">Zugang gibt es derzeit nur auf Einladung. Der Knopf öffnet eine E-Mail an uns.</p>
+        <p class="einstieg-notiz">14 Tage kostenlos ausprobieren. Der Knopf öffnet eine E-Mail an uns, die Antwort kommt innerhalb von zwei Tagen.</p>
       </div>
       <figure>
         <div class="geraete">
@@ -219,13 +219,27 @@
       </div>
       <div class="frage">
         <h3>Was kostet Dorvomap?</h3>
-        <p>Es gibt noch keinen Preis. Dorvomap wird derzeit bei einem Team in Wien erprobt, eine Bezahlversion ist für später geplant. Wenn du es mit deinem Team ausprobieren möchtest, schreib uns eine E-Mail.</p>
+        <p>Die Erprobung ist 14 Tage lang kostenlos. Einen Preis für die Zeit danach gibt es noch nicht, eine Bezahlversion ist geplant. Wenn du Dorvomap mit deinem Team ausprobieren möchtest, schreib uns eine E-Mail. Du bekommst innerhalb von zwei Tagen eine Antwort.</p>
       </div>
     </section>
 
-    <section class="wrap stand" aria-labelledby="stand-titel">
-      <h2 id="stand-titel">In Erprobung bei einem Team in Wien</h2>
-      <p>Dorvomap ist noch nicht für alle offen. Wenn du ein Door-to-Door-Team in Wien leitest und es ausprobieren möchtest, schreib an <a href="mailto:{{EMAIL}}?subject=Dorvomap%20ausprobieren">{{EMAIL}}</a>. Stand dieser Seite: {{STAND}}.</p>
+    <section class="wrap dahinter" aria-labelledby="dahinter-titel">
+      <div class="dahinter-notiz">
+        <h2 id="dahinter-titel">Wer steht hinter Dorvomap?</h2>
+        <p class="notiz">Ich arbeite als Door-to-Door-Fundraiser in Wien und habe Dorvomap für mein eigenes Team gebaut, damit am Abend niemand mehr Screenshots von Hand bemalen muss. 2023 habe ich UX- und UI-Gestaltung gelernt. Deshalb läuft der ganze Abend am Handy, in drei Schritten.</p>
+        <p class="unterschrift">{{GRUENDER}}<!--LINKEDIN--> <a class="linkedin" href="{{LINKEDIN}}" rel="me noopener" aria-label="{{GRUENDER}} auf LinkedIn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect class="li-grund" width="24" height="24" rx="6" /><path class="li-zeichen" d="M7.1 9.6H4.5v8.3h2.6zM5.8 5.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 13.2c0-2.5-1.3-3.8-3.2-3.8-1.2 0-2 .6-2.4 1.3V9.6h-2.5v8.3H14v-4.3c0-1.1.5-1.9 1.5-1.9s1.4.7 1.4 1.9v4.3h2.6z" /></svg></a><!--/LINKEDIN--></p>
+      </div>
+      <div class="anfrage">
+        <h3>Zugang anfragen</h3>
+        <p>Dorvomap wird derzeit bei einem Team in Wien erprobt. Weitere Teams können es 14 Tage lang kostenlos ausprobieren. Schreib an <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">{{EMAIL}}</a>, du bekommst innerhalb von zwei Tagen eine Antwort.</p>
+        <p class="zeiten-titel">Erreichbar</p>
+        <dl class="zeiten">
+          <div><dt>Montag, Dienstag, Freitag</dt><dd>8 bis 11 Uhr</dd></div>
+          <div><dt>Mittwoch, Donnerstag</dt><dd>8 bis 17 Uhr</dd></div>
+        </dl>
+        <p><a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a></p>
+        <p class="leise-text klein-text">Stand dieser Seite: {{STAND}}</p>
+      </div>
     </section>
   </main>
 

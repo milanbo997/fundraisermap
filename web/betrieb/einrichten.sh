@@ -106,8 +106,13 @@ konfiguration() {
       frage SEITE_ANSCHRIFT "Anschrift (Straße Hausnummer, PLZ Ort)"
       frage SEITE_EMAIL "E-Mail-Adresse für Anfragen"
       frage SEITE_SERVER_ORT "Wo steht der Server? Als Satzteil, z.B. „in Nürnberg, Deutschland“ (steht im Kundenbereich des Anbieters)" "in der Europäischen Union"
+      echo "Für den Abschnitt „Wer steht hinter Dorvomap?“ auf der Startseite:"
+      frage SEITE_GRUENDER "Name, der dort stehen soll" "$SEITE_NAME"
+      frage SEITE_LINKEDIN "Adresse des LinkedIn-Profils (oder - für keines)" "-"
+      [ "$SEITE_LINKEDIN" != "-" ] || SEITE_LINKEDIN=""
       umask 077
       {
+        echo "SEITE_GRUENDER='$SEITE_GRUENDER'"; echo "SEITE_LINKEDIN='$SEITE_LINKEDIN'"
         echo "SEITE_NAME='$SEITE_NAME'"; echo "SEITE_ANSCHRIFT='$SEITE_ANSCHRIFT'"; echo "SEITE_EMAIL='$SEITE_EMAIL'"
         echo "SEITE_UID=''"; echo "SEITE_SERVER_ORT='$SEITE_SERVER_ORT'"; echo "SEITE_HOSTER='netcup GmbH, Karlsruhe, Deutschland'"
       } > "$CONF/seite.env"

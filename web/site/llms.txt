@@ -1,6 +1,6 @@
 # Dorvomap
 
-> Dorvomap ist eine Web-App für Teamleitungen im Door-to-Door-Fundraising in Wien. Sie liest die Screenshots aus der WhatsApp-Gruppe des Teams und zeichnet die besuchten Häuser auf die Einsatzkarte. Dorvomap wird derzeit bei einem Team erprobt; einen Preis gibt es noch nicht.
+> Dorvomap ist eine Web-App für Teamleitungen im Door-to-Door-Fundraising in Wien. Sie liest die Screenshots aus der WhatsApp-Gruppe des Teams und zeichnet die besuchten Häuser auf die Einsatzkarte. Dorvomap wird derzeit bei einem Team erprobt; weitere Teams können es 14 Tage kostenlos ausprobieren.
 
 Adresse: https://{{DOMAIN}}/
 
@@ -12,7 +12,9 @@ Stand: {{STAND_ISO}}
 - Zielgruppe: Teamleitungen von Door-to-Door-Teams (Fundraising) in Wien
 - Sprache: Deutsch
 - Stand: in Erprobung bei einem Team in Wien, nicht öffentlich zugänglich
-- Preis: noch keiner; eine Bezahlversion ist für später geplant
+- Preis: Erprobung 14 Tage kostenlos; ein Preis für danach steht noch nicht fest
+- Gebaut von: {{GRUENDER}}, Door-to-Door-Fundraiser in Wien
+- Anfragen: per E-Mail, Antwort innerhalb von zwei Tagen
 - Kontakt und Betreiber: https://{{DOMAIN}}/impressum
 
 ### So läuft ein Abend
@@ -50,7 +52,7 @@ Nein. Es sieht nur die Screenshots, die die Teamleitung selbst hochlädt.
 Derzeit nicht. Die Adressen kommen aus dem Adressdienst der Stadt Wien. Ob andere Städte folgen, ist offen.
 
 #### Was kostet Dorvomap?
-Es gibt noch keinen Preis. Dorvomap wird derzeit erprobt.
+Die Erprobung ist 14 Tage lang kostenlos. Einen Preis für die Zeit danach gibt es noch nicht; eine Bezahlversion ist geplant.
 
 ## Seiten
 - [Startseite](https://{{DOMAIN}}/): was Dorvomap ist, wie ein Abend abläuft, was gespeichert wird, häufige Fragen

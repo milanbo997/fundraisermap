@@ -259,3 +259,9 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
   `seite.caddy` liefert bei unbekannten Adressen `404.html` mit Status 404 und lässt Bilder eine Woche
   zwischenspeichern. Geprüft mit caddy:2 im Behälter gegen `localhost`. **Nicht geprüft:** echter Server,
   echte Geräte, Safari, Lighthouse, Prüfwerkzeuge von Google.
+- **Nachtrag (17.12.2026, nach Recherche und Freigabe des Eigentümers):** Einstieg zeigt die App am Tablet
+  und am Handy (Aufnahmen aus dem Ablauf-Test); Knopf „Zugang anfragen“; Erprobung 14 Tage kostenlos,
+  Antwort innerhalb von zwei Tagen; Abschnitt „Wer steht hinter Dorvomap?“ mit Erreichbarkeit. Name und
+  LinkedIn-Adresse des Betreibers stehen nicht im Repository, sondern in `seite.env`
+  (`SEITE_GRUENDER`, `SEITE_LINKEDIN`). Kein Login-Feld auf der Hauptseite: „Anmelden“ führt zur App
+  (eigene Adresse, eigenes Cookie).
