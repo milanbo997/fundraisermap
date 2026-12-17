@@ -157,7 +157,7 @@ async function route(r) {
         const up = layer === 'ortho'
           ? `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${xf}`
           : `https://mapsneu.wien.gv.at/basemap/${{ overlay: 'bmapoverlay', grey: 'bmapgrau' }[layer] || 'geolandbasemap'}/normal/google3857/${z}/${y}/${xf}`;
-        const res = await fetch(up);
+        const res = await fetch(up, { signal: AbortSignal.timeout(20000) });
         if (!res.ok) return reply('tile', 'text/plain', res.status);
         fs.mkdirSync(path.dirname(cached), { recursive: true });
         fs.writeFileSync(cached, Buffer.from(await res.arrayBuffer()));
@@ -277,8 +277,9 @@ async function route(r) {
     console.log('maps before/after:', before, await page.evaluate(() => document.querySelectorAll('#mapList li').length));
     await page.screenshot({ path: path.join(outDir, 'drop-after.png') });
     fs.writeFileSync(path.join(outDir, 'maps.json'), JSON.stringify(db.maps.slice(before), null, 1));
-    await browser.close();
-    return;
+    // area info still loading in the background (slow sources) must not keep the run open
+    await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 5000))]);
+    process.exit(0);
   }
   if (process.env.SNAP_ONLY) {
     await page.waitForTimeout(Number(process.env.SNAP_WAIT || 1500));
