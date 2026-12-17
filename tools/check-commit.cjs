@@ -11,7 +11,7 @@
 const { execFileSync } = require('node:child_process');
 
 const PICTURE = /\.(png|jpe?g|webp|heic|heif|gif|bmp|tiff?)$/i;
-const PICTURES_ALLOWED = [/^build\//, /^src\/renderer\//, /^web\/public\//];
+const PICTURES_ALLOWED = [/^build\//, /^src\/renderer\//, /^web\/public\//, /^web\/site\/bilder\//];
 const PRIVATE_FILES = [
   [/sicherung[^/]*\.json$/i, 'Sicherungsdatei der App'],
   [/(^|\/)erwartung\.json$/i, 'Erwartungen des festen Testsatzes (bleiben lokal)'],
@@ -39,7 +39,7 @@ function check({ files, removed = [], added = '' }) {
   const out = [];
   for (const f of files) {
     for (const [re, what] of PRIVATE_FILES) if (re.test(f)) out.push(`${f}: ${what} gehört nicht ins öffentliche Repository.`);
-    if (PICTURE.test(f) && !PICTURES_ALLOWED.some((re) => re.test(f))) out.push(`${f}: Bilder gehören nur nach build/, src/renderer/ oder web/public/ (keine Screenshots ins Repository).`);
+    if (PICTURE.test(f) && !PICTURES_ALLOWED.some((re) => re.test(f))) out.push(`${f}: Bilder gehören nur nach build/, src/renderer/, web/public/ oder web/site/bilder/ (keine echten Screenshots ins Repository).`);
   }
   for (const [re, what] of SECRETS) if (re.test(added)) out.push(`Der neue Text enthält etwas, das wie ein(e) ${what} aussieht.`);
   const all = [...files, ...removed];

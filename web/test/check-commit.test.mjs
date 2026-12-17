@@ -9,10 +9,11 @@ const fake = (...parts) => parts.join(''); // keeps this file itself free of key
 test('normal work passes', () => {
   assert.deepEqual(check({ files: ['web/server/app.mjs', 'docs/web/SPEC.md', 'web/public/icon.png'], added: 'const a = 1;' }), []);
   assert.deepEqual(check({ files: ['src/main/store.cjs', 'test/store.test.mjs'] }), [], 'desktop work on its own tests');
+  assert.deepEqual(check({ files: ['web/site/bilder/tageskarte.webp', 'web/site/logo.svg'] }), [], 'pictures of the website');
 });
 
 test('private files are refused', () => {
-  for (const f of ['Dorvomap-Sicherung-2026-12-16.json', 'golden/erwartung.json', 'web/.env', 'web/.env.local', 'data.json', 'karte.jpg', 'docs/web/chat.png'])
+  for (const f of ['Dorvomap-Sicherung-2026-12-16.json', 'golden/erwartung.json', 'web/.env', 'web/.env.local', 'data.json', 'karte.jpg', 'docs/web/chat.png', 'web/site/chat.png'])
     assert.equal(check({ files: [f] }).length, 1, f);
   assert.deepEqual(check({ files: ['web/.env.example'] }), []);
 });
