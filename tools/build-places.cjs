@@ -13,7 +13,7 @@ async function layer(name) {
   const url = `${WFS}?${new URLSearchParams({ service: 'WFS', request: 'GetFeature', version: '1.1.0', typeName: `ogdwien:${name}`, srsName: 'EPSG:4326', outputFormat: 'json' })}`;
   for (let i = 1; ; i++) {
     try {
-      const res = await fetch(url, { headers: { 'accept-encoding': 'identity', 'user-agent': 'FundraisingKnecht-Datenaufbereitung' } });
+      const res = await fetch(url, { headers: { 'accept-encoding': 'identity', 'user-agent': 'Dorvomap-Datenaufbereitung' } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return ((await res.json()).features || []).filter((f) => f.geometry?.type === 'Point');
     } catch (err) {

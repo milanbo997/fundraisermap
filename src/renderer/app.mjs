@@ -2079,7 +2079,7 @@ function adaptTextsForMac() {
 async function init() {
   state = await fm.state();
   for (const t of Object.values(liveTiles)) t.assetBase = state.assetBase;
-  document.title = `${state.appName || 'FundraisingKnecht'} ${state.version || ''}`.trim();
+  document.title = `${state.appName || 'Dorvomap'} ${state.version || ''}`.trim();
   // window buttons sit in the header: Windows on the right, macOS on the left
   document.body.classList.toggle('overlay-controls', state.platform === 'win32');
   document.body.classList.toggle('mac-controls', state.platform === 'darwin');

@@ -300,7 +300,7 @@ class Store {
   /** Everything except the API key, screenshots embedded as base64. */
   exportBackup() {
     return {
-      app: 'FundraisingKnecht',
+      app: 'Dorvomap',
       version: DATA_VERSION,
       exportedAt: new Date().toISOString(),
       settings: this.data.settings,
@@ -315,11 +315,11 @@ class Store {
 
   importBackup(backup) {
     // Backups from before the rename ("FundraiserMap") are accepted too.
-    if (!['FundraisingKnecht', 'FundraiserMap'].includes(backup?.app)) throw new Error('Das ist keine FundraisingKnecht-Sicherung.');
+    if (!['Dorvomap', 'FundraisingKnecht', 'FundraiserMap'].includes(backup?.app)) throw new Error('Das ist keine Dorvomap-Sicherung.');
     try {
       backup = migrate({ ...backup });
     } catch (err) {
-      throw new Error(err.newer ? 'Diese Sicherung stammt aus einer neueren Version von FundraisingKnecht. Bitte zuerst die App aktualisieren.' : 'Diese Sicherung kann nicht gelesen werden.');
+      throw new Error(err.newer ? 'Diese Sicherung stammt aus einer neueren Version von Dorvomap. Bitte zuerst die App aktualisieren.' : 'Diese Sicherung kann nicht gelesen werden.');
     }
     let maps = 0;
     for (const m of backup.maps || []) {

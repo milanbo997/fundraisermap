@@ -25,19 +25,21 @@ const TILE_SOURCES = {
   overlay: (z, y, x) => `https://mapsneu.wien.gv.at/basemap/bmapoverlay/normal/google3857/${z}/${y}/${x}.png`,
 };
 
-const APP_NAME = 'FundraisingKnecht';
+const APP_NAME = 'Dorvomap';
 const SMOKE = process.argv.includes('--smoke-test');
 const HIDDEN = process.argv.includes('--hidden'); // started with Windows: run in the background
 
-// Data folder: %APPDATA%\FundraisingKnecht. Until version 0.1 the app was called "FundraiserMap";
-// its folder (maps, visits, encrypted API key) is moved over on the first start.
+// Data folder: %APPDATA%\Dorvomap. The app was called "FundraisingKnecht" until 0.9 and "FundraiserMap"
+// until 0.1; the folder of the older name (maps, visits, encrypted API key) is moved over on the first start.
 app.setName(APP_NAME);
 if (!SMOKE) {
   const appData = app.getPath('appData');
   let dataDir = path.join(appData, APP_NAME);
-  const oldDir = path.join(appData, 'FundraiserMap');
-  if (!fs.existsSync(dataDir) && fs.existsSync(oldDir)) {
-    try { fs.renameSync(oldDir, dataDir); } catch { dataDir = oldDir; } // keep using the old folder rather than lose data
+  if (!fs.existsSync(dataDir)) {
+    const oldDir = ['FundraisingKnecht', 'FundraiserMap'].map((n) => path.join(appData, n)).find((d) => fs.existsSync(d));
+    if (oldDir) {
+      try { fs.renameSync(oldDir, dataDir); } catch { dataDir = oldDir; } // keep using the old folder rather than lose data
+    }
   }
   app.setPath('userData', dataDir);
 }
@@ -436,8 +438,8 @@ function registerIpc() {
   ipcMain.handle('backup:export', async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Sicherung speichern',
-      defaultPath: path.join(app.getPath('documents'), `FundraisingKnecht-Sicherung-${new Date().toLocaleDateString('sv-SE')}.json`),
-      filters: [{ name: 'FundraisingKnecht-Sicherung', extensions: ['json'] }],
+      defaultPath: path.join(app.getPath('documents'), `Dorvomap-Sicherung-${new Date().toLocaleDateString('sv-SE')}.json`),
+      filters: [{ name: 'Dorvomap-Sicherung', extensions: ['json'] }],
     });
     if (canceled || !filePath) return { ok: false };
     writeAtomic(filePath, JSON.stringify(store.exportBackup())); // never leaves half a backup behind
@@ -452,7 +454,7 @@ function registerIpc() {
   ipcMain.handle('diagnose:export', async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Diagnose speichern',
-      defaultPath: path.join(app.getPath('documents'), `FundraisingKnecht-Diagnose-${new Date().toLocaleDateString('sv-SE')}.txt`),
+      defaultPath: path.join(app.getPath('documents'), `Dorvomap-Diagnose-${new Date().toLocaleDateString('sv-SE')}.txt`),
       filters: [{ name: 'Text', extensions: ['txt'] }],
     });
     if (canceled || !filePath) return { ok: false };
@@ -463,7 +465,7 @@ function registerIpc() {
   ipcMain.handle('backup:import', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Sicherung importieren',
-      filters: [{ name: 'FundraisingKnecht-Sicherung', extensions: ['json'] }],
+      filters: [{ name: 'Dorvomap-Sicherung', extensions: ['json'] }],
       properties: ['openFile'],
     });
     if (canceled || !filePaths[0]) return { ok: false };
@@ -471,7 +473,7 @@ function registerIpc() {
     try {
       backup = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'));
     } catch {
-      throw new Error('Die Datei ist keine lesbare FundraisingKnecht-Sicherung.');
+      throw new Error('Die Datei ist keine lesbare Dorvomap-Sicherung.');
     }
     const result = store.importBackup(backup);
     return { ok: true, ...result, state: publicState() };
@@ -513,7 +515,7 @@ function diagnose() {
     restoredFrom: store.restoredFrom || null,
   };
   return [
-    'FundraisingKnecht – Diagnose',
+    'Dorvomap – Diagnose',
     `erstellt: ${new Date().toISOString()}`,
     'Enthält keine Adressen, keine Namen, keine Screenshots und keinen API-Schlüssel.',
     '',
@@ -561,8 +563,8 @@ function createWindow() {
   });
 }
 
-// `FundraisingKnecht --smoke-test`: start, check that the UI and the image matcher load, exit (used by CI).
-if (SMOKE) app.setPath('userData', path.join(app.getPath('temp'), `fundraisingknecht-smoke-${process.pid}`));
+// `Dorvomap --smoke-test`: start, check that the UI and the image matcher load, exit (used by CI).
+if (SMOKE) app.setPath('userData', path.join(app.getPath('temp'), `dorvomap-smoke-${process.pid}`));
 
 async function smokeTest() {
   const js = (code) => win.webContents.executeJavaScript(code);
@@ -626,7 +628,7 @@ app.whenReady().then(() => {
   store = new Store(app.getPath('userData'), safeStorage);
   if (store.newer) {
     log.write('fehler', `Daten der Version ${store.newer}, diese App kennt nur ältere`);
-    dialog.showErrorBox(APP_NAME, 'Die gespeicherten Daten stammen aus einer neueren Version von FundraisingKnecht.\n\nBitte die neueste Version installieren. Damit nichts verloren geht, wird diese ältere Version jetzt beendet; an den Daten wurde nichts geändert.');
+    dialog.showErrorBox(APP_NAME, 'Die gespeicherten Daten stammen aus einer neueren Version von Dorvomap.\n\nBitte die neueste Version installieren. Damit nichts verloren geht, wird diese ältere Version jetzt beendet; an den Daten wurde nichts geändert.');
     app.exit(1);
     return;
   }

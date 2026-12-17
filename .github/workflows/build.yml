@@ -74,11 +74,11 @@ jobs:
         shell: bash
         timeout-minutes: 3
         run: |
-          "dist/win-unpacked/FundraisingKnecht.exe" --smoke-test
+          "dist/win-unpacked/Dorvomap.exe" --smoke-test
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FundraisingKnecht-Windows
+          name: Dorvomap-Windows
           path: |
             dist/*.exe
             dist/*.exe.blockmap
@@ -95,7 +95,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: FundraisingKnecht-Windows
+          name: Dorvomap-Windows
           path: out
 
       - name: Neue Version veröffentlichen
@@ -111,8 +111,8 @@ jobs:
           gh release create "v$VERSION" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "FundraisingKnecht $VERSION" \
-            --notes "Windows: FundraisingKnecht-Setup-$VERSION.exe – bereits installierte Apps aktualisieren sich automatisch. Mac: FundraisingKnecht-$VERSION.dmg (Intel und Apple Silicon, wird nachgereicht, sobald gebaut) – öffnen und die App in den Ordner Programme ziehen." \
+            --title "Dorvomap $VERSION" \
+            --notes "Windows: Dorvomap-Setup-$VERSION.exe – bereits installierte Apps aktualisieren sich automatisch. Mac: Dorvomap-$VERSION.dmg (Intel und Apple Silicon, wird nachgereicht, sobald gebaut) – öffnen und die App in den Ordner Programme ziehen." \
             out/*
 
   # Mac app, added to the release. Runs after the release, so a missing Mac runner never holds up Windows.
@@ -149,14 +149,14 @@ jobs:
 
       - name: Mac-App prüfen (Signatur, startet)
         run: |
-          APP="dist/mac-universal/FundraisingKnecht.app"
+          APP="dist/mac-universal/Dorvomap.app"
           codesign --verify --deep --verbose=2 "$APP"
-          lipo -archs "$APP/Contents/MacOS/FundraisingKnecht"
-          "$APP/Contents/MacOS/FundraisingKnecht" --smoke-test
+          lipo -archs "$APP/Contents/MacOS/Dorvomap"
+          "$APP/Contents/MacOS/Dorvomap" --smoke-test
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FundraisingKnecht-Mac
+          name: Dorvomap-Mac
           path: |
             dist/*.dmg
             dist/*-mac.zip

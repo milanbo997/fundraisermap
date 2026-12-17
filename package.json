@@ -1,7 +1,7 @@
 {
-  "name": "fundraisingknecht",
-  "productName": "FundraisingKnecht",
-  "version": "0.9.10",
+  "name": "dorvomap",
+  "productName": "Dorvomap",
+  "version": "0.10.0",
   "description": "Besuchte Adressen aus WhatsApp-Screenshots auf die Einsatzkarte eintragen",
   "main": "src/main/main.cjs",
   "private": true,
@@ -13,7 +13,7 @@
   },
   "build": {
     "appId": "at.fundraisingknecht.app",
-    "productName": "FundraisingKnecht",
+    "productName": "Dorvomap",
     "files": [
       "src/**/*",
       "package.json"
@@ -24,9 +24,9 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "FundraisingKnecht-Setup-${version}.${ext}",
-      "shortcutName": "FundraisingKnecht",
-      "uninstallDisplayName": "FundraisingKnecht"
+      "artifactName": "Dorvomap-Setup-${version}.${ext}",
+      "shortcutName": "Dorvomap",
+      "uninstallDisplayName": "Dorvomap"
     },
     "mac": {
       "target": [
@@ -44,14 +44,14 @@
         }
       ],
       "category": "public.app-category.productivity",
-      "artifactName": "FundraisingKnecht-${version}-mac.${ext}",
+      "artifactName": "Dorvomap-${version}-mac.${ext}",
       "identity": "-",
       "hardenedRuntime": false,
       "notarize": false
     },
     "dmg": {
-      "title": "FundraisingKnecht ${version}",
-      "artifactName": "FundraisingKnecht-${version}.${ext}"
+      "title": "Dorvomap ${version}",
+      "artifactName": "Dorvomap-${version}.${ext}"
     },
     "publish": [
       {

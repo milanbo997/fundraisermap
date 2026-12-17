@@ -18,7 +18,7 @@ async function wfs(layer, props, [a, b, c, d]) {
   })}`;
   for (let i = 1; ; i++) {
     try {
-      const res = await fetch(url, { headers: { 'accept-encoding': 'identity', 'user-agent': 'FundraisingKnecht-Datenaufbereitung' } });
+      const res = await fetch(url, { headers: { 'accept-encoding': 'identity', 'user-agent': 'Dorvomap-Datenaufbereitung' } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return (await res.json()).features || [];
     } catch (err) {
