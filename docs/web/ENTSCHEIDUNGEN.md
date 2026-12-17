@@ -300,6 +300,15 @@ fertige Beispiel mit fünf Teamleitungen steht da; der Rechenweg und die Beträg
 immer als Text auf der Seite, damit Suchmaschinen und KI-Assistenten sie lesen können. Beträge werden auf
 zehn Euro gerundet (Stromvertrieb deshalb 680 statt 675 €).
 
+**Nachtrag Karten und Ablauf (17.12.2026):** „Was steht auf der Tageskarte?" und „Was im Gebiet auf euch
+wartet" sind ein Abschnitt: beide Karten nebeneinander (Tageskarte nach der Schicht, Gebietskarte vor der
+Schicht), darunter der Nutzen in je drei Punkten (kein Haus doppelt, fertig zum Weitergeben an die
+Kampagnenleitung, eine Karte statt Screenshot plus Google Maps, gezielt ansteuern). Die zwei Bilder zeigen
+verschiedene Gebiete, weil im Testgebiet der Tageskarte kaum Neubauten liegen; das steht in den
+Bildunterschriften. Aussagen über Einkommen der Bewohner stehen bewusst nicht auf der Seite. Im Ablauf
+„So wertest du den Tag aus" ist das mitlaufende Handy mit den hohen Abständen entfernt; die drei Schritte
+stehen nebeneinander. Zwei weitere Varianten liegen dem Eigentümer als Bilder vor.
+
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
 **Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
 Screenshot sichtbar sein, auch nicht in der App. Entschieden: Stufe 2 als Versuch –

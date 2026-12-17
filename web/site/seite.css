@@ -164,27 +164,24 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .fortschritt::after { content: ""; position: absolute; inset: 0; background: var(--band-text); transform-origin: left; }
 .schritte { list-style: none; counter-reset: schritt; display: grid; gap: 40px; margin-top: 32px; }
 .schritte li { counter-increment: schritt; display: grid; align-content: start; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
-.lauf-handy { display: none; }
 .schritte h3::before { content: counter(schritt) ". "; }
 .schritte p { color: var(--band-muted); margin: 0; font-size: 1.0625rem; }
 
-/* ---------- Was auf der Tageskarte steht */
-.karte { display: grid; gap: 36px; padding-top: 80px; padding-bottom: 80px; }
-.ausfuellen { position: relative; border-radius: 14px; overflow: clip; border: 1px solid var(--line); } /* clip statt hidden: sonst misst die Scroll-Bewegung an diesem Kasten statt am Fenster */
-.ausfuellen img { width: 100%; }
+/* ---------- Die zwei Karten nebeneinander: Tageskarte und Gebietskarte */
+.karten { padding-top: 80px; padding-bottom: 96px; }
+.karten-kopf { display: grid; gap: 16px; margin-bottom: 40px; }
+.karten-kopf p { color: var(--muted); margin: 0; font-size: 1.125rem; }
+.karten-paar { display: grid; gap: 56px; }
+.karten-teil figure { margin: 0 0 26px; }
+.ausfuellen, .karten-rahmen { position: relative; aspect-ratio: 1000 / 926; border-radius: 14px; overflow: clip; border: 1px solid var(--line); } /* clip statt hidden: sonst misst die Scroll-Bewegung an diesem Kasten statt am Fenster */
+.ausfuellen img, .karten-rahmen img { width: 100%; height: 100%; object-fit: cover; }
+.karten-rahmen img { object-position: 50% 100%; } /* höheres Bild: unten anlegen, damit die Legende im Bild bleibt */
 .ausfuellen .leer { display: none; }
-.karte-text h2 { margin-bottom: 28px; }
-
-/* ---------- Was im Gebiet wartet: die angereicherte Karte, mit der Zahlenreihe der App */
-.gebiet { display: grid; gap: 36px; padding-top: 8px; padding-bottom: 96px; }
-.gebiet h2 { margin-bottom: 20px; }
-.gebiet-text > p { color: var(--muted); }
-.gebiet-bild img { width: 100%; border-radius: 14px; border: 1px solid var(--line); }
-.zahlen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 26px 0 18px; }
-.zahlen > div { display: flex; flex-direction: column; padding: 14px 0; border-top: 1px solid var(--line); }
-.zahlen dt { font-size: .875rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--teal); }
-.zahlen dd { font: 400 2.75rem/1.1 var(--serif); }
-/* dieselben Zeichen wie auf der Karte, damit Zahl und Bild zusammengehören */
+.karten-teil .stand-zeile { margin-bottom: 8px; color: var(--teal); }
+.karten-teil h3 { font: 400 clamp(1.6rem, 1.3rem + 1vw, 2rem)/1.15 var(--serif); letter-spacing: -.01em; margin-bottom: 20px; }
+.legende { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; padding: 0; }
+.legende li { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: .9375rem; font-weight: 600; }
+.legende b { margin-left: .5em; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
 .zeichen { display: inline-block; width: .8em; height: .8em; margin-right: .55em; vertical-align: -.05em; }
 .zeichen.neubau { background: #e5a51d; border: 2px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgba(30, 29, 27, .35); }
 .zeichen.lift { width: 1.15em; background: #3b86b8; border: 2px solid #1f6a9c; border-radius: 2px; }
@@ -286,6 +283,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .fuss-quellen { grid-column: 1 / -1; }
   .kopf-anfrage { display: inline-flex; }
   .schritte { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+  .karten-paar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
   .schritte li { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .schritte .geraet { max-width: 250px; }
   .zeilen > div { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
@@ -300,8 +298,11 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .einstieg-bild figcaption { max-width: 80%; }
   .band { padding: 96px 0 104px; }
   .band-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
-  .karte { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; padding-top: 112px; padding-bottom: 96px; }
-  .gebiet { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-bottom: 120px; }
+  .schritte { gap: 56px; margin-top: 44px; }
+  .schritte .geraet { max-width: 270px; }
+  .schritte h3 { font: 400 1.75rem/1.15 var(--serif); letter-spacing: -.01em; margin-bottom: 10px; }
+  .karten { padding-top: 112px; padding-bottom: 120px; }
+  .karten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; margin-bottom: 56px; }
   .daten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
   .rechnung { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; padding-bottom: 112px; }
   .grenzen, .fragen { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
@@ -327,30 +328,6 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
     .ausfuellen .voll { position: relative; animation: aufgehen linear both; animation-timeline: view(); animation-range: entry 55% cover 52%; }
   }
 }
-/* Am PC und Tablet: das Handy bleibt stehen, die drei Schritte ziehen vorbei, der Bildschirm wechselt mit.
-   Nur wo der Browser das kann und niemand „weniger Bewegung“ eingestellt hat; sonst stehen die drei Schritte
-   mit je einem eigenen Bild nebeneinander (siehe oben). Jeder Schritt ist 34vh hoch, davor und danach 33vh
-   Luft, der Läufer also 168vh. Daraus folgen die Prozentwerte: Die Schritte stehen bei 37 %, 50 % und 63 %
-   von „cover“ in der Bildmitte (genau die Strecke, in der das Handy steht), die Grenzen liegen bei 44 % und 56 %. */
-@media (prefers-reduced-motion: no-preference) and (min-width: 940px) and (min-height: 700px) {
-  @supports (animation-timeline: view()) {
-    .band .fortschritt { display: none; }
-    .lauf { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; margin-top: 0; view-timeline: --lauf block; }
-    .lauf-handy { display: block; position: sticky; top: max(80px, calc(50vh - 265px)); margin-top: max(80px, calc(50vh - 265px)); align-self: start; justify-self: center; width: 250px; }
-    .stapel { position: relative; }
-    .stapel img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --lauf; }
-    .stapel img:nth-child(2) { animation-range: cover 42.5% cover 45%; }
-    .stapel img:nth-child(3) { animation-range: cover 55% cover 57.5%; }
-    .schritte { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0; padding-block: 33vh; }
-    .schritte li { min-height: 34vh; align-content: center; gap: 12px; animation: hervorheben linear both; animation-timeline: --lauf; }
-    .schritte li:nth-child(1) { animation-range: cover 25% cover 46%; }
-    .schritte li:nth-child(2) { animation-range: cover 42% cover 58%; }
-    .schritte li:nth-child(3) { animation-range: cover 54% cover 75%; }
-    .schritte li .geraet { display: none; }
-    .schritte h3 { font: 400 clamp(1.8rem, 1.2rem + 1.6vw, 2.4rem)/1.1 var(--serif); letter-spacing: -.01em; margin-bottom: 12px; }
-    .schritte p { font-size: 1.2rem; max-width: 26em; }
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -359,6 +336,4 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 @keyframes steigen { from { transform: translateY(14px); } }
 @keyframes fuellen { from { transform: scaleX(0); } }
 @keyframes kopflinie { from { border-bottom-color: transparent; } }
-@keyframes einblenden { to { opacity: 1; } }
 @keyframes aufgehen { from { clip-path: circle(0% at 58% 44%); } to { clip-path: circle(80% at 58% 44%); } }
-@keyframes hervorheben { 0%, 100% { opacity: .68; } 18%, 82% { opacity: 1; } } /* nicht dunkler: der Text muss auch abgedunkelt lesbar bleiben */

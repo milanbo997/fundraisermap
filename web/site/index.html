@@ -160,13 +160,6 @@
         </div>
         <div class="fortschritt" aria-hidden="true"></div>
         <div class="lauf">
-          <div class="lauf-handy" aria-hidden="true">
-            <div class="geraet handy"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="insel"></i><i class="akku"></i></span><div class="stapel">
-              <img src="/bilder/schritt-1-auswaehlen.webp" width="541" height="1101" loading="lazy" alt="" />
-              <img src="/bilder/schritt-2-auswerten.webp" width="541" height="1101" loading="lazy" alt="" />
-              <img src="/bilder/schritt-3-pruefen.webp" width="541" height="1101" loading="lazy" alt="" />
-            </div><i class="griff" aria-hidden="true"></i></div></div></div>
-          </div>
           <ol class="schritte">
             <li>
               <div class="geraet handy"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="insel"></i><i class="akku"></i></span><img src="/bilder/schritt-1-auswaehlen.webp" width="541" height="1101" loading="lazy" alt="Startseite der App am Handy mit dem Knopf „Tag auswerten“." /><i class="griff" aria-hidden="true"></i></div></div></div>
@@ -194,42 +187,50 @@
       </div>
     </section>
 
-    <section class="wrap karte" aria-labelledby="karte-titel">
-      <figure class="karte-bild">
-        <div class="ausfuellen">
-          <img class="leer" src="/bilder/tageskarte-leer.webp" srcset="/bilder/tageskarte-leer-720.webp 720w, /bilder/tageskarte-leer.webp 1000w" sizes="(min-width: 940px) 52vw, 92vw" width="1000" height="926" loading="lazy" alt="" aria-hidden="true" />
-          <img class="voll" src="/bilder/tageskarte.webp" srcset="/bilder/tageskarte-720.webp 720w, /bilder/tageskarte.webp 1000w" sizes="(min-width: 940px) 52vw, 92vw" width="1000" height="926" loading="lazy" alt="Tageskarte vom 19.11.2026: Luftbild der Josefstadt mit Gassennamen und blauer Gebietsgrenze. Rote Linien mit Hausnummern zeigen 41 besuchte Häuser, unten links stehen Datum und Zahl der Häuser." />
-        </div>
-        <figcaption>Tageskarte aus Testdaten, gezeichnet von der App. Die blaue Grenze ist für diese Seite eingezeichnet, kein echtes Einsatzgebiet.</figcaption>
-      </figure>
-      <div class="karte-text">
-        <h2 id="karte-titel">Was steht auf der Tageskarte?</h2>
-        <ul class="punkte">
-          <li><strong>Jedes gemeldete Haus.</strong> Als Linie entlang der Gasse, mit der Hausnummer daneben.</li>
-          <li><strong>Datum und Zahl der Häuser.</strong> Beides steht im Bild, es braucht keinen Begleittext.</li>
-          <li><strong>Amtliche Karten.</strong> Luftbild und Gassennamen kommen von basemap.at, der Verwaltungsgrundkarte von Österreich. Das Bild enthält nichts von Google Maps.</li>
-          <li><strong>Deine Grenze.</strong> Die App findet selbst, wo dein Karten-Screenshot in Wien liegt, und übernimmt die blaue Linie, die du eingezeichnet hast.</li>
-        </ul>
+    <section class="wrap karten" id="karten" aria-labelledby="karten-titel">
+      <div class="karten-kopf">
+        <h2 id="karten-titel">Was zeigt die Karte von Dorvomap?</h2>
+        <p>Alles in einem Bild: deine Gebietsgrenze, die Gassennamen und jedes besuchte Haus mit Hausnummer. Niemand im Team muss mehr zwischen dem Gebiets-Screenshot und Google Maps hin- und herschauen.</p>
       </div>
-    </section>
-
-    <section class="wrap gebiet" aria-labelledby="gebiet-titel">
-      <div class="gebiet-text">
-        <p class="stand-zeile">Kommt als Nächstes</p>
-        <h2 id="gebiet-titel">Was im Gebiet auf euch wartet</h2>
-        <p>Schon am Morgen, sobald dein Karten-Screenshot da ist: Dorvomap zeichnet innerhalb deiner Grenze ein, wo seit 2011 neu gebaut wurde, welche Gemeindebauten einen Lift haben und wo Studentenheime stehen. Im Einsatz seht ihr so auf einen Blick, wo diese Häuser sind, und könnt sie gezielt ansteuern, statt zufällig daran vorbeizugehen. Die Angaben kommen aus offenen Daten der Statistik Austria und der Stadt Wien.</p>
-        <dl class="zahlen">
-          <div><dt><i class="zeichen neubau"></i>Neubauten seit 2011</dt><dd>108</dd></div>
-          <div><dt><i class="zeichen lift"></i>Mit Lift</dt><dd>2</dd></div>
-          <div><dt><i class="zeichen lift moeglich"></i>Lift möglich</dt><dd>5</dd></div>
-          <div><dt><i class="zeichen heim"></i>Studentenheime</dt><dd>1</dd></div>
-        </dl>
-        <p class="leise-text klein-text">Die Zahlen und Zeichen gehören zum Beispiel rechts. In der Web-App ist diese Karte noch in Arbeit.</p>
+      <div class="karten-paar">
+        <article class="karten-teil">
+          <figure>
+            <div class="ausfuellen">
+              <img class="leer" src="/bilder/tageskarte-leer.webp" srcset="/bilder/tageskarte-leer-720.webp 720w, /bilder/tageskarte-leer.webp 1000w" sizes="(min-width: 720px) 46vw, 92vw" width="1000" height="926" loading="lazy" alt="" aria-hidden="true" />
+              <img class="voll" src="/bilder/tageskarte.webp" srcset="/bilder/tageskarte-720.webp 720w, /bilder/tageskarte.webp 1000w" sizes="(min-width: 720px) 46vw, 92vw" width="1000" height="926" loading="lazy" alt="Tageskarte vom 19.11.2026: Luftbild der Josefstadt mit Gassennamen und blauer Gebietsgrenze. Rote Linien mit Hausnummern zeigen 41 besuchte Häuser, unten links stehen Datum und Zahl der Häuser." />
+            </div>
+            <figcaption>Tageskarte aus Testdaten: Josefstadt. Die blaue Grenze ist für diese Seite gezeichnet, kein echtes Einsatzgebiet.</figcaption>
+          </figure>
+          <p class="stand-zeile">Nach der Schicht</p>
+          <h3>Die Tageskarte: wo ihr heute wart</h3>
+          <ul class="punkte">
+            <li><strong>Kein Haus doppelt.</strong> Jedes gemeldete Haus steht als Linie entlang der Gasse auf der Karte, mit der Hausnummer daneben. So geht niemand aus Versehen ein zweites Mal hinein.</li>
+            <li><strong>Fertig zum Weitergeben.</strong> Datum und Zahl der Häuser stehen im Bild. Die Karte geht so in die Gruppe und an die Kampagnenleitung, ohne Begleittext.</li>
+            <li><strong>Amtliche Karten, deine Grenze.</strong> Luftbild und Gassennamen kommen von basemap.at, nichts von Google Maps. Die App findet selbst, wo dein Karten-Screenshot in Wien liegt, und übernimmt deine blaue Linie.</li>
+          </ul>
+        </article>
+        <article class="karten-teil">
+          <figure>
+            <div class="karten-rahmen">
+              <img src="/bilder/gebietsinfos.webp" srcset="/bilder/gebietsinfos-720.webp 720w, /bilder/gebietsinfos.webp 1000w" sizes="(min-width: 720px) 46vw, 92vw" width="1000" height="1250" loading="lazy" alt="Luftbild des Sonnwendviertels in Wien: innerhalb der blauen Gebietsgrenze farbig, außerhalb grau. Im Gebiet gelbe Punkte für Neubauten, blau umrandete Gemeindebauten, ein Zeichen für ein Studentenheim und violette Bezirksgrenzen." />
+            </div>
+            <figcaption>Beispiel: Sonnwendviertel, Favoriten. Die blaue Grenze ist für diese Seite gezeichnet, kein echtes Einsatzgebiet.</figcaption>
+          </figure>
+          <p class="stand-zeile">Vor der Schicht · kommt als Nächstes</p>
+          <h3>Die Gebietskarte: was auf euch wartet</h3>
+          <ul class="legende">
+            <li><i class="zeichen neubau"></i>Neubauten seit 2011 <b>108</b></li>
+            <li><i class="zeichen lift"></i>Gemeindebau mit Lift <b>2</b></li>
+            <li><i class="zeichen lift moeglich"></i>Lift möglich <b>5</b></li>
+            <li><i class="zeichen heim"></i>Studentenheime <b>1</b></li>
+          </ul>
+          <ul class="punkte">
+            <li><strong>Gezielt ansteuern.</strong> Sobald dein Karten-Screenshot da ist, zeichnet Dorvomap innerhalb deiner Grenze ein, wo seit 2011 neu gebaut wurde, wo Gemeindebauten und wo Studentenheime stehen. Ihr plant den Tag danach, statt zufällig daran vorbeizugehen.</li>
+            <li><strong>Gut für Neue im Team.</strong> Wer viele Gespräche üben will, sieht auf der Karte, wo viele Wohnungen auf engem Raum liegen.</li>
+            <li><strong>Offene Daten.</strong> Die Angaben kommen von der Statistik Austria und der Stadt Wien. Die Zahlen oben gehören zum Beispielbild; in der Web-App ist diese Karte noch in Arbeit.</li>
+          </ul>
+        </article>
       </div>
-      <figure class="gebiet-bild">
-        <img src="/bilder/gebietsinfos.webp" srcset="/bilder/gebietsinfos-720.webp 720w, /bilder/gebietsinfos.webp 1000w" sizes="(min-width: 940px) 52vw, 92vw" width="1000" height="1250" loading="lazy" alt="Luftbild des Sonnwendviertels in Wien: innerhalb der blauen Gebietsgrenze farbig, außerhalb grau. Im Gebiet gelbe Punkte für Neubauten, blau umrandete Gemeindebauten, ein Zeichen für ein Studentenheim und violette Bezirksgrenzen." />
-        <figcaption>Beispiel: Sonnwendviertel, Favoriten. Die blaue Grenze ist für diese Seite gezeichnet, kein echtes Einsatzgebiet.</figcaption>
-      </figure>
     </section>
 
     <section class="wrap daten" id="daten" aria-labelledby="daten-titel">
