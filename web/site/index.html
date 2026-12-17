@@ -151,8 +151,11 @@
 
     <section class="wrap karte" aria-labelledby="karte-titel">
       <figure class="karte-bild">
-        <img src="/bilder/tageskarte.webp" width="900" height="1260" loading="lazy" alt="Ganze Tageskarte vom 19.11.2026: Luftbild mit Gassennamen, rote Linien für 41 besuchte Häuser, unten links Datum und Zahl der Häuser." />
-        <figcaption>Die ganze Tageskarte aus dem Testlauf, so wie sie in die Gruppe geht.</figcaption>
+        <div class="ausfuellen">
+          <img class="leer" src="/bilder/tageskarte-leer.webp" width="1000" height="926" loading="lazy" alt="" aria-hidden="true" />
+          <img class="voll" src="/bilder/tageskarte.webp" width="1000" height="926" loading="lazy" alt="Tageskarte vom 19.11.2026: Luftbild der Josefstadt mit Gassennamen und blauer Gebietsgrenze. Rote Linien mit Hausnummern zeigen 41 besuchte Häuser, unten links stehen Datum und Zahl der Häuser." />
+        </div>
+        <figcaption>Tageskarte aus Testdaten, gezeichnet von der App. Die blaue Grenze ist für diese Seite eingezeichnet, kein echtes Einsatzgebiet.</figcaption>
       </figure>
       <div class="karte-text">
         <h2 id="karte-titel">Was steht auf der Tageskarte?</h2>
@@ -160,7 +163,7 @@
           <li><strong>Jedes gemeldete Haus.</strong> Als Linie entlang der Gasse, mit der Hausnummer daneben.</li>
           <li><strong>Datum und Zahl der Häuser.</strong> Beides steht im Bild, es braucht keinen Begleittext.</li>
           <li><strong>Amtliche Karten.</strong> Luftbild und Gassennamen kommen von basemap.at, der Verwaltungsgrundkarte von Österreich. Das Bild enthält nichts von Google Maps.</li>
-          <li><strong>Deine Grenze.</strong> Die App findet selbst, wo dein Karten-Screenshot in Wien liegt, und übernimmt das eingezeichnete Gebiet.</li>
+          <li><strong>Deine Grenze.</strong> Die App findet selbst, wo dein Karten-Screenshot in Wien liegt, und übernimmt die blaue Linie, die du eingezeichnet hast.</li>
         </ul>
       </div>
     </section>

@@ -121,7 +121,9 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 
 /* ---------- Was auf der Tageskarte steht */
 .karte { display: grid; gap: 36px; padding-top: 80px; padding-bottom: 80px; }
-.karte-bild img { width: 100%; border-radius: 14px; border: 1px solid var(--line); }
+.ausfuellen { position: relative; border-radius: 14px; overflow: clip; border: 1px solid var(--line); } /* clip statt hidden: sonst misst die Scroll-Bewegung an diesem Kasten statt am Fenster */
+.ausfuellen img { width: 100%; }
+.ausfuellen .leer { display: none; }
 .karte-text h2 { margin-bottom: 28px; }
 
 /* ---------- Was im Gebiet wartet: die angereicherte Karte, mit der Zahlenreihe der App */
@@ -209,7 +211,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .einstieg-bild figcaption { max-width: 80%; }
   .band { padding: 96px 0 104px; }
   .band-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
-  .karte { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-top: 112px; padding-bottom: 96px; }
+  .karte { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; padding-top: 112px; padding-bottom: 96px; }
   .gebiet { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-bottom: 120px; }
   .daten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
   .daten { padding-bottom: 104px; }
@@ -226,6 +228,10 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .geraete .geraet.handy { animation-delay: .16s; }
   @supports (animation-timeline: view()) {
     .fortschritt::after { animation: fuellen linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; }
+    /* Die Tageskarte füllt sich aus: unten liegt die leere Karte, darüber öffnet sich die ausgefüllte von der
+       Mitte der besuchten Häuser aus. Ohne diese Bewegung steht einfach die ausgefüllte Karte da. */
+    .ausfuellen .leer { display: block; position: absolute; inset: 0; }
+    .ausfuellen .voll { position: relative; animation: aufgehen linear both; animation-timeline: view(); animation-range: entry 55% cover 52%; }
   }
 }
 /* Am PC und Tablet: das Handy bleibt stehen, die drei Schritte ziehen vorbei, der Bildschirm wechselt mit.
@@ -260,4 +266,5 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 @keyframes steigen { from { transform: translateY(14px); } }
 @keyframes fuellen { from { transform: scaleX(0); } }
 @keyframes einblenden { to { opacity: 1; } }
+@keyframes aufgehen { from { clip-path: circle(0% at 58% 44%); } to { clip-path: circle(80% at 58% 44%); } }
 @keyframes hervorheben { 0%, 100% { opacity: .3; } 18%, 82% { opacity: 1; } }

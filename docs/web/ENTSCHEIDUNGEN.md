@@ -280,3 +280,8 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
   (Metallkante, Kamera-Insel, Tasten, Statusleiste, Griffleiste). Vorlage für Maße: devices.css von
   picturepan2 (MIT), neu geschrieben und mit der Breite skalierend (Container-Einheiten). Das Tablet zeigt
   die App im Querformat; dafür nimmt `abend.mjs` zusätzlich „Tablet-quer“ (breites Querformat 16:10) auf und prüft es (15 Prüfungen).
+- **Nachtrag: Tageskarte, die sich ausfüllt.** `tageskarte-leer.webp` und `tageskarte.webp` sind derselbe
+  Ausschnitt, einmal ohne und einmal mit den 41 Häusern der Testdaten, gezeichnet mit der gemeinsamen
+  Zeichen-Logik (`test/e2e/harness.cjs`, Export „Detail“, Gebietsinfos abgeschaltet) auf einem künstlichen
+  Gebiet mit von Hand gezeichneter Grenze. Beim Scrollen öffnet sich die ausgefüllte Karte über der leeren
+  (CSS, `clip-path` an `view()`); ohne Unterstützung oder bei „weniger Bewegung“ steht die ausgefüllte da.
