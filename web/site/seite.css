@@ -135,6 +135,12 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .zahlen > div { display: flex; flex-direction: column; padding: 14px 0; border-top: 1px solid var(--line); }
 .zahlen dt { font-size: .875rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--teal); }
 .zahlen dd { font: 400 2.75rem/1.1 var(--serif); }
+/* dieselben Zeichen wie auf der Karte, damit Zahl und Bild zusammengehören */
+.zeichen { display: inline-block; width: .8em; height: .8em; margin-right: .55em; vertical-align: -.05em; }
+.zeichen.neubau { background: #e5a51d; border: 2px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgba(30, 29, 27, .35); }
+.zeichen.lift { width: 1.15em; background: #3b86b8; border: 2px solid #1f6a9c; border-radius: 2px; }
+.zeichen.lift.moeglich { background: rgba(59, 134, 184, .3); border-style: dashed; }
+.zeichen.heim { background: #d64fb0; border: 2px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgba(30, 29, 27, .35); }
 
 /* ---------- Häuser, nicht Personen */
 .daten { padding-top: 24px; padding-bottom: 80px; }
