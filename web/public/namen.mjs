@@ -61,7 +61,15 @@ function colouredRuns({ data: d, width: W, height: H }, fromY) {
   const s = Math.max(1, Math.round(W / 540)); // work on a grid of about 540 columns
   const w = Math.floor(W / s), h = Math.floor(H / s);
   const grid = new Uint8Array(w * h);
-  for (let gy = Math.ceil(fromY / s); gy < h; gy++) for (let gx = 0; gx < w; gx++) if (coloured(d, ((gy * s) * W + gx * s) * 4)) grid[gy * w + gx] = 1;
+  // coloured, and the pixel beside it in the same hue: the stroke of a coloured letter is a few pixels
+  // wide, the coloured fringe some screens draw beside black letters is a single one
+  const hue = (i) => (d[i] >= d[i + 1] ? (d[i] >= d[i + 2] ? 0 : 2) : (d[i + 1] >= d[i + 2] ? 1 : 2));
+  for (let gy = Math.ceil(fromY / s); gy < h; gy++) for (let gx = 0; gx < w; gx++) {
+    const i = ((gy * s) * W + gx * s) * 4;
+    if (!coloured(d, i)) continue;
+    const l = gx * s > 0 && coloured(d, i - 4) && hue(i - 4) === hue(i), r = gx * s < W - 1 && coloured(d, i + 4) && hue(i + 4) === hue(i);
+    if (l || r) grid[gy * w + gx] = 1;
+  }
   // close the gaps between letters and between the words of a name
   const gap = Math.max(2, Math.round((W * 0.022) / s));
   for (let gy = 0; gy < h; gy++) {
@@ -127,6 +135,17 @@ export function findNames(img) {
     const top = [...count.values()].sort((p, q) => q[0] - p[0])[0];
     const bg = [Math.round(top[1] / top[0]), Math.round(top[2] / top[0]), Math.round(top[3] / top[0])];
     if (bg[0] === undefined || (Math.max(...bg) - Math.min(...bg) >= 70 && Math.max(...bg) >= 100)) continue; // not on a message's background
+    // Is the writing itself coloured? Some screens draw black letters with thin coloured fringes
+    // (red on one side, blue on the other). Taken together those fringes are grey, a name is not.
+    let n = 0, mr = 0, mg = 0, mb = 0;
+    for (let yy = run.y0; yy < run.y1; yy++) for (let x = run.x0; x < run.x1; x++) {
+      const i = at(x, yy);
+      if (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) < 60) continue;
+      n++; mr += d[i]; mg += d[i + 1]; mb += d[i + 2];
+    }
+    if (!n) continue;
+    const ink = [mr / n, mg / n, mb / n];
+    if (Math.max(...ink) - Math.min(...ink) < 55) continue;
     // On a tinted background (an own message) only a quoted name is looked for: own messages carry no
     // name line, and the ticks beside their time are coloured too.
     const tinted = Math.max(...bg) - Math.min(...bg) >= 36;
@@ -134,7 +153,8 @@ export function findNames(img) {
     while (xl > 0 && near(d, at(xl - 1, y), bg)) xl--;
     while (xr < W - 1 && near(d, at(xr + 1, y), bg)) xr++;
     const pad = Math.max(1, Math.round(W * 0.004));
-    const band = { y0: Math.max(header, run.y0 - up + 1), y1: Math.min(H, run.y1 + up) };
+    const more = Math.round(up * 1.5); // a little beyond the letters: accents, descenders, the haze of a compressed picture
+    const band = { y0: Math.max(header, run.y0 - more), y1: Math.min(H, run.y1 + more) };
 
     // a quoted reply: a coloured bar stands right to the left of the name, taller than the name
     let quote = false;

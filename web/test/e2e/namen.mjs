@@ -31,7 +31,8 @@ const check = (name, fn) => Promise.resolve().then(fn).then(
   (note) => { results.push(true); console.log(`  gut     ${name}${note ? ` – ${note}` : ''}`); },
   (err) => { results.push(false); console.log(`  FEHLER  ${name} – ${err.message.split('\n')[0]}`); });
 
-const browser = await chromium.launch();
+// LCD=1 draws text with coloured fringes (as some computers do): grey text must still not count as coloured
+const browser = await chromium.launch(process.env.LCD ? { args: ['--enable-lcd-text', '--disable-lcd-text=false', '--enable-font-antialiasing', '--force-device-scale-factor=1'] } : {});
 const worker = await browser.newPage(); // here the module runs, as it does on the phone
 await worker.route('https://dorvo.test/**', (r) => (r.request().url().endsWith('namen.mjs') ? r.fulfill({ body: MODULE, contentType: 'text/javascript' }) : r.fulfill({ body: '<!doctype html><canvas id="c"></canvas>', contentType: 'text/html' })));
 await worker.goto('https://dorvo.test/');
