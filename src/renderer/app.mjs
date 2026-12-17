@@ -5,7 +5,7 @@ import { toMerc, toLonLat, applyAffine, invertAffine } from '../core/geo.mjs';
 import { detectArea, pointInPolygon } from '../core/area.mjs';
 import { streetSegments, streetKey, chainLines, snapToStreets, pathAlong } from '../core/streets.mjs';
 import { areaSummary } from '../core/summary.mjs';
-import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, renderDetailMap, renderView, dayColorMap, setDrawStyle } from './render.mjs';
+import { TileCache, drawScene, toScreen, toMap, sceneExtent, viewForExtent, renderExport, renderDetailMap, renderView, areaMask, dayColorMap, setDrawStyle } from './render.mjs';
 import { districtsIn, withBoxes } from '../core/district-borders.mjs';
 import { guessCrop, autoGeoref, mapCenter } from './georef.mjs';
 import { $, $$, IS_MAC, PASTE_KEYS, el, icon, setChildren, today, fmtDate, formatCost, toast, confirmDialog, dialogOpen, showDialog, hideDialog, readFileAsDataUrl, loadImg, imageFiles, dropTarget, onClick } from './dom.mjs';
@@ -202,8 +202,23 @@ function sceneLayers(set) {
     // without the screenshot the aerial photo would carry no street names
     names: !ui.showShot && ui.base === 'luft' ? set.namen : null,
     mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
-    extras: ui.exShown, grey: ui.grey, greyShot: ui.grey && ui.greyShot,
+    extras: ui.exShown, grey: ui.grey, greyShot: ui.grey && ui.greyShot, colourAreas: colourAreas(),
+    colourTiles: ui.grey && ui.base === 'plan' ? set.plan : null,
   };
+}
+/** With "Karten in Grau": the area the team leader marked stays in colour (made once per map). */
+const areaMasks = new Map(); // map id -> { key, mask, scale }
+function colourAreas(maps = shownMaps()) {
+  if (!ui.grey) return null;
+  return maps.filter((m) => m.affine && m.img?.naturalWidth).map((m) => {
+    const key = `${m.crop}`;
+    let a = areaMasks.get(m.id);
+    if (a?.key !== key) {
+      a = { key, ...areaMask(areaOf(m), m.img.naturalWidth, m.img.naturalHeight, m.crop) };
+      areaMasks.set(m.id, a);
+    }
+    return { affine: m.affine, mask: a.mask, scale: a.scale };
+  });
 }
 /** The pictures with a fixed section (reply to the team leader, automatic posts) follow the same switch. */
 const fixedFrame = () => (ui.showShot ? 'screenshot' : 'detail');
@@ -804,6 +819,7 @@ async function patchMap(id, patch) {
   Object.assign(m, await fm.updateMap(id, patch));
   if ('crop' in patch || 'affine' in patch) {
     areas.delete(id); // the working area depends on crop and placement
+    areaMasks.delete(id);
     if (id === ui.selectedMapId) {
       if ('affine' in patch) loadExtras(true); else computeExShown();
       renderInfoCard();
@@ -1019,6 +1035,7 @@ onClick($('#btnDeleteMap'), async () => {
   state.maps = state.maps.filter((x) => x.id !== m.id);
   images.delete(m.id);
   areas.delete(m.id);
+  areaMasks.delete(m.id);
   georefs.delete(m.id);
   mapThumbs.delete(m.id);
   const w = georefWaiting.findIndex((x) => x.m.id === m.id);
@@ -1145,7 +1162,7 @@ let exTiles = null;
 const exportTiles = () => {
   exTiles ||= { luft: new TileCache(state.assetBase, 'ortho'), plan: new TileCache(state.assetBase, 'map'), grau: new TileCache(state.assetBase, 'grey'), overlay: new TileCache(state.assetBase, 'overlay') };
   exTiles.namen = exTiles.overlay;
-  return { ortho: exTiles[baseKey()], overlay: exTiles.overlay }; // `ortho` = the ground in use (aerial photo or street map)
+  return { ortho: exTiles[baseKey()], overlay: exTiles.overlay, colourTiles: ui.grey && ui.base === 'plan' ? exTiles.plan : null }; // `ortho` = the ground in use (aerial photo or street map)
 };
 const detailTiles = () => exportTiles();
 // JPEG keeps the aerial photo at 1–2 MB instead of ~9 MB as PNG.
@@ -1156,7 +1173,7 @@ async function infoCardDataUrl(frame = fixedFrame()) {
   const m = selectedMap();
   if (!m?.affine || !ui.exShown) throw new Error('Erst eine eingepasste Karte mit geladenen Gebietsinfos wählen.');
   await loadMapImage(m);
-  const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: [...extraLegendRows(ui.exShown), ...districtRows()], districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot };
+  const common = { visits: [], drawings: [], title: `Gebietsinfos · ${fmtDate(m.date)}`, mode: ui.mode, segments: [], unmatched: [], extras: ui.exShown, extraRows: [...extraLegendRows(ui.exShown), ...districtRows()], districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot, colourAreas: colourAreas() };
   const { canvas: cv } = frame === 'detail'
     ? await renderDetailMap({ ...common, ...detailTiles(), map: shownMaps()[0] })
     : await renderExport({ ...common, tiles: exportTiles().ortho, maps: shownMaps(), frame: 'screenshot' });
@@ -1343,7 +1360,7 @@ async function exportPicture({ labels = ui.labels, fixed = false } = {}) {
     const shown = visits.filter((v) => v.date === newest || inCrop(maps[0], [v.lon, v.lat], inv));
     const common = {
       visits: shown, drawings, labels, title, mode: ui.mode, segments: ui.seg.segments, unmatched: ui.seg.unmatched,
-      extras: ui.exShown, extraRows, districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot,
+      extras: ui.exShown, extraRows, districts: districtsFor, grey: ui.grey, greyShot: ui.grey && ui.greyShot, colourAreas: colourAreas(),
     };
     const { canvas: cv, outside } = fixedFrame() === 'detail'
       ? await renderDetailMap({ ...common, ...detailTiles(), map: maps[0] })

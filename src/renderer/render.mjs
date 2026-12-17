@@ -122,28 +122,38 @@ export function drawScene(ctx, v, layers) {
     ctx.fillRect(0, 0, v.w, v.h);
   }
 
-  // 1) basemap tiles
-  if (layers.tiles && !layers.project) {
-    ctx.imageSmoothingQuality = 'high';
-    for (const t of tilesForView(v, layers.tileZoom)) {
-      const e = layers.tiles.get(t.z, t.x, t.y);
-      if (!e.ready) continue;
-      const mx = -ORIGIN + t.x * 256 * t.tres;
-      const my = ORIGIN - t.y * 256 * t.tres;
-      const [sx, sy] = toScreen(v, [mx, my]);
-      const size = (256 * t.tres) / v.res;
-      // the option "Karten in Grau": the ground steps back, the lines stand out
-      ctx.drawImage(layers.grey ? greyOf(e.img) : e.img, Math.floor(sx), Math.floor(sy), Math.ceil(size + 0.5), Math.ceil(size + 0.5));
-    }
-  }
-  // 1b) street names over the aerial photo (one zoom level lower: names, but no house numbers)
-  if (layers.names && !layers.project) {
-    for (const t of tilesForView(v, Math.max(10, zoomForRes(v.res) - 1))) {
-      const e = layers.names.get(t.z, t.x, t.y);
-      if (!e.ready) continue;
-      const [sx, sy] = toScreen(v, [-ORIGIN + t.x * 256 * t.tres, ORIGIN - t.y * 256 * t.tres]);
-      const size = (256 * t.tres) / v.res;
-      ctx.drawImage(layers.grey ? greyOf(e.img) : e.img, Math.floor(sx), Math.floor(sy), Math.ceil(size + 0.5), Math.ceil(size + 0.5));
+  // 1) basemap tiles, 1b) street names over the aerial photo (one zoom level lower: names, but no house numbers)
+  const ground = (c, grey) => {
+    // the grey street map is a map of its own; its coloured twin is `colourTiles`
+    const base = grey ? layers.tiles : layers.colourTiles || layers.tiles;
+    if (base) drawTiles(c, v, base, layers.tileZoom, grey);
+    if (layers.names) drawTiles(c, v, layers.names, Math.max(10, zoomForRes(v.res) - 1), grey);
+  };
+  if (!layers.project) {
+    // the option "Karten in Grau": the ground steps back, the lines stand out
+    ground(ctx, !!layers.grey);
+    // ... but the area the team leader marked keeps its colours; only what lies outside is grey
+    const areas = layers.grey ? (layers.colourAreas || []).filter((a) => a?.mask && a.affine) : [];
+    if (areas.length) {
+      const [col, cut] = scratchPair(v.w, v.h);
+      const cc = col.getContext('2d'), mc = cut.getContext('2d');
+      cc.globalCompositeOperation = 'source-over';
+      cc.clearRect(0, 0, v.w, v.h);
+      ground(cc, false);
+      mc.clearRect(0, 0, v.w, v.h);
+      for (const a of areas) {
+        const [p, q, c0, d, e, f] = a.affine;
+        mc.save();
+        mc.transform(p / v.res, -d / v.res, q / v.res, -e / v.res, (c0 - v.cx) / v.res + v.w / 2, (v.cy - f) / v.res + v.h / 2);
+        mc.scale(1 / a.scale, 1 / a.scale); // the mask is smaller than the screenshot
+        mc.imageSmoothingQuality = 'high';
+        mc.drawImage(a.mask, 0, 0);
+        mc.restore();
+      }
+      cc.globalCompositeOperation = 'destination-in';
+      cc.drawImage(cut, 0, 0);
+      cc.globalCompositeOperation = 'source-over';
+      ctx.drawImage(col, 0, 0);
     }
   }
 
@@ -406,6 +416,53 @@ export function viewForExtent(ext, w, h) {
  * Copies the team leader's own markings (blue/violet border, red/pink lines) out of his screenshot:
  * a picture of the same size that is transparent everywhere else.
  */
+/** Draws the tiles of one layer for the view (in grey on request). */
+function drawTiles(ctx, v, cache, zoom, grey) {
+  ctx.imageSmoothingQuality = 'high';
+  for (const t of tilesForView(v, zoom)) {
+    const e = cache.get(t.z, t.x, t.y);
+    if (!e.ready) continue;
+    const [sx, sy] = toScreen(v, [-ORIGIN + t.x * 256 * t.tres, ORIGIN - t.y * 256 * t.tres]);
+    const size = (256 * t.tres) / v.res;
+    ctx.drawImage(grey ? greyOf(e.img) : e.img, Math.floor(sx), Math.floor(sy), Math.ceil(size + 0.5), Math.ceil(size + 0.5));
+  }
+}
+
+/** Two work canvases of the view's size, kept between frames. */
+let scratch = null;
+function scratchPair(w, h) {
+  scratch ||= [document.createElement('canvas'), document.createElement('canvas')];
+  for (const c of scratch) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  return scratch;
+}
+
+/**
+ * The area the team leader marked, as a picture: opaque inside, transparent outside. `area` comes from
+ * detectArea (core/area.mjs); without a drawn border the whole map part of the screenshot counts.
+ * @returns {{ mask: HTMLCanvasElement, scale: number }} mask pixel = screenshot pixel * scale
+ */
+export function areaMask(area, width, height, crop) {
+  const scale = Math.min(1, 900 / Math.max(width, height));
+  const w = Math.ceil(width * scale), h = Math.ceil(height * scale);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const cx = c.getContext('2d');
+  const [x0, y0, x1, y1] = crop || [0, 0, width, height];
+  if (!area?.found) {
+    cx.fillRect(x0 * scale, y0 * scale, (x1 - x0) * scale, (y1 - y0) * scale);
+    return { mask: c, scale };
+  }
+  const img = cx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const X = Math.min(width - 1, (x + 0.5) / scale), Y = Math.min(height - 1, (y + 0.5) / scale);
+      if (X >= x0 && X < x1 && Y >= y0 && Y < y1 && area.contains(X, Y)) img.data[(y * w + x) * 4 + 3] = 255;
+    }
+  }
+  cx.putImageData(img, 0, 0);
+  return { mask: c, scale };
+}
+
 /** A picture in grey, made once and kept with it (a filter on every frame makes moving the map slow). */
 function greyOf(img) {
   if (!img.fmGrey) {
@@ -466,6 +523,7 @@ export async function renderView({ view, scene, visits = [], drawings = [], labe
   const v = { cx: view.cx, cy: view.cy, res: view.res / k, w, h };
   await Promise.all([
     ...tilesForView(v).map((t) => scene.tiles.get(t.z, t.x, t.y).promise),
+    ...(scene.colourTiles ? tilesForView(v).map((t) => scene.colourTiles.get(t.z, t.x, t.y).promise) : []),
     ...(scene.names ? tilesForView(v, Math.max(10, zoomForRes(v.res) - 1)).map((t) => scene.names.get(t.z, t.x, t.y).promise) : []),
   ]);
   const canvas = document.createElement('canvas');
@@ -494,7 +552,7 @@ export async function renderView({ view, scene, visits = [], drawings = [], labe
  * (basemap.at), his own markings copied over, plus optional visits and area info. No phone buttons.
  * The scale is chosen so that the street names are drawn at their natural size (zoom 17).
  */
-export async function renderDetailMap({ ortho, overlay, map, visits = [], drawings = [], labels, mode, segments, unmatched, extras = null, extraRows = [], title, maxSide = 4000, districts = null, grey = false }) {
+export async function renderDetailMap({ ortho, overlay, map, visits = [], drawings = [], labels, mode, segments, unmatched, extras = null, extraRows = [], title, maxSide = 4000, districts = null, grey = false, colourAreas = null, colourTiles = null }) {
   const plan = ortho.layer !== 'ortho'; // the street map carries its own names
   const [x0, y0, x1, y1] = map.crop;
   const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => applyAffine(map.affine, p));
@@ -507,15 +565,16 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
   const labelZoom = Math.max(10, zoomForRes(res) - 1);
   await Promise.all([
     ...tilesForView(v).map((t) => ortho.get(t.z, t.x, t.y).promise),
+    ...(colourTiles && colourAreas?.length ? tilesForView(v).map((t) => colourTiles.get(t.z, t.x, t.y).promise) : []),
     ...(plan ? [] : tilesForView(v, labelZoom).map((t) => overlay.get(t.z, t.x, t.y).promise)),
   ]);
 
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
-  drawScene(ctx, v, { tiles: ortho, maps: [], grey });
+  drawScene(ctx, v, { tiles: ortho, maps: [], grey, colourAreas, colourTiles });
   // street and lane names
-  if (!plan) drawScene(ctx, v, { tiles: overlay, labelsOnly: true, tileZoom: labelZoom, grey });
+  if (!plan) drawScene(ctx, v, { tiles: overlay, labelsOnly: true, tileZoom: labelZoom, grey, colourAreas });
   // his markings (area border, earlier days), warped into place
   const marks = marksOf(map.img, map.crop);
   const [a, b, c, d, e, f] = map.affine;
