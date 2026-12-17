@@ -28,3 +28,15 @@ Gemeindebauten und Studentenheime: Der Eigentümer hält beides für unkritisch 
 Angaben; die Liste der Heime könnte man auch selbst abtippen). Die Website zeigt diese Daten in einem
 Beispielbild. Die Lizenzfelder der Datensätze und die Bedingungen von studium.at sind weiterhin nicht
 gelesen; die Einträge oben bleiben deshalb als [OFFEN] stehen.
+
+## Rechenbeispiel auf der Website (17.12.2026)
+Annahmen, keine Messung. Minuten: Angabe des Eigentümers (15–20 Minuten je Teamleitung und Einsatztag).
+Stundenkosten = ausgeschriebenes Fixgehalt ohne Provision × 1,30 (Dienstgeberabgaben, laut mehreren
+Rechner-Seiten rund 29,5–30 %; offizielle Seite der WKO nicht gelesen) ÷ 1.720 Arbeitsstunden im Jahr
+(eigene Annahme). Nur aus Suchausschnitten, Originalseiten nicht geöffnet:
+- Fundraising: Stellenanzeige „Reiseteamleitung Fundraising“, 36.400 € Fixgehalt im Jahr → rund 28 €/Stunde.
+- Telekommunikation: Stellenanzeige eines Mobilfunkanbieters, Kollektivvertrag ab 50.000 € im Jahr für eine
+  Teamleitung (kein Außendienst) → rund 38 €/Stunde.
+- Stromvertrieb: keine Angabe für Teamleitungen im Haustürvertrieb gefunden; ersatzweise Teamleitung im
+  Direktvertrieb eines Lebensmittel-Lieferdienstes, 35.000–37.464 € im Jahr → rund 27 €/Stunde.
+Vor der Veröffentlichung: Zahlen vom Eigentümer bestätigen lassen oder durch eigene ersetzen.
