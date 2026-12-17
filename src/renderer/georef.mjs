@@ -142,7 +142,7 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
   /** Whole-picture comparison of the map with an aerial mosaic; `o` see denseSearch in the worker. */
   const dense = (ref, o, say) => new Promise((resolve) => {
     if (stuck) { resolve([]); return; }
-    const timer = setTimeout(() => { stuck = true; worker.terminate(); resolve([]); }, 600000);
+    const timer = setTimeout(() => { stuck = true; worker.terminate(); resolve([]); }, 900000); // the largest district takes about 12 minutes
     worker.onmessage = (ev) => {
       if (typeof ev.data.progress === 'number') { if (say) onProgress(`${say} ${Math.round(ev.data.progress * 100)} %`); return; }
       if (ev.data.progress) return;
@@ -168,26 +168,41 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
     const scales = [];
     for (let g = 0.6; g <= 5; g *= 1.04) scales.push(g);
     const rough = await dense(m.data, { angles: steps(0, 357, 3), scales, tw: 64, maxDist: aroundM, hint: pixelOf(at, m, z), resM: resM(z), top: 2 }, say);
-    if (rough.length < 2 || rough[0].score < 0.15) return null;
-    const ahead = rough[0].score / Math.max(0.01, rough[1].score);
-    if (ahead < 1.15) return null; // no direction stands out: the map is not here
-    let c = rough[0];
-    let affine = mosaicAffineToMerc(c.affine, z, m.tx0, m.ty0);
+    if (!rough.length || rough[0].score < 0.15) return null;
+    // The rough search often has two directions close together; only the exact comparison tells them
+    // apart (right: about 0.35, wrong: about 0.1). So the best two are both looked at exactly.
     const mid = [(crop[0] + crop[2]) / 2, (crop[1] + crop[3]) / 2];
     const halfDiag = Math.hypot(crop[2] - crop[0], crop[3] - crop[1]) / 2;
-    for (const [tw, da, ds, dist] of [[200, 1, 1.012, 400], [440, 0.25, 1.004, 150]]) {
-      if (say) onProgress('Genaue Lage wird bestimmt …');
-      const mc = toLonLat(applyAffine(affine, mid));
-      const m2 = await orthoMosaic(assetBase, 15, toMerc(mc), (halfDiag * c.scale + dist + 300) / ground);
-      const r = await dense(m2.data, {
-        angles: steps(-3, 3, 1).map((i) => c.angle + i * da), scales: steps(-4, 4, 1).map((i) => c.scale * ds ** i),
-        tw, maxDist: dist + halfDiag * c.scale, hint: pixelOf(mc, m2, 15), resM: resM(15), top: 1,
-      });
-      if (!r.length) return null;
-      [c] = r;
-      affine = mosaicAffineToMerc(c.affine, 15, m2.tx0, m2.ty0);
+    const exact = async (start) => {
+      let c = start;
+      let affine = mosaicAffineToMerc(c.affine, z, m.tx0, m.ty0);
+      for (const [tw, da, ds, dist] of [[200, 1, 1.012, 400], [440, 0.25, 1.004, 150]]) {
+        const mc = toLonLat(applyAffine(affine, mid));
+        const m2 = await orthoMosaic(assetBase, 15, toMerc(mc), (halfDiag * c.scale + dist + 300) / ground);
+        const r = await dense(m2.data, {
+          angles: steps(-3, 3, 1).map((i) => c.angle + i * da), scales: steps(-4, 4, 1).map((i) => c.scale * ds ** i),
+          tw, maxDist: dist + halfDiag * c.scale, hint: pixelOf(mc, m2, 15), resM: resM(15), top: 1,
+        });
+        if (!r.length) return null;
+        [c] = r;
+        affine = mosaicAffineToMerc(c.affine, 15, m2.tx0, m2.ty0);
+        if (tw === 200 && c.score < 0.12) return null; // clearly not here: the last, slowest step is not needed
+      }
+      return { affine, score: c.score };
+    };
+    if (say) onProgress('Genaue Lage wird bestimmt …');
+    const tries = [];
+    for (const start of rough.slice(0, 2)) {
+      if (start.score < Math.max(0.15, rough[0].score * 0.8)) break; // far behind the best: not worth the time
+      const e = await exact(start);
+      if (e) tries.push(e);
+      if (e && e.score >= WHOLE_SURE && rough.indexOf(start) === 0 && rough[0].score / Math.max(0.01, rough[1]?.score || 0) >= WHOLE_AHEAD) break; // clear already
     }
-    return c.score >= WHOLE_MIN ? { affine, score: c.score, ahead } : null;
+    tries.sort((a, b) => b.score - a.score);
+    if (!tries.length || tries[0].score < WHOLE_MIN) return null;
+    // how far ahead of the next best direction: after the exact look if there was one, else from the rough search
+    const ahead = tries[1] ? tries[0].score / Math.max(0.01, tries[1].score) : rough[0].score / Math.max(0.01, rough[1]?.score || 0.01);
+    return { affine: tries[0].affine, score: tries[0].score, ahead };
   }
 
   // Small screenshots (WhatsApp shrinks them) are enlarged, big ones reduced, until features match.
@@ -204,6 +219,7 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
   let fromLabels = null;
   let near = null;
   let places = []; // other names on the map (station, quarter, park, shop …) and where they are in Vienna
+  let district = null; // the district a postcode or name on the map tells, if nothing else tells the place
   let at = null; // where the map roughly is: from the street names, else from those places
   /** Do the named places lie where a placement puts them? */
   const placesAt = (affine) => placeFit((px) => toLonLat(applyAffine(affine, px)), places);
@@ -242,7 +258,7 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
     }
     at = near?.center || placeCenter;
     // Nothing tells the place, but a postcode or district name stands on the map: search that district.
-    const district = !area && !at && near ? districtFromText({ postcode: near.postcode, district: near.districtRead }) : null;
+    district = !area && !at && near ? districtFromText({ postcode: near.postcode, district: near.districtRead }) : null;
     // The whole picture against the aerial photo, around the street names (or in the district the
     // user chose). Clearly found and not against the street names: done, without the slower search.
     if (area || at || district) {
@@ -253,6 +269,7 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
       const w = area ? await wholePicture(area.center, area.radiusM, say)
         : district ? await wholePicture(district.center, district.radiusM + 800, say)
           : await wholePicture(labelCenter || at, labelCenter ? 1500 : near?.center ? 2500 : 2000, say);
+      if (globalThis.FM_DEBUG) console.error('DBG whole', JSON.stringify({ w: w && { score: w.score, ahead: w.ahead }, places: w && placesAt(w.affine), n: places.length, at }));
       if (w && !(labels.length >= 3 && contradicts(w.affine, labels)) && !placesAgainst(w.affine)) {
         const f = labels.length >= 2 ? labelFit(w.affine, labels) : null;
         const confirmed = (!!f && (f.n >= 3 ? f.good >= 3 && f.good / f.n >= 0.6 : f.good === f.n)) || placesAgree(w.affine);
@@ -319,6 +336,7 @@ export async function autoGeoref({ img, crop, center, hint = null, area = null, 
     // say why, so it is clear what helps
     const why = !hint ? ''
       : !near ? ' Die Straßennamen konnten nicht gelesen werden (Claude nicht erreichbar?).'
+        : district ? ` Auf der Karte steht der ${district.nr}. Bezirk (${district.name}), aber dort wurde sie im Luftbild nicht gefunden.`
         : !at ? ' Auf der Karte waren weder Straßennamen, die zusammenpassen, noch bekannte Orte (Bahnhof, Park, Viertel …) oder eine Postleitzahl zu finden.'
           : ` Auf der Karte sind nur ${labels.length} Straßennamen lesbar – zu wenige, um sie allein damit einzupassen.`;
     throw new Error(`Keine sichere Übereinstimmung gefunden.${why} Bitte von Hand einpassen.`);
