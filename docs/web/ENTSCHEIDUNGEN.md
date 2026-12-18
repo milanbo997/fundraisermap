@@ -338,6 +338,13 @@ für einen Teamleiter gebaut wurde, nicht für ein eigenes Team. Gewählt aus dr
 Satz „Ein Teamleiter gehört ins Feld. Nicht vor einen Stapel Screenshots.", darunter Text, Name und
 LinkedIn; die Anfrage steht als schmale Leiste darunter.
 
+**Nachtrag gestapelte Abschnitte (18.12.2026):** Auf Wunsch des Eigentümers stapeln sich die Abschnitte beim
+Scrollen: Jeder bleibt stehen, sobald er ganz zu sehen war, der nächste schiebt sich darüber
+(`web/site/stapel.js` rechnet je Abschnitt aus, wo er stehen bleibt; ohne Skript oder bei „weniger Bewegung"
+normales Scrollen). Alle Abschnitte haben mindestens eine Bildschirmhöhe und denselben Abstand oben und unten
+(72 px am Handy, 104 px ab 940 px Breite). Der größere Umbau nach der Recherche (Reihenfolge, Farben,
+Entrümpeln) ist noch nicht freigegeben.
+
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
 **Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
 Screenshot sichtbar sein, auch nicht in der App. Entschieden: Stufe 2 als Versuch –

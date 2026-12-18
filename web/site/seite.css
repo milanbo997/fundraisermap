@@ -424,6 +424,18 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
     .schritte p { max-width: 34em; }
   }
 }
+/* Alle Abschnitte gleich gebaut: mindestens eine Bildschirmhöhe (ohne Kopfzeile), überall derselbe Abstand
+   oben und unten, Inhalt senkrecht in der Mitte. Abschnitte mit mehr Inhalt werden einfach höher.
+   Steht bewusst hier unten, damit es die einzelnen Abstände der Abschnitte weiter oben ersetzt. */
+:root { --abstand: 72px; }
+@media (min-width: 940px) { :root { --abstand: 104px; } }
+main > section:is(.wrap, .band) { min-height: calc(100svh - var(--kopf, 65px)); padding-block: var(--abstand); align-content: center; box-sizing: border-box; }
+/* Gestapelte Abschnitte (stapel.js setzt .stapeln und je Abschnitt --klebt). Jeder Abschnitt bekommt einen
+   deckenden Grund über die ganze Fensterbreite (border-image, damit nichts abgeschnitten wird), der nächste
+   schiebt sich mit einem weichen Schatten an der Oberkante darüber. */
+.stapeln main > section { --grund: var(--bg); position: sticky; top: var(--klebt, 0px); z-index: 1; border-image: conic-gradient(var(--grund) 0 0) fill 0 // 0 100vmax; }
+.stapeln main > section.band { --grund: var(--band); }
+.stapeln main > section + section::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 100vw; height: 28px; translate: -50% 0; pointer-events: none; background: linear-gradient(transparent, rgba(30, 22, 14, .07)); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
