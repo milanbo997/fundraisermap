@@ -333,27 +333,21 @@
     </section>
 
     <section class="wrap dahinter" aria-labelledby="dahinter-titel">
-      <div class="dahinter-notiz">
-        <h2 id="dahinter-titel">Wer steht hinter Dorvomap?</h2>
-        <div class="dahinter-reihe">
-          <!--PORTRAET--><div class="portraet"><img class="grau" src="/bilder/portraet.jpg" alt="Foto von {{GRUENDER}}" loading="lazy" /><img class="farbe" src="/bilder/portraet.jpg" alt="" aria-hidden="true" loading="lazy" /></div><!--/PORTRAET-->
-          <div>
-            <p class="notiz">Ich arbeite als Door-to-Door-Fundraiser in Wien. Bei einem Teamleiter habe ich gesehen, wie viel Zeit das Bemalen der Karten nach jeder Schicht kostet. Diese Zeit gehört ins Feld: zum eigenen Fundraising, zum Team und zum Einschulen neuer Leute. Deshalb habe ich Dorvomap für ihn gebaut. 2023 habe ich UX- und UI-Gestaltung gelernt, darum läuft die ganze Auswertung am Handy, in drei Schritten.</p>
-            <p class="unterschrift">{{GRUENDER}}<!--LINKEDIN--> <a class="linkedin" href="{{LINKEDIN}}" rel="me noopener" aria-label="{{GRUENDER}} auf LinkedIn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect class="li-grund" width="24" height="24" rx="6" /><path class="li-zeichen" d="M7.1 9.6H4.5v8.3h2.6zM5.8 5.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 13.2c0-2.5-1.3-3.8-3.2-3.8-1.2 0-2 .6-2.4 1.3V9.6h-2.5v8.3H14v-4.3c0-1.1.5-1.9 1.5-1.9s1.4.7 1.4 1.9v4.3h2.6z" /></svg></a><!--/LINKEDIN--></p>
-          </div>
+      <div class="dahinter-raster">
+        <!--PORTRAET--><div class="portraet"><img class="grau" src="/bilder/portraet.jpg" alt="Foto von {{GRUENDER}}" loading="lazy" /><img class="farbe" src="/bilder/portraet.jpg" alt="" aria-hidden="true" loading="lazy" /></div><!--/PORTRAET-->
+        <div class="dahinter-text">
+          <h2 class="stand-zeile" id="dahinter-titel">Wer steht hinter Dorvomap?</h2>
+          <p class="dahinter-satz">„Ein Teamleiter gehört ins Feld. Nicht vor einen Stapel Screenshots.“</p>
+          <p class="dahinter-bio">Ich bin selbst Door-to-Door-Fundraiser in Wien. Dabei habe ich gesehen, wie viel Zeit ein Teamleiter nach jeder Schicht mit dem Bemalen seiner Karte verliert. Diese Zeit braucht er für eigene Gespräche an der Tür, für sein Team und für neue Leute, die eingeschult werden wollen. Dorvomap nimmt ihm genau diese Arbeit ab.</p>
+          <div class="unterschrift"><p><b>{{GRUENDER}}</b><span>Door-to-Door-Fundraiser in Wien · UX- und UI-Gestaltung gelernt 2023</span></p><!--LINKEDIN--> <a class="linkedin" href="{{LINKEDIN}}" rel="me noopener" aria-label="{{GRUENDER}} auf LinkedIn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect class="li-grund" width="24" height="24" rx="6" /><path class="li-zeichen" d="M7.1 9.6H4.5v8.3h2.6zM5.8 5.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 13.2c0-2.5-1.3-3.8-3.2-3.8-1.2 0-2 .6-2.4 1.3V9.6h-2.5v8.3H14v-4.3c0-1.1.5-1.9 1.5-1.9s1.4.7 1.4 1.9v4.3h2.6z" /></svg></a><!--/LINKEDIN--></div>
         </div>
       </div>
-      <div class="anfrage">
-        <h3>Zugang anfragen</h3>
-        <p>Dorvomap wird derzeit bei einem Team in Wien erprobt. Weitere Teams können es 14 Tage lang kostenlos ausprobieren. Schreib an <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">{{EMAIL}}</a>, du bekommst innerhalb von zwei Tagen eine Antwort.</p>
-        <p class="zeiten-titel">Erreichbar</p>
-        <dl class="zeiten">
-          <div><dt>Montag, Dienstag, Freitag</dt><dd>8 bis 11 Uhr</dd></div>
-          <div><dt>Mittwoch, Donnerstag</dt><dd>8 bis 17 Uhr</dd></div>
-        </dl>
-        <p><a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a></p>
-        <p class="leise-text klein-text">Stand dieser Seite: {{STAND}}</p>
+      <div class="anfrage" id="anfrage">
+        <div><b>14 Tage kostenlos</b><span>Schreib an <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">{{EMAIL}}</a>. Die Antwort kommt innerhalb von zwei Tagen.</span></div>
+        <div><b>Erreichbar</b><span>Montag, Dienstag, Freitag 8 bis 11 Uhr<br />Mittwoch, Donnerstag 8 bis 17 Uhr</span></div>
+        <a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
       </div>
+      <p class="leise-text klein-text stand">Dorvomap wird derzeit bei einem Team in Wien erprobt. Stand dieser Seite: {{STAND}}</p>
     </section>
   </main>
 

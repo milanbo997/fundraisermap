@@ -295,32 +295,34 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 }
 
 /* ---------- Wer dahintersteht, Zugang anfragen */
-.dahinter { display: grid; gap: 40px; padding-top: 24px; padding-bottom: 104px; }
-.dahinter h2 { margin-bottom: 24px; }
-.dahinter-reihe { display: grid; gap: 24px; }
+.dahinter { padding-top: 40px; padding-bottom: 104px; }
+.dahinter-raster { display: grid; gap: 32px; }
 /* Das Foto ist grau. Rund um den Zeiger (--x, --y aus portraet.js) zeigt ein Kreis die echten Farben. */
-.portraet { position: relative; width: 190px; aspect-ratio: 4 / 5; border-radius: 18px; overflow: hidden; background: var(--hover); --x: 50%; --y: 38%; --r: 0px; transition: --r .45s var(--kurve); cursor: crosshair; }
+.portraet { position: relative; width: 100%; max-width: 320px; aspect-ratio: 4 / 5; border-radius: 24px; overflow: hidden; background: var(--hover); --x: 50%; --y: 38%; --r: 0px; transition: --r .45s var(--kurve); cursor: crosshair; }
 .portraet img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--kurve); }
 .portraet .grau { filter: grayscale(1) contrast(1.06); }
 .portraet .farbe { position: absolute; inset: 0; -webkit-mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 55%, transparent 100%); mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 55%, transparent 100%); }
-.portraet:hover, .portraet:active { --r: 66px; }
+.portraet:hover, .portraet:active { --r: 110px; }
 .portraet:hover img { transform: scale(1.04); }
-.notiz { font: 400 clamp(1.5rem, 1.1rem + 1.4vw, 2rem)/1.25 var(--serif); letter-spacing: -.01em; max-width: 24em; margin: 0 0 22px; }
-.unterschrift { display: flex; align-items: center; gap: 12px; margin: 0; font-weight: 600; }
 .linkedin { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 10px; transition: transform .15s var(--kurve); }
 .linkedin:hover { transform: translateY(-2px); }
 .linkedin:active { transform: scale(.94); opacity: 1; }
 .li-grund { fill: var(--ink); transition: fill .15s var(--kurve); }
 .linkedin:hover .li-grund { fill: var(--teal); }
 .li-zeichen { fill: var(--on-ink); }
-.anfrage { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px; align-self: start; }
-.anfrage h3 { font-size: 1.25rem; margin-bottom: 12px; }
-.zeiten-titel { margin: 0 0 6px; font-weight: 600; }
-.zeiten { margin: 0 0 22px; }
-.zeiten > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
-.zeiten > div:last-child { border-bottom: 1px solid var(--line); }
-.zeiten dd { color: var(--muted); }
-.anfrage p:last-child { margin: 0; }
+.dahinter .stand-zeile { margin: 0 0 14px; color: var(--teal); font: 600 .875rem/1.4 var(--sans); letter-spacing: .08em; }
+.dahinter-satz { font: 400 clamp(2.1rem, 1.4rem + 3vw, 3.6rem)/1.04 var(--serif); letter-spacing: -.02em; margin: 0 0 24px; text-wrap: balance; }
+.dahinter-bio { font-size: 1.1875rem; color: var(--muted); max-width: 34em; margin: 0 0 28px; }
+.unterschrift { display: flex; align-items: center; gap: 18px; padding-top: 20px; border-top: 1px solid var(--line-strong); }
+.unterschrift p { margin: 0; display: grid; gap: 2px; }
+.unterschrift b { font-size: 1.125rem; }
+.unterschrift span { color: var(--muted); font-size: .9375rem; }
+.anfrage { display: grid; gap: 18px; align-items: center; margin-top: 48px; padding: 24px 28px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+.anfrage div { display: grid; gap: 4px; }
+.anfrage b { font: 400 1.5rem/1.15 var(--serif); }
+.anfrage span { color: var(--muted); font-size: .9375rem; }
+.anfrage .knopf { justify-self: start; }
+.stand { margin: 14px 0 0; }
 .klein-text { font-size: .9375rem; }
 
 /* ---------- Fuß */
@@ -349,7 +351,8 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .kopf-anfrage { display: inline-flex; }
   .schritte { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
   .karten-paar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
-  .dahinter-reihe { grid-template-columns: auto minmax(0, 1fr); gap: 32px; align-items: start; }
+  .dahinter-raster:has(.portraet) { grid-template-columns: 320px minmax(0, 1fr); gap: 64px; align-items: center; }
+  .anfrage { grid-template-columns: 1fr 1fr auto; gap: 40px; }
   .bilanz { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fristen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .schritte li { grid-template-columns: minmax(0, 1fr); gap: 22px; }
@@ -375,7 +378,6 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .grenzen .ja { padding-right: 40px; }
   .grenzen .nein { padding-left: 40px; border-left: 1px solid var(--line-strong); }
   .daten { padding-bottom: 104px; }
-  .dahinter { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; }
 }
 
 /* ---------- Bewegung: ein Seitenstart, ein Moment beim Scrollen; ohne beides fehlt keine Information */

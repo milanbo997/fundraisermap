@@ -334,7 +334,9 @@ wiederholt Aussagen von weiter oben; ob dort gekürzt wird, entscheidet sich bei
 grau, rund um den Mauszeiger in Farbe (`web/site/portraet.js` meldet nur die Zeigerstelle). Das Foto kommt
 wie Name und Anschrift nicht ins öffentliche Repository, sondern liegt als `/etc/dorvomap/portraet.jpg` auf
 dem Server; `seite-bauen.sh` kopiert es oder entfernt den Platz. Der Text sagt jetzt richtig, dass die App
-für einen Teamleiter gebaut wurde, nicht für ein eigenes Team.
+für einen Teamleiter gebaut wurde, nicht für ein eigenes Team. Gewählt aus drei Entwürfen: Variante 1, großes Foto links, rechts der
+Satz „Ein Teamleiter gehört ins Feld. Nicht vor einen Stapel Screenshots.", darunter Text, Name und
+LinkedIn; die Anfrage steht als schmale Leiste darunter.
 
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
 **Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
