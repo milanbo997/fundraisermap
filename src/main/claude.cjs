@@ -37,11 +37,13 @@ const Message = z.object({
   text: z.string().describe('Nachrichtentext exakt wie geschrieben, ohne den Zitatkasten'),
   quote: Quote.nullable().describe('Zitierte Nachricht (Antwort), sonst null'),
   date_label: z.string().nullable().describe('Text des letzten Datumstrenners über dieser Nachricht im Screenshot, z.B. "12.11.2026", "Montag", "Gestern", "Heute"; null wenn keiner sichtbar'),
+  from_photo: z.boolean().describe('true, wenn text von einem Hausnummernschild auf einem Foto abgelesen wurde').default(false),
+  street_unreadable: z.boolean().describe('true, wenn auf dem Foto nur die Hausnummer lesbar ist, nicht der Straßenname').default(false),
 });
 
 const Transcript = z.object({ messages: z.array(Message) });
 
-const SYSTEM = `Du transkribierst Screenshots eines WhatsApp-Gruppenchats (WhatsApp Desktop/Web oder Handy, hell oder dunkel).
+const SYSTEM = `Du transkribierst Screenshots eines WhatsApp-Gruppenchats (WhatsApp Desktop/Web oder Handy, hell oder dunkel) – oder liest ein Foto eines Hausnummernschilds.
 Ein Team von Fundraisern meldet darin, an welchen Hausadressen in Wien es war.
 
 Regeln:
@@ -56,7 +58,11 @@ Regeln:
 - Ist ein langer Text mit „Mehr lesen“ gekürzt, schreibe den sichtbaren Teil ab.
 - Lass Blasen weg, die am oberen oder unteren Bildrand abgeschnitten sind und deren Uhrzeit nicht sichtbar ist.
 - Der Vermerk „Bearbeitet“ neben der Uhrzeit gehört nicht zum Text.
-- Lass gelöschte Nachrichten („Diese Nachricht wurde gelöscht.“), Systemhinweise (z.B. „… ist beigetreten“, „Nachrichten sind Ende-zu-Ende-verschlüsselt“, „Ungelesene Nachrichten“), Reaktionen (Emoji unter einer Blase), Sprachnachrichten, Anrufe, Sticker, GIFs, Umfragen, Kontaktkarten, Dokumente und reine Bilder oder Videos ohne Text weg. Ein Bild mit Bildunterschrift (z.B. eine Karte mit „Porzellangasse 62“ darunter) wird mit der Bildunterschrift als text ausgegeben.
+- Lass gelöschte Nachrichten („Diese Nachricht wurde gelöscht.“), Systemhinweise (z.B. „… ist beigetreten“, „Nachrichten sind Ende-zu-Ende-verschlüsselt“, „Ungelesene Nachrichten“), Reaktionen (Emoji unter einer Blase), Sprachnachrichten, Anrufe, Sticker, GIFs, Umfragen, Kontaktkarten, Dokumente und reine Bilder oder Videos ohne Text und ohne Hausnummernschild weg. Ein Bild mit Bildunterschrift (z.B. eine Karte mit „Porzellangasse 62“ darunter) wird mit der Bildunterschrift als text ausgegeben.
+- Fotos von Hausnummernschildern: Statt eine Adresse zu schreiben, fotografieren manche das Schild am Haus (in Wien meist ein blaues Schild, oben die Nummer, darunter der Straßenname). Ein solches Foto ist eine Nachricht. Lies das Schild ab: text = "Straßenname Nummer", z.B. "Schönburgstraße 24" oder "Johann-Strauß-Gasse 10-14". Schreib Abkürzungen aus („Schellein-G.“ → „Schelleingasse“, „Str.“ → „Straße“, „Pl.“ → „Platz“). from_photo true. Steht eine Bildunterschrift dabei, kommt sie nach einem Zeilenumbruch dazu.
+- Ist auf dem Foto nur die Hausnummer sicher lesbar, der Straßenname aber zu klein oder unscharf: text = nur die Nummer (z.B. "31"), street_unreadable true. Rate den Straßennamen nie. Ist auch die Nummer nicht sicher lesbar oder ist kein Hausnummernschild zu sehen, lass das Foto weg (wie andere Bilder ohne Text).
+- Ist das ganze Bild kein Chat-Screenshot, sondern selbst ein Foto eines Hausnummernschilds, gib genau eine Nachricht nach denselben Regeln aus: time "", sender "", is_me false, quote null, date_label null.
+- Bei allen anderen Nachrichten: from_photo false, street_unreadable false.
 - Geteilte Orte, Links und Vorschaukarten (z.B. ein Restaurant aus Google Maps mit Adresse, Öffnungszeiten) sind keine Besuche: lass sie weg. Der Hinweis „Weitergeleitet“ gehört nicht zum Text.
 - Datumstrenner (kleine Kästchen mittig, z.B. „12.11.2026“, „Montag“, „Heute“) sind keine Nachrichten. Gib bei jeder Nachricht in date_label den letzten Datumstrenner an, der im Screenshot über ihr steht (auch den oben fixierten), sonst null.`;
 

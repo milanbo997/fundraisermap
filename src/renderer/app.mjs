@@ -865,6 +865,17 @@ function dateOfFile(f) {
   return f.lastModified ? new Date(f.lastModified).toLocaleDateString('sv-SE') : today();
 }
 
+/** The time a picture file was taken: from its name ("WhatsApp Image 2026-11-19 at 08.15.32",
+ *  "IMG_20261119_191508.jpg", "PXL_20261119_181508123.jpg"), else from when the file was saved.
+ *  Used for photos of house number plates, which show no chat time. */
+function timeOfFile(f) {
+  const n = f.name || '';
+  const m = n.match(/20\d\d[-_.]?\d\d[-_.]?\d\d(?:\s*at\s*|[ _T-])([01]\d|2[0-3])[.:_-]?([0-5]\d)/i);
+  if (m) return `${m[1]}:${m[2]}`;
+  return f.lastModified ? new Date(f.lastModified).toTimeString().slice(0, 5) : '';
+}
+const nowTime = () => new Date().toTimeString().slice(0, 5);
+
 /** Several screenshots at once (dragged in or chosen): all go into the list right away, each with the
  *  date of its file, and are then placed one after another in the background. */
 async function addMapFiles(files) {
@@ -1455,6 +1466,7 @@ function chatOf(shot, i) {
     const bub = el('div', { class: `bub${m.is_me ? ' me' : ''}` },
       !m.is_me && m.sender ? el('b', {}, m.sender) : null,
       m.quote?.text ? el('q', {}, el('i', {}, m.quote.is_me ? 'Du' : m.quote.sender || ''), m.quote.text) : null,
+      m.from_photo ? el('small', { class: 'bub-photo' }, icon('image'), m.street_unreadable ? 'Foto · nur Nummer lesbar' : 'Foto vom Hausnummernschild') : null,
       el('span', {}, m.text || ''),
       m.time ? el('time', {}, m.time) : null);
     bub.dataset.k = k;
@@ -1535,7 +1547,8 @@ async function addShotFiles(files) {
     const dataUrl = await readFileAsDataUrl(f);
     if (ui.shots.some((s) => s.dataUrl === dataUrl)) { twice++; continue; } // the same file again
     // a file from the desktop tells its day (name or date saved); a picture pasted just now is from today
-    ui.shots.push({ dataUrl, day: f.name && !/^image\.(png|jpe?g)$/i.test(f.name) ? dateOfFile(f) : today(), error: null, busy: false, batches: null, cost: 0 });
+    const fromDisk = f.name && !/^image\.(png|jpe?g)$/i.test(f.name);
+    ui.shots.push({ dataUrl, day: fromDisk ? dateOfFile(f) : today(), time: fromDisk ? timeOfFile(f) : nowTime(), error: null, busy: false, batches: null, cost: 0 });
   }
   renderShots();
   if (twice) toast(`${twice} Screenshot(s) waren schon in der Liste.`);
@@ -1679,8 +1692,10 @@ async function buildRows(batches, fallbackDay = $('#msgDate').value || today()) 
   const visits = resolveVisits(merged, { myName: state.settings.myName });
   const qk = (day, time, text) => `${day || ''}|${normTime(time)}|${text}`;
   const quoteOf = new Map(merged.map((m) => [qk(m.day, m.time, normalizeText(m.text)), m.quote ? `${m.quote.is_me ? 'Du' : m.quote.sender}: ${m.quote.text}` : null]));
+  const photoOf = new Map(merged.filter((m) => m.from_photo).map((m) => [qk(m.day, m.time, normalizeText(m.text)), m]));
   const rows = visits.map((v) => ({
     ...v,
+    ...fromPhoto(v, photoOf.get(qk(v.day, v.time, v.text))),
     quote: quoteOf.get(qk(v.day, v.time, v.text)) || null,
     date: v.day || fallbackDay,
     dateFromChat: !!v.day,
@@ -1693,6 +1708,18 @@ async function buildRows(batches, fallbackDay = $('#msgDate').value || today()) 
     judgeRow(r);
   }
   return rows;
+}
+
+/** A visit read off a photo of a house number plate: said so in the list. If only the number was
+ *  readable, the street is a guess from the chat - never ticked as sure. */
+function fromPhoto(v, msg) {
+  if (!msg) return {};
+  if (!msg.street_unreadable) return { photo: true, note: ['Vom Foto des Hausnummernschilds abgelesen', v.note].filter(Boolean).join(' · ') };
+  return {
+    photo: true,
+    status: v.street ? 'unsicher' : v.status,
+    note: v.street ? `Auf dem Foto war nur die Nummer lesbar – Gasse „${v.street}“ aus dem Chat angenommen, bitte prüfen` : 'Auf dem Foto war nur die Nummer lesbar – bitte Gasse eintragen',
+  };
 }
 
 /** Dates from WhatsApp's date separators ("12.11.2026", "Gestern", "Montag"), relative to `day`. */
@@ -1709,7 +1736,8 @@ async function readShot(shot) {
     const got = res.batches.filter(Boolean);
     // a long screenshot counts as read if at least one piece was; a single one must have worked
     if (!got.length) throw new Error(res.errors.find(Boolean) || 'Nichts erkannt.');
-    shot.batches = got;
+    // a photo of a house number plate has no chat time: the time it was taken (file) stands in
+    shot.batches = got.map((b) => b.map((m) => (m.from_photo && !m.time && shot.time ? { ...m, time: shot.time } : m)));
     shot.cost = res.cost || 0;
     shot.error = res.errors.some(Boolean) ? 'ein Teil des langen Screenshots wurde nicht gelesen' : null;
   } catch (err) {
@@ -2088,7 +2116,7 @@ window.addEventListener('unhandledrejection', (e) => {
 /** Mac: ⌘ instead of Strg, the Mac's screenshot keys; the WhatsApp automation only works on Windows. */
 function adaptTextsForMac() {
   for (const k of $$('kbd')) if (k.textContent === 'Strg') k.textContent = '⌘';
-  $('#shotHowto').innerHTML = '<kbd>⌘</kbd>+<kbd>ctrl</kbd>+<kbd>⇧</kbd>+<kbd>4</kbd> → Ausschnitt aus WhatsApp → hier <kbd>⌘</kbd>+<kbd>V</kbd><br />oder Bilder hineinziehen';
+  $('#shotHowto').innerHTML = '<kbd>⌘</kbd>+<kbd>ctrl</kbd>+<kbd>⇧</kbd>+<kbd>4</kbd> → Ausschnitt aus WhatsApp → hier <kbd>⌘</kbd>+<kbd>V</kbd><br />oder Bilder hineinziehen<br /><span class="faint">auch Fotos von Hausnummernschildern</span>';
   $('#themeSystem').textContent = 'Wie macOS';
   if (state.platform === 'darwin') $('#autoCard').hidden = true;
 }
