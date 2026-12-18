@@ -11,7 +11,9 @@
 // address logic needs to tell which street "17 auch" belongs to.
 //
 // Not found (they are not coloured): names inside grey notices such as "… hat … hinzugefügt", and
-// names typed in a message. Message texts, times and date lines are never touched.
+// names typed in a message. Message texts, times and date lines are never touched. Photos – a whole
+// picture that is a photo, or a photo inside a message – are left alone, so that a coloured house-number
+// sign on them is never taken for a name.
 //
 // Everything here works on plain pixel data ({ data, width, height } as a canvas gives it), so it runs
 // in the browser and in the tests alike.
@@ -25,6 +27,21 @@ const coloured = (d, i) => {
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
   return max - min >= 70 && max >= 100;
 };
+
+/**
+ * A screenshot of a chat is mostly flat: wallpaper, message backgrounds, bars. A photo (of a house-number
+ * sign, say) is not – and on a photo, a coloured sign could look like a name. Photos are left alone.
+ */
+export function looksLikeScreenshot({ data: d, width: W, height: H }) {
+  const step = Math.max(2, Math.round(Math.min(W, H) / 180));
+  let flat = 0, n = 0;
+  for (let y = step; y < H - step; y += step) for (let x = step; x < W - step; x += step) {
+    const i = (y * W + x) * 4;
+    n++;
+    if (near(d, (y * W + x + 2) * 4, [d[i], d[i + 1], d[i + 2]], 4) && near(d, ((y + 2) * W + x) * 4, [d[i], d[i + 1], d[i + 2]], 4)) flat++;
+  }
+  return n > 0 && flat / n >= 0.5;
+}
 
 /** The top band with the group's name: full-width rows of one colour (a message never touches both edges). */
 function headerEnd({ data: d, width: W, height: H }) {
@@ -134,6 +151,12 @@ export function findNames(img) {
     for (let yy = run.y0; yy < run.y1; yy++) { tally(run.x0 - up, yy); tally(run.x1 + up, yy); }
     const top = [...count.values()].sort((p, q) => q[0] - p[0])[0];
     const bg = [Math.round(top[1] / top[0]), Math.round(top[2] / top[0]), Math.round(top[3] / top[0])];
+    // a name sits on a flat background; coloured writing on a textured one (a photo inside a message,
+    // a sign on it) is left alone
+    let ring = 0; for (const e of count.values()) ring += e[0];
+    let flatRing = 0;
+    for (const e of count.values()) if (near([e[1] / e[0], e[2] / e[0], e[3] / e[0]], 0, bg, TOL)) flatRing += e[0];
+    if (flatRing / ring < 0.6) continue;
     if (bg[0] === undefined || (Math.max(...bg) - Math.min(...bg) >= 70 && Math.max(...bg) >= 100)) continue; // not on a message's background
     // Is the writing itself coloured? Some screens draw black letters with thin coloured fringes
     // (red on one side, blue on the other). Taken together those fringes are grey, a name is not.
@@ -220,6 +243,7 @@ export function standIns() {
 export function coverNames(canvas, labelFor) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  if (!looksLikeScreenshot(img)) return { covered: 0, people: [], found: { header: 0, gutter: 0, names: [], inline: [] }, photo: true };
   const found = findNames(img);
   const { data: d, width: W, height: H } = img;
   const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;

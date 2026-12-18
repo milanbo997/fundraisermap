@@ -18,6 +18,13 @@ export function chatPage(theme, avatars, messages) {
   let lastFrom = null;
   const rows = messages.map((m) => {
     if (m.date) { lastFrom = null; return `<div class="pill" data-kind="date">${m.date}</div>`; }
+    if (m.photo) {
+      // a photo of a house-number sign, sent into the chat: a textured wall, the blue sign with white writing
+      const first = lastFrom !== m.from; lastFrom = m.from;
+      const avatar = avatars ? (first ? `<div class="avatar" data-kind="avatar" style="background:linear-gradient(135deg, ${colour(m.from)}, #888)"></div>` : '<div class="avatar none"></div>') : '';
+      const nameLine = first ? `<div class="nameline"><span class="name" data-kind="name" data-sender="${m.from}" style="color:${colour(m.from)}">${SENDERS[m.from].name}</span></div>` : '';
+      return `<div class="row">${avatar}<div class="bubble in">${nameLine}<div class="photo"><div class="sign" data-kind="sign">${m.photo}</div></div><span class="meta"><span data-kind="time">${m.time}</span></span></div></div>`;
+    }
     if (m.own) { lastFrom = null; return `<div class="row own"><div class="bubble out"><span class="text" data-kind="text">${m.text}</span><span class="meta"><span data-kind="time">${m.time}</span> <span class="ticks">✓✓</span></span></div></div>`; }
     const first = lastFrom !== m.from; lastFrom = m.from;
     const s = SENDERS[m.from];
@@ -44,6 +51,9 @@ export function chatPage(theme, avatars, messages) {
     .quote .name { font-weight: 500; font-size: 12.8px; line-height: 17px; } .qtext { color: ${c.meta}; }
     .meta { float: right; margin: 6px 0 -4px 12px; font-size: 11px; color: ${c.meta}; } .ticks { color: #53bdeb; }
     .link { color: ${c.link}; }
+    .photo { width: 230px; height: 170px; border-radius: 6px; margin: 2px 0 4px; display: flex; align-items: center; justify-content: center;
+      background: repeating-linear-gradient(37deg, #b9a48a 0 2px, #9c8a73 2px 3px, #c7b59c 3px 5px), #a8957c; }
+    .sign { background: #1c3e8c; color: #fff; font: bold 15px Arial, sans-serif; padding: 9px 12px; border-radius: 3px; box-shadow: 0 0 0 2px #fff inset; }
     .pill { width: max-content; margin: 10px auto 8px; background: ${c.pill}; color: ${c.meta}; font-size: 12.5px; padding: 4px 12px; border-radius: 8px; }
   </style></head><body>
     <div class="status" data-kind="header">20:31</div>
@@ -63,6 +73,7 @@ export const DAY = [
   { from: 'berta', text: 'Grünentorgasse 9 komplett, niemand da im zweiten Stock', time: '14:10' },
   { own: true, text: 'Passt', time: '14:11' },
   { from: 'carl', text: 'Seegasse 4', time: '14:20' },
+  { from: 'anna', photo: 'Schelleing. 31', time: '14:31' },
 ];
 export const LATER = [
   { from: 'carl', text: 'Seegasse 6', time: '15:01' },

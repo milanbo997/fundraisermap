@@ -89,7 +89,7 @@ async function run(label, { theme, avatars, viewport, messages, fresh = true, jp
 function expectCovered(res, letters = 0.995) {
   for (const b of res.out) {
     if (['name', 'quotename', 'phone', 'link', 'avatar', 'header'].includes(b.kind)) assert.ok(b.inside >= (b.kind === 'avatar' || b.kind === 'header' ? 0.97 : letters), `${b.kind}${b.sender ? ` (${b.sender})` : ''} nur zu ${Math.round(b.inside * 100)} % überdeckt`);
-    if (['text', 'time', 'date'].includes(b.kind)) assert.equal(b.changed, 0, `${b.kind} wurde verändert (${(b.changed * 100).toFixed(1)} % der Punkte, bei x ${Math.round(b.x0)} y ${Math.round(b.y0)})`);
+    if (['text', 'time', 'date', 'sign'].includes(b.kind)) assert.equal(b.changed, 0, `${b.kind} wurde verändert (${(b.changed * 100).toFixed(1)} % der Punkte, bei x ${Math.round(b.x0)} y ${Math.round(b.y0)})`);
   }
   const bySender = new Map();
   for (const b of res.out.filter((x) => x.kind === 'name' || x.kind === 'quotename')) {
@@ -133,6 +133,31 @@ await check('Langer, gescrollter Screenshot', async () => {
   const res = await run('lang', { theme: 'dark', avatars: true, viewport: ANDROID, messages: [...DAY, ...LATER, ...DAY.slice(1), ...LATER, ...DAY.slice(1)] });
   expectCovered(res);
   return `${res.size.join(' × ')}, ${res.ms} ms`;
+});
+
+await check('Foto eines Hausnummernschilds bleibt unberührt (groß, klein, quer)', async () => {
+  const res = await worker.evaluate(() => {
+    const out = [];
+    for (const [W, H, signW] of [[3000, 4000, 900], [3000, 4000, 350], [4000, 3000, 500], [1200, 1600, 160]]) {
+      const c = document.querySelector('#c'); c.width = W; c.height = H;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      const img = x.createImageData(W, H);
+      for (let i = 0; i < img.data.length; i += 4) { const v = 150 + ((i * 2654435761) >>> 26); img.data[i] = v; img.data[i + 1] = v - 10; img.data[i + 2] = v - 30; img.data[i + 3] = 255; }
+      x.putImageData(img, 0, 0);
+      const sh = Math.round(signW * 0.32), sx = Math.round(W * 0.3), sy = Math.round(H * 0.4);
+      x.fillStyle = 'rgb(28,62,140)'; x.fillRect(sx, sy, signW, sh);
+      x.fillStyle = '#fff'; x.font = `bold ${Math.round(sh * 0.42)}px sans-serif`; x.textBaseline = 'middle';
+      x.fillText('Schelleing. 31', sx + sh * 0.2, sy + sh / 2);
+      const before = x.getImageData(0, 0, W, H).data.slice();
+      const r = window.namen.coverNames(c, window.namen.standIns());
+      const after = x.getImageData(0, 0, W, H).data;
+      let changed = 0; for (let i = 0; i < before.length; i += 4) if (before[i] !== after[i]) changed++;
+      out.push({ size: `${W}×${H}`, covered: r.covered, changed });
+    }
+    return out;
+  });
+  for (const r of res) assert.deepEqual([r.covered, r.changed], [0, 0], r.size);
+  return `${res.length} Fotos, nichts verändert`;
 });
 
 await check('Ein Bild ohne Chat bleibt, wie es ist', async () => {

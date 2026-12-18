@@ -401,5 +401,13 @@ Zwei Personen mit sehr ähnlicher Namensfarbe bekommen denselben Ersatznamen. Ei
 Nachrichten haben keine Namenszeile; farbiger Text darin bleibt stehen. „Du" in
 einem Zitat wird wie ein Name ersetzt.
 
+**Fotos (ab Desktop 0.11.0 liest die App auch Fotos von Hausnummernschildern):** Ein
+farbiges Schild könnte wie ein Name aussehen. Zwei Sicherungen: Ein Bild, das kein
+Screenshot ist (zu wenig glatte Flächen), wird gar nicht überdeckt; und farbige
+Schrift wird nur überdeckt, wenn sie auf glattem Grund steht – ein Foto innerhalb einer
+Nachricht bleibt so unberührt. Geprüft: vier Schild-Fotos in verschiedenen Größen und
+ein Schild-Foto im Chat, nichts verändert. (Vor dieser Sicherung wurde ein kleineres
+Schild zu 75 % überdeckt.)
+
 **Folgen für die Texte:** Website und Datenschutzerklärung beschreiben den Stand erst
 dann als gegeben, wenn der Versuch an echten Bildern bestanden ist.
