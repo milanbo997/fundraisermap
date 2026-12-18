@@ -326,6 +326,10 @@ die Adressen wandern ins Feld „Bleibt", Name, Uhrzeit und Text lösen sich auf
 gelöscht". Start, sobald der Film im Bild ist (`web/site/daten.js`), mit „Nochmal ansehen". Ohne Skript
 oder bei „weniger Bewegung" steht das Endbild da.
 
+**Nachtrag „Macht / macht nicht" (18.12.2026):** Der Abschnitt „Was Dorvomap nicht macht" ist auf Wunsch des
+Eigentümers zweispaltig: links vier Punkte „Was Dorvomap macht", rechts die vier Grenzen. Die linke Spalte
+wiederholt Aussagen von weiter oben; ob dort gekürzt wird, entscheidet sich bei der Kontrolle der ganzen Seite.
+
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
 **Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
 Screenshot sichtbar sein, auch nicht in der App. Entschieden: Stufe 2 als Versuch –

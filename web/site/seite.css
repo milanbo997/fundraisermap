@@ -265,7 +265,15 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .daten-mehr { margin: 22px 0 0; }
 
 /* ---------- Was Dorvomap nicht macht */
-.grenzen { display: grid; gap: 24px; padding-top: 8px; padding-bottom: 88px; }
+.grenzen { display: grid; gap: 40px; padding-top: 8px; padding-bottom: 88px; }
+.grenzen h2 { font-size: clamp(1.7rem, 1.4rem + 1.2vw, 2.2rem); margin-bottom: 16px; }
+.grenzen ul { list-style: none; }
+.grenzen li { position: relative; padding: 13px 0 13px 34px; border-top: 1px solid var(--line); }
+.grenzen li::before { position: absolute; left: 0; top: 12px; font-weight: 700; }
+.ja li::before { content: "✓"; color: var(--teal); }
+.nein li::before { content: "✕"; color: var(--muted); }
+.nein li { color: var(--muted); }
+.nein li b { color: var(--text); }
 
 /* ---------- Häufige Fragen: aufklappbar ohne Skript; die Antworten stehen im HTML und sind damit für
    Suchmaschinen und KI-Assistenten lesbar */
@@ -353,8 +361,10 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .karten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; margin-bottom: 56px; }
   .daten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
   .rechnung { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; padding-bottom: 112px; }
-  .grenzen, .fragen { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
-  .grenzen { padding-bottom: 104px; }
+  .fragen { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
+  .grenzen { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; align-items: start; padding-bottom: 104px; }
+  .grenzen .ja { padding-right: 40px; }
+  .grenzen .nein { padding-left: 40px; border-left: 1px solid var(--line-strong); }
   .daten { padding-bottom: 104px; }
   .dahinter { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; }
 }
