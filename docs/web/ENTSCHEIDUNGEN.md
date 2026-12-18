@@ -341,7 +341,9 @@ LinkedIn; die Anfrage steht als schmale Leiste darunter.
 **Nachtrag gestapelte Abschnitte (18.12.2026):** Auf Wunsch des Eigentümers stapeln sich die Abschnitte beim
 Scrollen: Jeder bleibt stehen, sobald er ganz zu sehen war, der nächste schiebt sich darüber
 (`web/site/stapel.js` rechnet je Abschnitt aus, wo er stehen bleibt; ohne Skript oder bei „weniger Bewegung"
-normales Scrollen). Alle Abschnitte haben mindestens eine Bildschirmhöhe und denselben Abstand oben und unten
+normales Scrollen). Am Rechner mit Maus blättert ein Dreh am Mausrad genau einen Bildschirm weiter (zum
+nächsten Abschnitt; bei hohen Abschnitten erst eine Fensterhöhe weiter); am Handy und Tablet mit Finger bleibt
+das Scrollen frei. Alle Abschnitte haben mindestens eine Bildschirmhöhe und denselben Abstand oben und unten
 (72 px am Handy, 104 px ab 940 px Breite). Der größere Umbau nach der Recherche (Reihenfolge, Farben,
 Entrümpeln) ist noch nicht freigegeben.
 
