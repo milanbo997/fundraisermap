@@ -297,6 +297,14 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 /* ---------- Wer dahintersteht, Zugang anfragen */
 .dahinter { display: grid; gap: 40px; padding-top: 24px; padding-bottom: 104px; }
 .dahinter h2 { margin-bottom: 24px; }
+.dahinter-reihe { display: grid; gap: 24px; }
+/* Das Foto ist grau. Rund um den Zeiger (--x, --y aus portraet.js) zeigt ein Kreis die echten Farben. */
+.portraet { position: relative; width: 190px; aspect-ratio: 4 / 5; border-radius: 18px; overflow: hidden; background: var(--hover); --x: 50%; --y: 38%; --r: 0px; transition: --r .45s var(--kurve); cursor: crosshair; }
+.portraet img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--kurve); }
+.portraet .grau { filter: grayscale(1) contrast(1.06); }
+.portraet .farbe { position: absolute; inset: 0; -webkit-mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 55%, transparent 100%); mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 55%, transparent 100%); }
+.portraet:hover, .portraet:active { --r: 66px; }
+.portraet:hover img { transform: scale(1.04); }
 .notiz { font: 400 clamp(1.5rem, 1.1rem + 1.4vw, 2rem)/1.25 var(--serif); letter-spacing: -.01em; max-width: 24em; margin: 0 0 22px; }
 .unterschrift { display: flex; align-items: center; gap: 12px; margin: 0; font-weight: 600; }
 .linkedin { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 10px; transition: transform .15s var(--kurve); }
@@ -341,6 +349,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .kopf-anfrage { display: inline-flex; }
   .schritte { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
   .karten-paar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
+  .dahinter-reihe { grid-template-columns: auto minmax(0, 1fr); gap: 32px; align-items: start; }
   .bilanz { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fristen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .schritte li { grid-template-columns: minmax(0, 1fr); gap: 22px; }
@@ -422,6 +431,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 @keyframes fuellen { from { transform: scaleX(0); } }
 @keyframes kopflinie { from { border-bottom-color: transparent; } }
 @keyframes aufgehen { from { clip-path: circle(0% at 58% 44%); } to { clip-path: circle(80% at 58% 44%); } }
+@property --r { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @keyframes fuellen-handy { from { transform: scaleX(.3333); } to { transform: scaleX(1); } }
 /* abgedunkelt nicht unter .68: der Text muss lesbar bleiben */
 @keyframes schritt-1 { 0%, 20% { opacity: 1; border-left-color: #4cc7bf; } 30%, 100% { opacity: .68; border-left-color: var(--band-line); } }

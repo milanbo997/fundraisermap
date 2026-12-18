@@ -330,6 +330,12 @@ oder bei „weniger Bewegung" steht das Endbild da.
 Eigentümers zweispaltig: links vier Punkte „Was Dorvomap macht", rechts die vier Grenzen. Die linke Spalte
 wiederholt Aussagen von weiter oben; ob dort gekürzt wird, entscheidet sich bei der Kontrolle der ganzen Seite.
 
+**Nachtrag Foto (18.12.2026):** Im Abschnitt „Wer steht hinter Dorvomap?" steht ein Foto des Eigentümers:
+grau, rund um den Mauszeiger in Farbe (`web/site/portraet.js` meldet nur die Zeigerstelle). Das Foto kommt
+wie Name und Anschrift nicht ins öffentliche Repository, sondern liegt als `/etc/dorvomap/portraet.jpg` auf
+dem Server; `seite-bauen.sh` kopiert es oder entfernt den Platz. Der Text sagt jetzt richtig, dass die App
+für einen Teamleiter gebaut wurde, nicht für ein eigenes Team.
+
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
 **Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
 Screenshot sichtbar sein, auch nicht in der App. Entschieden: Stufe 2 als Versuch –

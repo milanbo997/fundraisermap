@@ -26,6 +26,9 @@ export P_GRUENDER="$(html "${SEITE_GRUENDER:-$SEITE_NAME}")" P_LINKEDIN="$(html 
 export P_STAND="$(date +%d.%m.%Y)" P_STAND_ISO="$(date +%F)"
 # ohne LinkedIn-Adresse verschwindet das Symbol samt Link
 [ -n "${SEITE_LINKEDIN:-}" ] || find "$ziel.neu" -name '*.html' -print0 | xargs -0 perl -0pi -e 's/<!--LINKEDIN-->.*?<!--\/LINKEDIN-->//gs'
+# Das Foto im Abschnitt „Wer steht hinter Dorvomap?" liegt nur auf dem Server; ohne Foto verschwindet der Platz
+if [ -f "$CONF/portraet.jpg" ]; then cp "$CONF/portraet.jpg" "$ziel.neu/bilder/portraet.jpg"
+else find "$ziel.neu" -name '*.html' -print0 | xargs -0 perl -0pi -e 's/<!--PORTRAET-->.*?<!--\/PORTRAET-->//gs'; fi
 # auch robots.txt, sitemap.xml und llms.txt nennen die Domain und den Stand
 find "$ziel.neu" \( -name '*.html' -o -name '*.txt' -o -name '*.xml' \) -print0 | xargs -0 perl -pi -e 's/\{\{(NAME|ANSCHRIFT|EMAIL|UID|TELEFON|GEWERBE|SERVER_ORT|HOSTER|DOMAIN|GRUENDER|LINKEDIN|STAND_ISO|STAND)\}\}/$ENV{"P_$1"}/g'
 if grep -rl '{{' "$ziel.neu" --include='*.html' --include='*.txt' --include='*.xml' >/dev/null; then echo "In der Website sind Platzhalter übrig geblieben." >&2; exit 1; fi
