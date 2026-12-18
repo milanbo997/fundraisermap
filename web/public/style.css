@@ -76,6 +76,9 @@ ul.plain .btn { width: auto; min-height: 44px; min-width: 44px; padding: 8px 14p
 .result { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
 .facts { display: flex; gap: 18px; flex-wrap: wrap; margin: 0 0 12px; }
 .facts b { display: block; font: 400 1.9rem/1 "Instrument Serif", Georgia, serif; }
+.preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.preview img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; display: block; }
+.preview img.gross { grid-column: 1 / -1; cursor: zoom-out; }
 .thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .thumbs img { width: 54px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
 

@@ -285,3 +285,121 @@ Vorschlag an die Desktop-Seite: in ein gemeinsames Modul verschieben.
   Zeichen-Logik (`test/e2e/harness.cjs`, Export „Detail“, Gebietsinfos abgeschaltet) auf einem künstlichen
   Gebiet mit von Hand gezeichneter Grenze. Beim Scrollen öffnet sich die ausgefüllte Karte über der leeren
   (CSS, `clip-path` an `view()`); ohne Unterstützung oder bei „weniger Bewegung“ steht die ausgefüllte da.
+- **Nachtrag: Fragen aufklappbar.** Die häufigen Fragen sind `details`/`summary` (ohne Skript, mit Tastatur
+  bedienbar); die Antworten stehen weiter im HTML und wortgleich in den strukturierten Angaben.
+- **Nachtrag: Kopf- und Fußzeile.** Die Kopfzeile bleibt oben stehen (schmal, deckend): Logo, ab 940 Punkten
+  drei Sprungmarken, „Anmelden“ immer sichtbar, ab 720 Punkten zusätzlich „Zugang anfragen“; kein
+  Aufklapp-Menü. Die Fußzeile wiederholt Sprungmarken, Zugang, Anmelden, Impressum, Datenschutz und nennt
+  die Kartenquellen; sie steht auf allen vier Seiten.
+
+**Nachtrag Rechner (17.12.2026):** Das Rechenbeispiel ist zum Selberstellen: Teamleitungen (1–20),
+Einsatztage pro Woche (1–6), Branche. Dafür gibt es das erste Skript der Website, `web/site/rechner.js`
+(eigene Datei, keine fremde Bibliothek, Sicherheitsregel der Seite unverändert). Die Rechnung selbst ist
+eine Funktion mit Test (`web/test/rechner.test.mjs`). Ohne Skript bleiben die Regler unsichtbar und das
+fertige Beispiel mit fünf Teamleitungen steht da; der Rechenweg und die Beträge der drei Branchen stehen
+immer als Text auf der Seite, damit Suchmaschinen und KI-Assistenten sie lesen können. Beträge werden auf
+zehn Euro gerundet (Stromvertrieb deshalb 680 statt 675 €).
+
+**Nachtrag Karten und Ablauf (17.12.2026):** „Was steht auf der Tageskarte?" und „Was im Gebiet auf euch
+wartet" sind ein Abschnitt: beide Karten nebeneinander (Tageskarte nach der Schicht, Gebietskarte vor der
+Schicht), darunter der Nutzen in je drei Punkten (kein Haus doppelt, fertig zum Weitergeben an die
+Kampagnenleitung, eine Karte statt Screenshot plus Google Maps, gezielt ansteuern). Die zwei Bilder zeigen
+verschiedene Gebiete, weil im Testgebiet der Tageskarte kaum Neubauten liegen; das steht in den
+Bildunterschriften. Aussagen über Einkommen der Bewohner stehen bewusst nicht auf der Seite. Im Ablauf
+„So wertest du den Tag aus" ist das mitlaufende Handy mit den hohen Abständen entfernt; die drei Schritte
+stehen nebeneinander. Gewählt hat der Eigentümer danach Variante 2: ein Handy links, die drei Schritte
+rechts untereinander. Auf seinen Wunsch blättert man im Handy selbst: Der Bildschirm ist ein eigener
+Scroll-Bereich (Mausrad, Finger, Tastatur), sein Stand steuert Balken und Hervorhebung; die Seite bleibt
+dabei stehen und scrollt erst am Ende des Handys weiter. Ein Dreh am Mausrad blättert genau einen
+Bildschirm weiter; dafür sorgt das kleine Skript `web/site/ablauf.js` (reines Einrasten per CSS sprang bei
+einem Mausrad-Schritt zurück). Ohne Skript scrollt das Handy stufenlos. Wo der Browser das
+nicht kann oder „weniger Bewegung“ eingestellt ist, stehen weiter drei Handys nebeneinander.
+
+**Nachtrag Daten-Abschnitt (17.12.2026):** Der Eigentümer hat Variante 3 gewählt: zwei Felder „Bleibt"
+(Adresse, Lage auf der Karte, Tag) und „Bleibt nicht" (Namen, Uhrzeiten, Nachrichten), darunter 24 Stunden,
+90 Tage und auf seinen Wunsch „DSGVO-konform" statt der Nennung von Anthropic. Der Anbieter des
+Sprachmodells und die mögliche Verarbeitung in den USA stehen weiter in den häufigen Fragen und in der
+Datenschutzerklärung. [OFFEN] Die Aussage „DSGVO-konform" ist nicht fachlich geprüft und muss vor der
+Veröffentlichung mit den Rechtstexten bestätigt werden. Über den Feldern läuft ein kleiner Film von gut 14
+Sekunden (vom Eigentümer aus sechs Entwürfen gewählt): Eine erfundene Meldung von „Person A" wird gelesen,
+die Adressen wandern ins Feld „Bleibt", Name, Uhrzeit und Text lösen sich auf, am Ende steht „Screenshot
+gelöscht". Start, sobald der Film im Bild ist (`web/site/daten.js`), mit „Nochmal ansehen". Ohne Skript
+oder bei „weniger Bewegung" steht das Endbild da.
+
+**Nachtrag „Macht / macht nicht" (18.12.2026):** Der Abschnitt „Was Dorvomap nicht macht" ist auf Wunsch des
+Eigentümers zweispaltig: links vier Punkte „Was Dorvomap macht", rechts die vier Grenzen. Die linke Spalte
+wiederholt Aussagen von weiter oben; ob dort gekürzt wird, entscheidet sich bei der Kontrolle der ganzen Seite.
+
+**Nachtrag Foto (18.12.2026):** Im Abschnitt „Wer steht hinter Dorvomap?" steht ein Foto des Eigentümers:
+grau, rund um den Mauszeiger in Farbe (`web/site/portraet.js` meldet nur die Zeigerstelle). Das Foto kommt
+wie Name und Anschrift nicht ins öffentliche Repository, sondern liegt als `/etc/dorvomap/portraet.jpg` auf
+dem Server; `seite-bauen.sh` kopiert es oder entfernt den Platz. Der Text sagt jetzt richtig, dass die App
+für einen Teamleiter gebaut wurde, nicht für ein eigenes Team. Gewählt aus drei Entwürfen: Variante 1, großes Foto links, rechts der
+Satz „Ein Teamleiter gehört ins Feld. Nicht vor einen Stapel Screenshots.", darunter Text, Name und
+LinkedIn; die Anfrage steht als schmale Leiste darunter.
+
+**Nachtrag gestapelte Abschnitte (18.12.2026):** Auf Wunsch des Eigentümers stapeln sich die Abschnitte beim
+Scrollen: Jeder bleibt stehen, sobald er ganz zu sehen war, der nächste schiebt sich darüber
+(`web/site/stapel.js` rechnet je Abschnitt aus, wo er stehen bleibt; ohne Skript oder bei „weniger Bewegung"
+normales Scrollen). Am Rechner mit Maus blättert ein Dreh am Mausrad genau einen Bildschirm weiter (zum
+nächsten Abschnitt; bei hohen Abschnitten erst eine Fensterhöhe weiter); am Handy und Tablet mit Finger bleibt
+das Scrollen frei. Alle Abschnitte haben mindestens eine Bildschirmhöhe und denselben Abstand oben und unten
+(72 px am Handy, 104 px ab 940 px Breite). Der größere Umbau nach der Recherche (Reihenfolge, Farben,
+Entrümpeln) ist noch nicht freigegeben.
+
+**Nachtrag Umbau nach Wünschen des Eigentümers (18.12.2026):** Neue Reihenfolge: Einstieg, Vorher/Nachher,
+Ablauf („Wie kommst du nach der Schicht zur fertigen Karte?"), Daten (jetzt mit „macht / macht nicht",
+Überschrift „Dorvomap speichert Häuser, keine Personen."), Rechner („Was kostet euch die Karte von Hand?",
+Kosten des heutigen Zustands statt Ersparnis, Rechenweg zum Aufklappen, Knopf unter dem Ergebnis), Gründer,
+Fragen. Einstieg entfrachtet: zwei Sätze, nur noch das Tablet, kein Umschalter; „14 Tage kostenlos" als
+Hinweis über der Überschrift und im Knopf („Jetzt kostenlos testen"; Kopf- und Fußzeile „Kostenlos testen").
+Vorher/Nachher zeigt links einen nachgestellten Karten-Screenshot einer Teamleitung (Luftbild von basemap.at
+mit von Hand gezogener Grenze, aus Testdaten; bewusst kein Google-Maps-Bild, siehe unten), rechts die
+Tageskarte desselben Gebiets. Beide Bilder lassen sich vergrößern (`web/site/zoom.js`, ohne Skript öffnet
+der Link das Bild). Die Gebietskarte ist nur noch ein Satz („als Nächstes"). [OFFEN] Ein echter
+Google-Maps-Screenshot bräuchte die Namensnennung „Kartendaten © Google" und eine Prüfung der
+Nutzungsbedingungen von Google.
+
+## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
+**Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
+Screenshot sichtbar sein, auch nicht in der App. Entschieden: Stufe 2 als Versuch –
+überdecken, bevor ein Bild das Gerät verlässt.
+
+**Wie:** `web/public/namen.mjs` sucht ohne Texterkennung, nur über Farben und Lage:
+die farbige Namenszeile oben in einer Nachricht (samt „~" und Telefonnummer daneben),
+den farbigen Namen in einer zitierten Antwort, farbigen Text in Nachrichten
+(Telefonnummern, Links, Erwähnungen), die Profilbilder am linken Rand und die
+Kopfzeile mit Gruppenname und Mitgliedern. Messenger geben jeder Person eine eigene
+Farbe; deshalb schreibt die App an die Stelle des Namens einen Ersatznamen
+(„Person A", „Person B" …) in derselben Farbe, über alle Bilder eines Laufs gleich.
+So bleibt für die Adress-Logik erkennbar, wer dieselbe Person ist („17 auch"), und
+die Lese-Anweisung der Desktop-App muss nicht geändert werden.
+
+**Ablauf:** Nach der Bildauswahl zeigt die App die überdeckten Bilder („Namen sind
+überdeckt"). Erst „Auswerten" lädt hoch. „Bilder unverändert senden" bleibt als
+Ausweg, solange es ein Versuch ist. Bilder, auf denen nichts gefunden wird, gehen
+unverändert weiter. Überdeckte Bilder werden verlustfrei (PNG) in Originalgröße
+gesendet.
+
+**Geprüft** (`web/test/e2e/namen.mjs`, an nachgebauten Chat-Bildern, bei denen der
+Test die Lage jedes Namens kennt): hell und dunkel, mit und ohne Profilbilder, zwei
+Handygrößen, langer Screenshot, komprimierte Bilder – alle Namen, Nummern,
+Profilbilder und die Kopfzeile überdeckt; kein Nachrichtentext, keine Uhrzeit und
+keine Datumszeile um einen Bildpunkt verändert; gleiche Person gleicher Ersatzname.
+Im Ablauf-Test: nichts wird gesendet, bevor die Vorschau bestätigt ist.
+
+**Nicht geprüft – deshalb „Versuch":**
+- Echte Screenshots. Die Testbilder sind Nachbauten; echte Messenger sehen je nach
+  Gerät, Version, Schriftgröße und Hintergrundbild anders aus.
+- Wie gut das Sprachmodell überdeckte Bilder liest, und ob die Zuordnung der
+  Adressen darunter leidet. Messen mit echten Screenshots und dem festen Vergleich
+  (Desktop-App gegen Web-App), sobald der Server läuft.
+
+**Bekannte Grenzen:** Namen in grauen Hinweisen („… hat … hinzugefügt") und Namen,
+die jemand in eine Nachricht tippt, werden nicht erkannt (sie sind nicht farbig).
+Zwei Personen mit sehr ähnlicher Namensfarbe bekommen denselben Ersatznamen. Eigene
+Nachrichten haben keine Namenszeile; farbiger Text darin bleibt stehen. „Du" in
+einem Zitat wird wie ein Name ersetzt.
+
+**Folgen für die Texte:** Website und Datenschutzerklärung beschreiben den Stand erst
+dann als gegeben, wenn der Versuch an echten Bildern bestanden ist.

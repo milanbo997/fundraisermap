@@ -10,7 +10,7 @@
   --line: rgba(35, 31, 30, .12); --line-strong: rgba(35, 31, 30, .22);
   --text: #1e1d1b; --muted: #5d5851;
   --ink: #231f1e; --ink-hover: #3a3532; --on-ink: #ffffff;
-  --teal: #137a74;
+  --teal: #137a74; --on-teal: #ffffff;
   --band: #231f1e; --band-text: #f1efea; --band-muted: #bdb6ab; --band-line: rgba(255, 250, 240, .16);
   --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
@@ -23,14 +23,14 @@
     --line: rgba(255, 250, 240, .13); --line-strong: rgba(255, 250, 240, .24);
     --text: #f1efea; --muted: #aaa399;
     --ink: #f1efea; --ink-hover: #ffffff; --on-ink: #1e1d1b;
-    --teal: #4cc7bf;
+    --teal: #4cc7bf; --on-teal: #10201f;
     --band: #201f1c; --band-text: #f1efea; --band-muted: #aaa399; --band-line: rgba(255, 250, 240, .13);
     color-scheme: dark;
   }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 24px; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 92px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 1.125rem/1.55 var(--sans); }
 img { display: block; max-width: 100%; height: auto; }
 main { overflow-x: clip; } /* das Tablet im Einstieg darf über den Seitenrand ragen, ohne dass die Seite seitlich scrollt */
@@ -50,21 +50,25 @@ a:active { opacity: .75; }
 
 /* ---------- Bausteine */
 .knopf { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 12px 26px; border-radius: 14px; border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font-weight: 600; text-decoration: none; transition: background-color .15s var(--kurve), border-color .15s var(--kurve), transform .15s var(--kurve); }
-.knopf:hover { background: var(--ink-hover); border-color: var(--ink-hover); color: var(--on-ink); }
+.knopf:hover { background: var(--teal); border-color: var(--teal); color: var(--on-teal); }
 .knopf:active { transform: scale(.98); opacity: 1; }
 .knopf.leise { background: transparent; color: var(--text); border-color: var(--line-strong); }
 .knopf.leise:hover { background: var(--hover); border-color: var(--line-strong); color: var(--text); }
 .knopf.klein { min-height: 44px; padding: 8px 18px; border-radius: 12px; font-size: 1rem; }
-.weiter { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
-.weiter::after { content: "↓"; margin-left: 8px; transition: transform .2s var(--kurve); }
-.weiter:hover::after { transform: translateY(3px); }
 .punkte { list-style: none; display: grid; gap: 14px; }
 .punkte li { position: relative; padding-left: 26px; max-width: 36em; }
 .punkte li::before { content: ""; position: absolute; left: 0; top: .78em; width: 14px; height: 2px; background: var(--text); }
 figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 
 /* ---------- Kopf */
-.kopf-zeile { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; }
+/* Die Kopfzeile bleibt oben stehen: schmal, deckend, ohne Verkleinern beim Scrollen. „Anmelden“ ist immer sichtbar. */
+.kopf { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.kopf-zeile { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 10px; padding-bottom: 10px; }
+.kopf-links { display: none; gap: 4px 28px; }
+.kopf-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 1rem; font-weight: 500; text-decoration: none; }
+.kopf-links a:hover { text-decoration: underline; }
+.kopf-knoepfe { display: flex; gap: 10px; }
+.kopf-anfrage { display: none; }
 .marke { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 400 1.7rem/1 var(--serif); letter-spacing: -.01em; text-decoration: none; }
 .marke img { border-radius: 9px; transition: transform .3s var(--kurve); }
 .marke:hover { color: var(--text); }
@@ -75,11 +79,14 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .vorspann { font-size: clamp(1.125rem, 1rem + .5vw, 1.3rem); color: var(--muted); margin: 24px 0 0; max-width: 33em; }
 .einstieg-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; margin: 30px 0 0; max-width: none; }
 .einstieg-notiz { margin: 14px 0 0; font-size: 1rem; color: var(--muted); }
+.probe { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 20px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); font-size: .9375rem; font-weight: 600; }
+.probe::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.knopf.gross { min-height: 58px; padding: 14px 30px; font-size: 1.125rem; }
 .stand-zeile { margin: 0 0 18px; font-size: .875rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 /* Geräte: Rahmen in CSS, in den Proportionen heutiger Handys und Tablets (Vorlage für Maße und Kanten:
    devices.css von picturepan2, MIT-Lizenz; hier neu geschrieben und mit der Breite skalierend). Jedes Gerät
    misst sich selbst (.geraet ist der Maßstab, .gehaeuse der sichtbare Rahmen), alle Maße sind Anteile der Breite (cqw). */
-.geraete { position: relative; padding: 0 0 9% 6%; }
+.geraete { position: relative; }
 .geraet { container-type: inline-size; }
 .gehaeuse { position: relative; }
 .schirm { position: relative; display: flex; flex-direction: column; overflow: hidden; background: #f4f3f0; color: #1e1d1b; }
@@ -97,7 +104,11 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .insel { position: absolute; left: 50%; top: 2.4cqw; width: 28cqw; height: 8.2cqw; margin-left: -14cqw; border-radius: 4.1cqw; background: #050505; }
 .insel::after { content: ""; position: absolute; right: 2.4cqw; top: 50%; width: 2.4cqw; height: 2.4cqw; margin-top: -1.2cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a78, #0c0f1a 60%); }
 .griff { display: block; height: 5cqw; background: linear-gradient(#1e1d1b, #1e1d1b) no-repeat center 1.9cqw / 32% 1.1cqw; opacity: .9; }
-.geraete .geraet.handy { position: absolute; left: 0; bottom: 0; width: 27%; }
+/* Einstieg zum Anfassen: zwei Schalter wechseln beide Bildschirme (ohne Skript, über zwei Auswahlknöpfe),
+   und das Gerät unter dem Zeiger hebt sich leicht */
+.geraete .geraet { transition: transform .3s var(--kurve); }
+.geraete .geraet.tablet:hover { transform: translateY(-6px); }
+
 /* Tablet (quer): schmaler gleichmäßiger Rand, Kamera in der oberen Kante */
 .tablet .gehaeuse { padding: 3.2cqw; border-radius: 4.8cqw; background: #0b0b0c; box-shadow: inset 0 0 0 1px #6a6d70, inset 0 0 .15cqw .45cqw #84888c, 0 1cqw 2cqw rgba(15, 12, 10, .18), 0 6cqw 9cqw -4cqw rgba(15, 12, 10, .4); }
 .tablet .gehaeuse::before { content: ""; position: absolute; left: 50%; top: 1.2cqw; width: .9cqw; height: .9cqw; margin-left: -.45cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a78, #0c0f1a 60%); }
@@ -105,6 +116,38 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .tablet .schirm { border-radius: 1.5cqw; }
 .tablet .leiste { height: 2.6cqw; padding: .3cqw 1.8cqw 0; font-size: 1.25cqw; }
 .tablet .akku { width: 2.3cqw; height: 1.1cqw; border-width: .13cqw; border-radius: .35cqw; background-size: 62% .55cqw; background-position: .14cqw center; }
+
+/* ---------- Rechenbeispiel zum Selberstellen. Die Regler erscheinen erst, wenn rechner.js läuft;
+   ohne Skript steht das fertige Beispiel mit fünf Teamleitungen da. */
+.rechnung { display: grid; gap: 32px; padding-top: 8px; padding-bottom: 88px; }
+.rechnung h2 { margin-bottom: 26px; }
+.regler { display: none; gap: 22px; }
+.mit-rechner .regler { display: grid; }
+.regler label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; margin-bottom: 6px; }
+.regler output { font: 400 1.7rem/1 var(--serif); font-variant-numeric: tabular-nums; }
+.regler input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--teal); cursor: pointer; touch-action: manipulation; }
+.branchen { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; }
+.branchen legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+.branchen label { display: inline-flex; margin: 0; cursor: pointer; }
+.branchen input { position: absolute; opacity: 0; pointer-events: none; }
+.branchen span { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--line-strong); font-weight: 600; transition: background-color .15s var(--kurve), border-color .15s var(--kurve), color .15s var(--kurve), transform .15s var(--kurve); }
+.branchen label:hover span { border-color: var(--teal); }
+.branchen label:active span { transform: scale(.97); }
+.branchen input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.branchen input:focus-visible + span { outline: 3px solid var(--teal); outline-offset: 3px; }
+.ausgabe { background: var(--band); color: var(--band-text); border-radius: 20px; padding: 28px 30px 30px; }
+.ausgabe .stand-zeile { color: var(--band-muted); margin-bottom: 12px; }
+.ausgabe-gross { font: 400 clamp(2.6rem, 1.8rem + 3.2vw, 4.2rem)/1 var(--serif); letter-spacing: -.02em; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.ausgabe > p:not([class]) { color: var(--band-muted); margin: 0 0 22px; }
+.ausgabe-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px 24px; border-top: 1px solid var(--band-line); padding-top: 18px; }
+.ausgabe-zwei b { display: block; white-space: nowrap; font: 400 clamp(1.5rem, 1.2rem + 1.2vw, 2rem)/1.15 var(--serif); font-variant-numeric: tabular-nums; }
+.ausgabe-zwei div > span { color: var(--band-muted); font-size: .9375rem; }
+.rechnung-knopf { margin: 22px 0 0; }
+.rechenweg { margin-top: 18px; color: var(--muted); font-size: .9375rem; }
+.rechenweg summary::after { content: "+"; margin-left: 10px; font-weight: 400; }
+.rechenweg[open] summary::after { content: "–"; }
+.rechenweg summary { list-style: none; cursor: pointer; font-weight: 600; color: var(--text); min-height: 44px; display: flex; align-items: center; }
+.rechenweg p { margin: 6px 0 0; }
 
 /* ---------- So wertest du den Tag aus: dunkles Band */
 .band { background: var(--band); color: var(--band-text); padding: 72px 0 80px; }
@@ -119,23 +162,31 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .schritte h3::before { content: counter(schritt) ". "; }
 .schritte p { color: var(--band-muted); margin: 0; font-size: 1.0625rem; }
 
-/* ---------- Was auf der Tageskarte steht */
-.karte { display: grid; gap: 36px; padding-top: 80px; padding-bottom: 80px; }
-.ausfuellen { position: relative; border-radius: 14px; overflow: clip; border: 1px solid var(--line); } /* clip statt hidden: sonst misst die Scroll-Bewegung an diesem Kasten statt am Fenster */
-.ausfuellen img { width: 100%; }
+/* ---------- Die zwei Karten nebeneinander: Tageskarte und Gebietskarte */
+/* Vorher und nachher: links Text, in der Mitte der Karten-Screenshot im Handy, rechts die Tageskarte */
+.karten { display: grid; gap: 28px; }
+.karten-text .stand-zeile { margin-bottom: 12px; color: var(--teal); }
+.karten-text h2 { margin-bottom: 16px; }
+.karten-text > p:not(.stand-zeile) { color: var(--muted); margin: 0 0 22px; }
+.gewinn { list-style: none; display: grid; gap: 12px; margin: 0; padding: 0; }
+.gewinn li { position: relative; padding-left: 30px; color: var(--muted); }
+.gewinn li::before { content: "✓"; position: absolute; left: 0; top: 0; font-weight: 700; color: var(--teal); }
+.gewinn b { color: var(--text); }
+.vorher, .nachher { margin: 0; display: grid; gap: 10px; align-content: end; }
+.vorher .geraet { width: min(100%, 300px); justify-self: center; }
+.schild { justify-self: start; margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--hover); font-size: .875rem; font-weight: 600; }
+.vorher .schild { justify-self: center; }
+.schild.gruen { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal); }
+.karten-fuss { grid-column: 1 / -1; margin: 0; }
+/* Bilder zum Vergrößern: ohne Skript öffnet der Link das Bild, mit zoom.js erscheint es groß über der Seite */
+a.zoom { display: block; cursor: zoom-in; border-radius: 14px; }
+a.zoom:hover .ausfuellen, a.zoom:hover .gehaeuse { box-shadow: 0 10px 30px -12px rgba(20, 16, 12, .35); }
+.lupe { max-width: 96vw; max-height: 94vh; padding: 0; border: 0; border-radius: 14px; background: transparent; overflow: auto; cursor: zoom-out; }
+.lupe::backdrop { background: rgba(15, 13, 11, .82); }
+.lupe img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; }
+.ausfuellen { position: relative; aspect-ratio: 1000 / 926; border-radius: 14px; overflow: clip; border: 1px solid var(--line); } /* clip statt hidden: sonst misst die Scroll-Bewegung an diesem Kasten statt am Fenster */
+.ausfuellen img { width: 100%; height: 100%; object-fit: cover; }
 .ausfuellen .leer { display: none; }
-.karte-text h2 { margin-bottom: 28px; }
-
-/* ---------- Was im Gebiet wartet: die angereicherte Karte, mit der Zahlenreihe der App */
-.gebiet { display: grid; gap: 36px; padding-top: 8px; padding-bottom: 96px; }
-.gebiet h2 { margin-bottom: 20px; }
-.gebiet-text > p { color: var(--muted); }
-.gebiet-bild img { width: 100%; border-radius: 14px; border: 1px solid var(--line); }
-.zahlen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 26px 0 18px; }
-.zahlen > div { display: flex; flex-direction: column; padding: 14px 0; border-top: 1px solid var(--line); }
-.zahlen dt { font-size: .875rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--teal); }
-.zahlen dd { font: 400 2.75rem/1.1 var(--serif); }
-/* dieselben Zeichen wie auf der Karte, damit Zahl und Bild zusammengehören */
 .zeichen { display: inline-block; width: .8em; height: .8em; margin-right: .55em; vertical-align: -.05em; }
 .zeichen.neubau { background: #e5a51d; border: 2px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgba(30, 29, 27, .35); }
 .zeichen.lift { width: 1.15em; background: #3b86b8; border: 2px solid #1f6a9c; border-radius: 2px; }
@@ -146,67 +197,143 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .daten { padding-top: 24px; padding-bottom: 80px; }
 .daten-kopf { display: grid; gap: 18px; margin-bottom: 36px; }
 .daten-kopf p { color: var(--muted); margin: 0; }
-/* Das Beispiel: eine Meldung, was davon bleibt und was nicht */
-.beispiel { margin-bottom: 40px; }
-.beispiel-reihe { display: grid; gap: 14px; }
-.beispiel-teil { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px 22px 24px; }
-.beispiel-teil .stand-zeile { margin-bottom: 14px; }
-.beispiel-teil > p:last-child { margin: 12px 0 0; }
-.blase { background: var(--hover); border-radius: 4px 16px 16px 16px; padding: 12px 14px 13px; max-width: 19em; }
-.blase-kopf { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 2px; font-size: .9375rem; color: var(--muted); }
-.blase-kopf b { color: var(--teal); font-weight: 600; }
-.eintraege, .verworfen { list-style: none; }
-.eintraege li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--line); }
-.eintraege li:last-child { border-bottom: 1px solid var(--line); }
-.eintraege span { color: var(--muted); font-variant-numeric: tabular-nums; }
-.verworfen li { padding: 9px 0; border-top: 1px solid var(--line); color: var(--muted); }
-.verworfen li:last-child { border-bottom: 1px solid var(--line); }
-.verworfen s { color: var(--text); text-decoration-thickness: 2px; margin-right: 6px; }
-.verworfen span { font-size: .9375rem; }
-.zeilen > div { display: grid; gap: 4px 24px; padding: 18px 0; border-top: 1px solid var(--line); }
-.zeilen > div:last-child { border-bottom: 1px solid var(--line); }
-.zeilen dt { font-weight: 600; }
-.zeilen dd { color: var(--muted); max-width: 36em; }
+/* Zwei Felder: was bleibt und was nicht; darunter die Fristen */
+.bilanz { display: grid; gap: 14px; }
+.bilanz > div { border-radius: 18px; padding: 28px; }
+.bleibt { background: var(--band); color: var(--band-text); }
+.geht { background: var(--card); border: 1px solid var(--line); }
+.bilanz .stand-zeile { margin: 0; }
+.bleibt .stand-zeile { color: var(--band-muted); }
+.worte { font: 400 clamp(1.8rem, 1.3rem + 1.8vw, 2.5rem)/1.1 var(--serif); letter-spacing: -.015em; margin: 10px 0 0; }
+.worte span { display: block; width: fit-content; }
+.geht .worte { color: var(--muted); }
+.geht .worte span { text-decoration: line-through; text-decoration-thickness: 2px; }
+/* Der kleine Film: Eine Meldung wird gelesen, die Adressen wandern nach links, der Rest nach rechts, der
+   Screenshot wird gelöscht. Ohne die Klasse .spielt (kein Skript, „weniger Bewegung“) steht das Endbild da.
+   daten.js setzt .spielt und hält den Film mit .wartet an, bis er im Bild ist. */
+.zerlegen { --lx: -24vw; --ly: 190px; --rx: 24vw; --ry: 190px; }
+@media (max-width: 719px) { .zerlegen { --lx: 0px; --ly: 170px; --rx: 0px; --ry: 420px; } }
+@media (min-width: 1300px) { .zerlegen { --lx: -310px; --rx: 310px; } }
+.meldung { position: relative; z-index: 2; display: grid; justify-items: center; margin-bottom: -26px; }
+.zerlegen .blase { position: relative; overflow: hidden; width: min(100%, 23em); padding: 14px 18px 16px; border-radius: 6px 20px 20px 20px; background: var(--card); border: 1.5px dashed var(--line-strong); box-shadow: 0 18px 40px -18px rgba(20, 16, 12, .35); font-size: 1.1875rem; }
+.zerlegen .blase::after { content: "Screenshot gelöscht"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+.zerlegen .blase-inhalt { display: block; opacity: 0; }
+.zerlegen .blase-kopf { display: flex; justify-content: space-between; gap: 16px; font-size: .9375rem; color: var(--muted); margin-bottom: 2px; }
+.zerlegen .wer { color: var(--text); }
+.zerlegen .adr { font-weight: 600; border-radius: 5px; padding: 0 3px; margin: 0 -3px; }
+.zerlegen .scan { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; opacity: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 38%, transparent) 80%, var(--teal)); }
+.flug { position: absolute; left: 50%; top: 50%; translate: -50% -50%; opacity: 0; white-space: nowrap; padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 1.0625rem; pointer-events: none; }
+.flug.l { background: var(--teal); color: var(--on-teal, #fff); }
+.flug.r { background: var(--card); color: var(--muted); border: 1px solid var(--line-strong); }
+.zerlegen .geht .worte span::after { content: ""; position: absolute; left: -2%; right: -2%; top: 52%; height: 3px; background: currentColor; transform-origin: left; }
+.zerlegen .geht .worte span { text-decoration: none; }
+
+.zerlegen.spielt .blase { animation: z-blase 14.4s cubic-bezier(.2, .8, .2, 1) both; }
+.zerlegen.spielt .blase::after { animation: z-ein 1.47s 12.93s both; }
+.zerlegen.spielt .blase-inhalt { animation: z-inhalt 12.64s both; }
+.zerlegen.spielt .scan { animation: z-scan 2.64s 1.62s cubic-bezier(.4, 0, .2, 1) both; }
+.zerlegen.spielt .adr { animation: z-adr 1.03s 3.97s both; }
+.zerlegen.spielt .wer, .zerlegen.spielt .zeit, .zerlegen.spielt .rest { animation: z-grau 1.03s 3.97s both; }
+.zerlegen.spielt .flug.l { animation: z-flug-l 2.94s cubic-bezier(.5, 0, .2, 1) both; }
+.zerlegen.spielt .flug.r { animation: z-flug-r 3.24s cubic-bezier(.5, 0, .2, 1) both; }
+.zerlegen.spielt .flug.f1 { animation-delay: 5.15s; } .zerlegen.spielt .flug.f2 { animation-delay: 5.73s; --dy: 26px; }
+.zerlegen.spielt .flug.f3 { animation-delay: 7.94s; } .zerlegen.spielt .flug.f4 { animation-delay: 8.38s; --dy: 22px; } .zerlegen.spielt .flug.f5 { animation-delay: 8.82s; --dy: 44px; }
+.zerlegen.spielt .bleibt { animation: z-puls 2.64s 7.5s both; }
+.zerlegen.spielt .bleibt .worte span { animation: z-wort 1.62s cubic-bezier(.2, .8, .2, 1) both; }
+.zerlegen.spielt .bleibt .worte span:nth-child(1) { animation-delay: 7.5s; } .zerlegen.spielt .bleibt .worte span:nth-child(2) { animation-delay: 7.94s; } .zerlegen.spielt .bleibt .worte span:nth-child(3) { animation-delay: 8.38s; }
+.zerlegen.spielt .geht .worte span { animation: z-wort 1.47s cubic-bezier(.2, .8, .2, 1) both; }
+.zerlegen.spielt .geht .worte span::after { animation: strich 1.17s cubic-bezier(.6, 0, .2, 1) both; }
+.zerlegen.spielt .geht .worte span:nth-child(1) { animation-delay: 9.99s; } .zerlegen.spielt .geht .worte span:nth-child(2) { animation-delay: 10.44s; } .zerlegen.spielt .geht .worte span:nth-child(3) { animation-delay: 10.88s; }
+.zerlegen.spielt .geht .worte span:nth-child(1)::after { animation-delay: 11.61s; } .zerlegen.spielt .geht .worte span:nth-child(2)::after { animation-delay: 12.2s; } .zerlegen.spielt .geht .worte span:nth-child(3)::after { animation-delay: 12.79s; }
+@keyframes z-blase { 0% { opacity: 0; transform: translateY(16px) scale(.92); border-style: solid; border-color: var(--line); } 9%, 86% { opacity: 1; transform: none; border-style: solid; border-color: var(--line); } 100% { border-style: dashed; } }
+@keyframes z-inhalt { 0%, 90% { opacity: 1; filter: none; } 100% { opacity: 0; filter: blur(6px); } }
+@keyframes z-ein { from { opacity: 0; } }
+@keyframes z-scan { 0% { opacity: 0; transform: translateX(-100%); } 20%, 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(300%); } }
+@keyframes z-adr { from { background: transparent; } to { background: color-mix(in srgb, var(--teal) 24%, transparent); } }
+@keyframes z-grau { to { color: var(--muted); opacity: .55; } }
+@keyframes z-flug-l { 0% { opacity: 0; transform: translate(-30px, calc(4px + var(--dy, 0px))) scale(.8); } 18% { opacity: 1; transform: translate(-30px, calc(4px + var(--dy, 0px))) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--lx), var(--ly)) scale(.9); } }
+@keyframes z-flug-r { 0% { opacity: 0; transform: translate(30px, var(--dy, 0px)) scale(.8); } 18% { opacity: 1; transform: translate(30px, var(--dy, 0px)) scale(1); } 80% { opacity: .9; filter: none; } 100% { opacity: 0; filter: blur(5px); transform: translate(var(--rx), var(--ry)) scale(.85) rotate(4deg); } }
+@keyframes z-puls { 0% { box-shadow: 0 0 0 0 #4cc7bf; } 100% { box-shadow: 0 0 0 16px transparent; } }
+@keyframes z-wort { from { opacity: 0; transform: translateY(22px); filter: blur(4px); } }
+@keyframes strich { from { transform: scaleX(0); } }
+
+.zerlegen .geht .worte span, .zerlegen .bleibt .worte span { position: relative; }
+.zerlegen.wartet *, .zerlegen.wartet *::before, .zerlegen.wartet *::after { animation-play-state: paused !important; }
+.nochmal { display: block; margin: 16px 0 0 auto; padding: 0; border: 0; background: none; font: inherit; font-size: .9375rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.nochmal:hover { color: var(--teal); }
+.nochmal[hidden] { display: none; }
 .daten-mehr { margin: 22px 0 0; }
 
 /* ---------- Was Dorvomap nicht macht */
-.grenzen { padding-top: 8px; padding-bottom: 88px; }
-.grenzen h2 { margin-bottom: 28px; }
+.grenzen { display: grid; gap: 28px; margin-top: 40px; }
+.grenzen h3 { font: 400 1.6rem/1.15 var(--serif); margin-bottom: 10px; }
+.grenzen ul { list-style: none; }
+.grenzen ul { margin: 0; padding: 0; }
+.grenzen li { position: relative; padding: 10px 0 10px 30px; border-top: 1px solid var(--line); font-size: 1.0625rem; }
+.grenzen li::before { position: absolute; left: 0; top: 9px; font-weight: 700; }
+.ja li::before { content: "✓"; color: var(--teal); }
+.nein li::before { content: "✕"; color: var(--muted); }
+.nein li { color: var(--muted); }
+.nein li b { color: var(--text); }
 
-/* ---------- Häufige Fragen */
-.fragen { padding-top: 8px; padding-bottom: 72px; }
-.fragen h2 { margin-bottom: 20px; }
-.frage { display: grid; gap: 6px 32px; padding: 24px 0; border-top: 1px solid var(--line); }
+/* ---------- Häufige Fragen: aufklappbar ohne Skript; die Antworten stehen im HTML und sind damit für
+   Suchmaschinen und KI-Assistenten lesbar */
+.fragen { display: grid; gap: 24px; padding-top: 8px; padding-bottom: 88px; }
+.frage { border-top: 1px solid var(--line); }
+.frage:last-child { border-bottom: 1px solid var(--line); }
+.frage summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding: 14px 0; cursor: pointer; list-style: none; transition: color .15s var(--kurve); }
+.frage summary::-webkit-details-marker { display: none; }
+.frage summary::after { content: ""; flex: none; width: 16px; height: 16px; background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat; transition: transform .25s var(--kurve); }
+.frage[open] summary::after { transform: rotate(45deg); }
+.frage summary:hover { color: var(--teal); }
+.frage summary:active { opacity: .75; }
 .frage h3 { font-size: 1.1875rem; margin: 0; }
-.frage p { color: var(--muted); margin: 0; }
+.frage p { color: var(--muted); margin: 0; padding: 0 36px 24px 0; }
+@supports (interpolate-size: allow-keywords) {
+  .frage { interpolate-size: allow-keywords; }
+  .frage::details-content { height: 0; overflow: clip; transition: height .28s var(--kurve), content-visibility .28s allow-discrete; }
+  .frage[open]::details-content { height: auto; }
+}
 
 /* ---------- Wer dahintersteht, Zugang anfragen */
-.dahinter { display: grid; gap: 40px; padding-top: 24px; padding-bottom: 104px; }
-.dahinter h2 { margin-bottom: 24px; }
-.notiz { font: 400 clamp(1.5rem, 1.1rem + 1.4vw, 2rem)/1.25 var(--serif); letter-spacing: -.01em; max-width: 24em; margin: 0 0 22px; }
-.unterschrift { display: flex; align-items: center; gap: 12px; margin: 0; font-weight: 600; }
+.dahinter { padding-top: 40px; padding-bottom: 104px; }
+.dahinter-raster { display: grid; gap: 32px; }
+/* Das Foto ist grau. Rund um den Zeiger (--x, --y aus portraet.js) zeigt ein Kreis die echten Farben. */
+.portraet { position: relative; width: 100%; max-width: 320px; aspect-ratio: 4 / 5; border-radius: 24px; overflow: hidden; background: var(--hover); --x: 50%; --y: 38%; --r: 0px; transition: --r .45s var(--kurve); cursor: crosshair; }
+.portraet img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--kurve); }
+.portraet .grau { filter: grayscale(1) contrast(1.06); }
+.portraet .farbe { position: absolute; inset: 0; -webkit-mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 55%, transparent 100%); mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 55%, transparent 100%); }
+.portraet:hover, .portraet:active { --r: 110px; }
+.portraet:hover img { transform: scale(1.04); }
 .linkedin { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 10px; transition: transform .15s var(--kurve); }
 .linkedin:hover { transform: translateY(-2px); }
 .linkedin:active { transform: scale(.94); opacity: 1; }
 .li-grund { fill: var(--ink); transition: fill .15s var(--kurve); }
 .linkedin:hover .li-grund { fill: var(--teal); }
 .li-zeichen { fill: var(--on-ink); }
-.anfrage { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px; align-self: start; }
-.anfrage h3 { font-size: 1.25rem; margin-bottom: 12px; }
-.zeiten-titel { margin: 0 0 6px; font-weight: 600; }
-.zeiten { margin: 0 0 22px; }
-.zeiten > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
-.zeiten > div:last-child { border-bottom: 1px solid var(--line); }
-.zeiten dd { color: var(--muted); }
-.anfrage p:last-child { margin: 0; }
+.dahinter .stand-zeile { margin: 0 0 14px; color: var(--teal); font: 600 .875rem/1.4 var(--sans); letter-spacing: .08em; }
+.dahinter-satz { font: 400 clamp(2.1rem, 1.4rem + 3vw, 3.6rem)/1.04 var(--serif); letter-spacing: -.02em; margin: 0 0 24px; text-wrap: balance; }
+.dahinter-bio { font-size: 1.1875rem; color: var(--muted); max-width: 34em; margin: 0 0 28px; }
+.unterschrift { display: flex; align-items: center; gap: 18px; padding-top: 20px; border-top: 1px solid var(--line-strong); }
+.unterschrift p { margin: 0; display: grid; gap: 2px; }
+.unterschrift b { font-size: 1.125rem; }
+.unterschrift span { color: var(--muted); font-size: .9375rem; }
+.anfrage { display: grid; gap: 18px; align-items: center; margin-top: 48px; padding: 24px 28px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+.anfrage div { display: grid; gap: 4px; }
+.anfrage b { font: 400 1.5rem/1.15 var(--serif); }
+.anfrage span { color: var(--muted); font-size: .9375rem; }
+.anfrage .knopf { justify-self: start; }
+.stand { margin: 14px 0 0; }
 .klein-text { font-size: .9375rem; }
 
 /* ---------- Fuß */
 .fuss { border-top: 1px solid var(--line); color: var(--muted); font-size: 1rem; }
-.fuss-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 32px; padding-top: 22px; padding-bottom: 36px; }
-.fuss nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
-.fuss a { display: inline-flex; align-items: center; min-height: 44px; }
-.fuss p { margin: 0; max-width: none; }
+.fuss-raster { display: grid; gap: 28px 40px; padding-top: 44px; padding-bottom: 44px; }
+.fuss-marke p { margin: 8px 0 0; max-width: 20em; }
+.fuss .marke { color: var(--text); }
+.fuss nav { display: flex; flex-direction: column; }
+.fuss nav a { display: inline-flex; align-items: center; min-height: 44px; align-self: start; }
+.fuss-quellen { margin: 0; max-width: none; font-size: .9375rem; padding-top: 20px; border-top: 1px solid var(--line); }
 
 /* ---------- Textseiten: Impressum, Datenschutz, Fehlerseite */
 .text { max-width: 760px; padding-top: 28px; padding-bottom: 72px; }
@@ -220,27 +347,35 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 /* ---------- breitere Bildschirme: bewusst ungleich geteilt (7 zu 5, 5 zu 7) */
 @media (min-width: 720px) {
   .wrap { padding-inline: 36px; }
+  .fuss-raster { grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr); }
+  .fuss-quellen { grid-column: 1 / -1; }
+  .kopf-anfrage { display: inline-flex; }
   .schritte { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+  .dahinter-raster:has(.portraet) { grid-template-columns: 320px minmax(0, 1fr); gap: 64px; align-items: center; }
+  .anfrage { grid-template-columns: 1fr 1fr auto; gap: 40px; }
+  .bilanz { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .schritte li { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .schritte .geraet { max-width: 250px; }
-  .zeilen > div { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
-  .beispiel-reihe { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; }
-  .beispiel-teil:nth-child(2)::before { content: "→"; position: absolute; left: -27px; top: 50%; margin-top: -.8em; font-size: 1.2rem; color: var(--muted); }
-  .frage { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  .zweispaltig { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 40px; }
 }
 @media (min-width: 940px) {
   .einstieg { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: center; padding-top: 48px; padding-bottom: 96px; }
+  .kopf-links { display: flex; }
   .einstieg h1 { font-size: clamp(2.6rem, 4.4vw, 4rem); }
-  .einstieg-bild { width: 124%; }
+  .einstieg-bild { width: 112%; }
   .einstieg-bild figcaption { max-width: 80%; }
   .band { padding: 96px 0 104px; }
   .band-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
-  .karte { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; padding-top: 112px; padding-bottom: 96px; }
-  .gebiet { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-bottom: 120px; }
+  .schritte { gap: 56px; margin-top: 44px; }
+  .schritte .geraet { max-width: 270px; }
+  .schritte h3 { font: 400 1.75rem/1.15 var(--serif); letter-spacing: -.01em; margin-bottom: 10px; }
+  .karten { grid-template-columns: minmax(0, 4fr) minmax(0, 2.6fr) minmax(0, 4.4fr); gap: 40px; align-items: center; }
   .daten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
+  .rechnung { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; padding-bottom: 112px; }
+  .fragen { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
+  .grenzen { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; align-items: start; }
+  .grenzen .ja { padding-right: 40px; }
+  .grenzen .nein { padding-left: 40px; border-left: 1px solid var(--line-strong); }
   .daten { padding-bottom: 104px; }
-  .dahinter { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; }
 }
 
 /* ---------- Bewegung: ein Seitenstart, ein Moment beim Scrollen; ohne beides fehlt keine Information */
@@ -250,39 +385,54 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .einstieg-text > :nth-child(2) { animation-delay: .06s; }
   .einstieg-text > :nth-child(3) { animation-delay: .12s; }
   .einstieg-text > :nth-child(n+4) { animation-delay: .18s; }
-  .geraete .geraet.handy { animation-delay: .16s; }
   @supports (animation-timeline: view()) {
     .fortschritt::after { animation: fuellen linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; }
+    .kopf { animation: kopflinie linear both; animation-timeline: scroll(root); animation-range: 0 120px; }
     /* Die Tageskarte füllt sich aus: unten liegt die leere Karte, darüber öffnet sich die ausgefüllte von der
        Mitte der besuchten Häuser aus. Ohne diese Bewegung steht einfach die ausgefüllte Karte da. */
     .ausfuellen .leer { display: block; position: absolute; inset: 0; }
     .ausfuellen .voll { position: relative; animation: aufgehen linear both; animation-timeline: view(); animation-range: entry 55% cover 52%; }
   }
 }
-/* Am PC und Tablet: das Handy bleibt stehen, die drei Schritte ziehen vorbei, der Bildschirm wechselt mit.
-   Nur wo der Browser das kann und niemand „weniger Bewegung“ eingestellt hat; sonst stehen die drei Schritte
-   mit je einem eigenen Bild nebeneinander (siehe oben). Jeder Schritt ist 60vh hoch, davor und danach 20vh
-   Luft, der Läufer also 220vh. Daraus folgen die Prozentwerte: Die Schritte stehen bei 31 %, 50 % und 69 %
-   von „cover“ in der Bildmitte (genau die Strecke, in der das Handy steht), die Grenzen liegen bei 41 % und 59 %. */
-@media (prefers-reduced-motion: no-preference) and (min-width: 940px) and (min-height: 640px) {
-  @supports (animation-timeline: view()) {
-    .band .fortschritt { display: none; }
-    .lauf { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; margin-top: 0; view-timeline: --lauf block; }
-    .lauf-handy { display: block; position: sticky; top: max(24px, calc(50vh - 265px)); margin-top: max(24px, calc(50vh - 265px)); align-self: start; justify-self: center; width: 250px; }
-    .stapel { position: relative; }
-    .stapel img + img { position: absolute; inset: 0; opacity: 0; animation: einblenden linear both; animation-timeline: --lauf; }
-    .stapel img:nth-child(2) { animation-range: cover 39% cover 42%; }
-    .stapel img:nth-child(3) { animation-range: cover 58% cover 61%; }
-    .schritte { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0; padding-block: 20vh; }
-    .schritte li { min-height: 60vh; align-content: center; gap: 12px; animation: hervorheben linear both; animation-timeline: --lauf; }
-    .schritte li:nth-child(1) { animation-range: cover 14% cover 43%; }
-    .schritte li:nth-child(2) { animation-range: cover 37% cover 63%; }
-    .schritte li:nth-child(3) { animation-range: cover 57% cover 86%; }
+/* Am PC und Tablet: ein Handy links, die drei Schritte rechts untereinander. Der Bildschirm des Handys ist
+   ein eigener kleiner Scroll-Bereich mit den drei Bildern untereinander: Wer mit dem Mauszeiger (oder Finger)
+   darauf scrollt, blättert im Handy, nicht in der Seite (mit ablauf.js rastet jeder Bildschirm ein). Der Stand dieses Blätterns (--handy) steuert den
+   Balken und welcher Schritt hervorgehoben ist. Am Ende des Handys scrollt die Seite normal weiter.
+   Nur wo der Browser das kann und niemand „weniger Bewegung“ eingestellt hat; sonst stehen die drei
+   Schritte mit je einem eigenen Bild nebeneinander (siehe oben). */
+@media (prefers-reduced-motion: no-preference) and (min-width: 940px) {
+  @supports (timeline-scope: --handy) and (animation-timeline: scroll()) {
+    #auswertung { timeline-scope: --handy; }
+    .fortschritt::after { animation: fuellen-handy linear both; animation-timeline: --handy; animation-range: normal; }
+    .lauf { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 56px; align-items: center; margin-top: 48px; }
+    .lauf-handy { display: block; width: 250px; justify-self: center; }
+    .stapel { aspect-ratio: 541 / 1101; overflow-y: auto; scrollbar-width: none; scroll-timeline: --handy block; cursor: ns-resize; }
+    .stapel img { display: block; }
+    .stapel.rastet { scroll-snap-type: y mandatory; } /* gesetzt von ablauf.js: ein Dreh am Mausrad = ein Bildschirm */
+    .stapel.rastet img { scroll-snap-align: start; }
+    .stapel:focus-visible { outline: 3px solid #4cc7bf; outline-offset: -3px; }
+    .lauf-hinweis { margin: 18px 0 0; text-align: center; font-size: .9375rem; color: var(--band-muted); }
+    .schritte { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 0; }
+    .schritte li { padding: 20px 24px; border-left: 2px solid var(--band-line); opacity: .68; animation: linear both; animation-timeline: --handy; }
+    .schritte li:nth-child(1) { animation-name: schritt-1; }
+    .schritte li:nth-child(2) { animation-name: schritt-2; }
+    .schritte li:nth-child(3) { animation-name: schritt-3; }
     .schritte li .geraet { display: none; }
-    .schritte h3 { font: 400 clamp(1.8rem, 1.2rem + 1.6vw, 2.4rem)/1.1 var(--serif); letter-spacing: -.01em; margin-bottom: 12px; }
-    .schritte p { font-size: 1.2rem; max-width: 26em; }
+    .schritte p { max-width: 34em; }
   }
 }
+/* Alle Abschnitte gleich gebaut: mindestens eine Bildschirmhöhe (ohne Kopfzeile), überall derselbe Abstand
+   oben und unten, Inhalt senkrecht in der Mitte. Abschnitte mit mehr Inhalt werden einfach höher.
+   Steht bewusst hier unten, damit es die einzelnen Abstände der Abschnitte weiter oben ersetzt. */
+:root { --abstand: 72px; }
+@media (min-width: 940px) { :root { --abstand: 104px; } }
+main > section:is(.wrap, .band) { min-height: calc(100svh - var(--kopf, 65px)); padding-block: var(--abstand); align-content: center; box-sizing: border-box; }
+/* Gestapelte Abschnitte (stapel.js setzt .stapeln und je Abschnitt --klebt). Jeder Abschnitt bekommt einen
+   deckenden Grund über die ganze Fensterbreite (border-image, damit nichts abgeschnitten wird), der nächste
+   schiebt sich mit einem weichen Schatten an der Oberkante darüber. */
+.stapeln main > section { --grund: var(--bg); position: sticky; top: var(--klebt, 0px); z-index: 1; border-image: conic-gradient(var(--grund) 0 0) fill 0 // 0 100vmax; }
+.stapeln main > section.band { --grund: var(--band); }
+.stapeln main > section + section::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 100vw; height: 28px; translate: -50% 0; pointer-events: none; background: linear-gradient(transparent, rgba(30, 22, 14, .07)); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -290,6 +440,11 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 /* die Überschrift bleibt von Anfang an sichtbar (sie ist das größte Element beim Laden), nur der Weg ist animiert */
 @keyframes steigen { from { transform: translateY(14px); } }
 @keyframes fuellen { from { transform: scaleX(0); } }
-@keyframes einblenden { to { opacity: 1; } }
+@keyframes kopflinie { from { border-bottom-color: transparent; } }
 @keyframes aufgehen { from { clip-path: circle(0% at 58% 44%); } to { clip-path: circle(80% at 58% 44%); } }
-@keyframes hervorheben { 0%, 100% { opacity: .3; } 18%, 82% { opacity: 1; } }
+@property --r { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@keyframes fuellen-handy { from { transform: scaleX(.3333); } to { transform: scaleX(1); } }
+/* abgedunkelt nicht unter .68: der Text muss lesbar bleiben */
+@keyframes schritt-1 { 0%, 20% { opacity: 1; border-left-color: #4cc7bf; } 30%, 100% { opacity: .68; border-left-color: var(--band-line); } }
+@keyframes schritt-2 { 0%, 20%, 80%, 100% { opacity: .68; border-left-color: var(--band-line); } 30%, 70% { opacity: 1; border-left-color: #4cc7bf; } }
+@keyframes schritt-3 { 0%, 70% { opacity: .68; border-left-color: var(--band-line); } 80%, 100% { opacity: 1; border-left-color: #4cc7bf; } }

@@ -18,6 +18,7 @@
   <header class="kopf">
     <div class="wrap kopf-zeile">
       <a class="marke" href="/" aria-label="Dorvomap, Startseite"><img src="/logo.svg" alt="" width="34" height="34" /><span>Dorvomap</span></a>
+      <a class="knopf leise klein" href="/">Zur Startseite</a>
     </div>
   </header>
   <div class="wrap">
@@ -33,7 +34,8 @@
         <li>Die Website setzt keine Cookies und verwendet keine Statistik- oder Werbe-Dienste.</li>
         <li>Es werden keine Inhalte von fremden Servern geladen; auch die Schriften liegen auf unserem Server.</li>
         <li>Beim Aufruf verarbeitet der Server technisch notwendig deine IP-Adresse, um die Seite auszuliefern. Ein Zugriffsprotokoll führt er nicht. In Fehlerprotokollen kann eine IP-Adresse kurzzeitig vorkommen; sie werden laufend überschrieben.</li>
-        <li>Wenn du uns eine E-Mail schreibst, verwenden wir deine Angaben, um zu antworten.</li>
+        <li>Wenn du uns eine E-Mail schreibst oder anrufst, verwenden wir deine Angaben, um zu antworten. Anfragen, aus denen keine Zusammenarbeit entsteht, löschen wir sechs Monate nach dem letzten Kontakt. Kommt es zur Zusammenarbeit, bewahren wir den Schriftverkehr für deren Dauer auf und darüber hinaus nur, soweit ein Gesetz es verlangt (Geschäftsunterlagen etwa sieben Jahre).</li>
+        <li>Auf der Startseite steht ein Link zu einem Profil bei LinkedIn. Es ist ein gewöhnlicher Link: Beim Laden unserer Seite werden keine Daten an LinkedIn übertragen. Erst wenn du den Link anklickst, bist du bei LinkedIn, und es gelten die Bestimmungen von LinkedIn.</li>
       </ul>
 
       <h2>Die App: Anmeldung</h2>
@@ -76,8 +78,23 @@
     </main>
   </div>
   <footer class="fuss">
-    <div class="wrap fuss-zeile">
-      <nav aria-label="Rechtliches"><a href="/">Startseite</a><a href="/impressum">Impressum</a></nav>
+    <div class="wrap fuss-raster">
+      <div class="fuss-marke">
+        <a class="marke" href="/" aria-label="Dorvomap, Startseite"><img src="/logo.svg" alt="" width="34" height="34" /><span>Dorvomap</span></a>
+        <p>Die Einsatzkarte für Door-to-Door-Teams in Wien. In Erprobung.</p>
+      </div>
+      <nav aria-label="Seite">
+        <a href="/#auswertung">So funktioniert es</a>
+        <a href="/#daten">Daten</a>
+        <a href="/#fragen">Fragen</a>
+      </nav>
+      <nav aria-label="Zugang und Rechtliches">
+        <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Kostenlos testen</a>
+        <a href="https://app.{{DOMAIN}}/">Anmelden</a>
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+      </nav>
+      <p class="fuss-quellen">Kartendaten: basemap.at · Stadt Wien – data.wien.gv.at · STATISTIK AUSTRIA (bearbeitet)</p>
     </div>
   </footer>
 </body>

@@ -23,6 +23,12 @@
   <link rel="apple-touch-icon" href="/bilder/icon-180.png" />
   <link rel="preload" href="/schrift/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/seite.css" />
+  <script type="module" src="/rechner.js"></script>
+  <script type="module" src="/ablauf.js"></script>
+  <script type="module" src="/daten.js"></script>
+  <script type="module" src="/portraet.js"></script>
+  <script type="module" src="/stapel.js"></script>
+  <script type="module" src="/zoom.js"></script>
   <link rel="describedby" type="text/plain" href="/llms.txt" title="Kurzfassung für KI-Assistenten" />
   <script type="application/ld+json">
   {
@@ -82,45 +88,75 @@
   <header class="kopf">
     <div class="wrap kopf-zeile">
       <a class="marke" href="/" aria-label="Dorvomap, Startseite"><img src="/logo.svg" alt="" width="34" height="34" /><span>Dorvomap</span></a>
-      <a class="knopf leise klein" href="https://app.{{DOMAIN}}/">Anmelden</a>
+      <nav class="kopf-links" aria-label="Seite">
+        <a href="#auswertung">So funktioniert es</a>
+        <a href="#daten">Daten</a>
+        <a href="#fragen">Fragen</a>
+      </nav>
+      <div class="kopf-knoepfe">
+        <a class="knopf leise klein" href="https://app.{{DOMAIN}}/">Anmelden</a>
+        <a class="knopf klein kopf-anfrage" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Kostenlos testen</a>
+      </div>
     </div>
   </header>
 
   <main id="inhalt">
     <section class="wrap einstieg" aria-labelledby="titel">
       <div class="einstieg-text">
-        <p class="stand-zeile">In Erprobung · Wien</p>
+        <p class="probe">14 Tage kostenlos · unverbindlich</p>
         <h1 id="titel">Die Einsatzkarte, die sich selbst ausfüllt.</h1>
-        <p class="vorspann">Dein Team meldet in der WhatsApp-Gruppe, welche Häuser es besucht hat. Nach der Schicht liest Dorvomap die Screenshots dieser Meldungen und zeichnet daraus die Karte des Tages. Gemacht für Teamleitungen im Door-to-Door-Fundraising in Wien.</p>
-        <p class="einstieg-wahl">
-          <a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
-          <a class="weiter" href="#auswertung">So wertest du den Tag aus</a>
-        </p>
-        <p class="einstieg-notiz">14 Tage kostenlos ausprobieren. Der Knopf öffnet eine E-Mail an uns, die Antwort kommt innerhalb von zwei Tagen.</p>
+        <p class="vorspann">Aus den WhatsApp-Meldungen deines Teams wird nach der Schicht die fertige Tageskarte. Du sparst 15 bis 20 Minuten am Tag.</p>
+        <p class="einstieg-wahl"><a class="knopf gross" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Jetzt kostenlos testen</a></p>
+        <p class="einstieg-notiz">Antwort innerhalb von zwei Tagen. Für Door-to-Door-Teams in Wien.</p>
       </div>
       <figure class="einstieg-bild">
         <div class="geraete">
-        <div class="geraet tablet"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="akku"></i></span><img src="/bilder/einstieg-tablet.webp" width="1440" height="900" fetchpriority="high" alt="Dorvomap am Tablet: links die Liste „Bitte kurz prüfen“ mit vier Adressen, rechts die Tageskarte der Josefstadt mit rot eingezeichneten besuchten Häusern." /></div></div></div>
-        <div class="geraet handy"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="insel"></i><i class="akku"></i></span><img src="/bilder/schritt-3-pruefen.webp" width="541" height="1101" alt="Dorvomap am Handy: 41 Häuser heute, darunter der Knopf „In WhatsApp teilen“." /><i class="griff" aria-hidden="true"></i></div></div></div>
+          <div class="geraet tablet"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="akku"></i></span><img src="/bilder/einstieg-tablet.webp" srcset="/bilder/einstieg-tablet-720.webp 720w, /bilder/einstieg-tablet.webp 1440w" sizes="(min-width: 940px) 60vw, 92vw" width="1440" height="900" fetchpriority="high" alt="Dorvomap am Tablet: links die Liste „Bitte kurz prüfen“ mit vier Adressen, rechts die Tageskarte der Josefstadt mit rot eingezeichneten besuchten Häusern." /></div></div></div>
         </div>
-        <figcaption>Die App am Tablet und am Handy, aufgenommen in einem Testlauf mit Testdaten.</figcaption>
+        <figcaption>Die App am Tablet, aufgenommen in einem Testlauf mit Testdaten.</figcaption>
       </figure>
+    </section>
+
+    <section class="wrap karten" id="karten" aria-labelledby="karten-titel">
+      <div class="karten-text">
+        <p class="stand-zeile">Vorher und nachher</p>
+        <h2 id="karten-titel">Was macht Dorvomap aus deinem Karten-Screenshot?</h2>
+        <p>Heute: ein Screenshot mit Grenze, die besuchten Häuser stehen nur im Chat. Mit Dorvomap: eine Karte, auf der alles steht.</p>
+        <ul class="gewinn">
+          <li><b>Kein Haus doppelt.</b> Jedes besuchte Haus mit Hausnummer.</li>
+          <li><b>Nur noch eine Karte.</b> Gassennamen im Bild, kein Google Maps daneben.</li>
+          <li><b>Fertig zum Weitergeben.</b> Datum und Zahl der Häuser für Gruppe und Kampagnenleitung.</li>
+        </ul>
+      </div>
+      <figure class="vorher">
+        <p class="schild">Vorher</p>
+        <a class="zoom" href="/bilder/vorher-screenshot.webp" aria-label="Vorher-Bild vergrößern"><div class="geraet handy"><div class="gehaeuse"><div class="schirm"><img src="/bilder/vorher-screenshot-540.webp" width="540" height="756" loading="lazy" alt="Karten-Screenshot einer Teamleitung: Luftbild der Josefstadt ohne Gassennamen, nur eine von Hand gezogene blaue Grenze." /></div></div></div></a>
+      </figure>
+      <figure class="nachher">
+        <p class="schild gruen">Nachher mit Dorvomap</p>
+        <a class="zoom" href="/bilder/tageskarte-gross.webp" aria-label="Nachher-Bild vergrößern"><div class="ausfuellen">
+          <img class="leer" src="/bilder/tageskarte-leer.webp" srcset="/bilder/tageskarte-leer-720.webp 720w, /bilder/tageskarte-leer.webp 1000w" sizes="(min-width: 940px) 36vw, 92vw" width="1000" height="926" loading="lazy" alt="" aria-hidden="true" />
+          <img class="voll" src="/bilder/tageskarte.webp" srcset="/bilder/tageskarte-720.webp 720w, /bilder/tageskarte.webp 1000w" sizes="(min-width: 940px) 36vw, 92vw" width="1000" height="926" loading="lazy" alt="Tageskarte von Dorvomap für dasselbe Gebiet: Luftbild mit Gassennamen, blaue Grenze, rote Linien mit Hausnummern für 41 besuchte Häuser, Datum und Zahl der Häuser im Bild." />
+        </div></a>
+      </figure>
+      <p class="karten-fuss leise-text klein-text">Nachgestellt mit Testdaten, kein echtes Einsatzgebiet. Zum Vergrößern auf ein Bild tippen. Als Nächstes zeigt Dorvomap auch Neubauten, Gemeindebauten und Studentenheime im Gebiet.</p>
     </section>
 
     <section class="band" id="auswertung" aria-labelledby="auswertung-titel">
       <div class="wrap">
         <div class="band-kopf">
-          <h2 id="auswertung-titel">So wertest du den Tag aus</h2>
+          <h2 id="auswertung-titel">Wie kommst du nach der Schicht zur fertigen Karte?</h2>
           <p>Dein Team ändert nichts. Es schreibt weiter in die Gruppe, welche Häuser es betreten hat. Wenn die Schicht vorbei ist, brauchst du nur dein Handy und ein paar Screenshots.</p>
         </div>
         <div class="fortschritt" aria-hidden="true"></div>
         <div class="lauf">
-          <div class="lauf-handy" aria-hidden="true">
-            <div class="geraet handy"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="insel"></i><i class="akku"></i></span><div class="stapel">
+          <div class="lauf-handy">
+            <div class="geraet handy"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="insel"></i><i class="akku"></i></span><div class="stapel" tabindex="0" role="group" aria-label="Die drei Schritte am Handy, zum Durchscrollen">
               <img src="/bilder/schritt-1-auswaehlen.webp" width="541" height="1101" loading="lazy" alt="" />
               <img src="/bilder/schritt-2-auswerten.webp" width="541" height="1101" loading="lazy" alt="" />
               <img src="/bilder/schritt-3-pruefen.webp" width="541" height="1101" loading="lazy" alt="" />
             </div><i class="griff" aria-hidden="true"></i></div></div></div>
+            <p class="lauf-hinweis">Mit dem Mausrad über dem Handy blätterst du durch die drei Schritte.</p>
           </div>
           <ol class="schritte">
             <li>
@@ -149,163 +185,159 @@
       </div>
     </section>
 
-    <section class="wrap karte" aria-labelledby="karte-titel">
-      <figure class="karte-bild">
-        <div class="ausfuellen">
-          <img class="leer" src="/bilder/tageskarte-leer.webp" width="1000" height="926" loading="lazy" alt="" aria-hidden="true" />
-          <img class="voll" src="/bilder/tageskarte.webp" width="1000" height="926" loading="lazy" alt="Tageskarte vom 19.11.2026: Luftbild der Josefstadt mit Gassennamen und blauer Gebietsgrenze. Rote Linien mit Hausnummern zeigen 41 besuchte Häuser, unten links stehen Datum und Zahl der Häuser." />
-        </div>
-        <figcaption>Tageskarte aus Testdaten, gezeichnet von der App. Die blaue Grenze ist für diese Seite eingezeichnet, kein echtes Einsatzgebiet.</figcaption>
-      </figure>
-      <div class="karte-text">
-        <h2 id="karte-titel">Was steht auf der Tageskarte?</h2>
-        <ul class="punkte">
-          <li><strong>Jedes gemeldete Haus.</strong> Als Linie entlang der Gasse, mit der Hausnummer daneben.</li>
-          <li><strong>Datum und Zahl der Häuser.</strong> Beides steht im Bild, es braucht keinen Begleittext.</li>
-          <li><strong>Amtliche Karten.</strong> Luftbild und Gassennamen kommen von basemap.at, der Verwaltungsgrundkarte von Österreich. Das Bild enthält nichts von Google Maps.</li>
-          <li><strong>Deine Grenze.</strong> Die App findet selbst, wo dein Karten-Screenshot in Wien liegt, und übernimmt die blaue Linie, die du eingezeichnet hast.</li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="wrap gebiet" aria-labelledby="gebiet-titel">
-      <div class="gebiet-text">
-        <p class="stand-zeile">Kommt als Nächstes</p>
-        <h2 id="gebiet-titel">Was im Gebiet auf euch wartet</h2>
-        <p>Schon am Morgen, sobald dein Karten-Screenshot da ist: Dorvomap zeichnet innerhalb deiner Grenze ein, wo seit 2011 neu gebaut wurde, welche Gemeindebauten einen Lift haben und wo Studentenheime stehen. Die Angaben kommen aus offenen Daten der Statistik Austria und der Stadt Wien.</p>
-        <dl class="zahlen">
-          <div><dt><i class="zeichen neubau"></i>Neubauten seit 2011</dt><dd>108</dd></div>
-          <div><dt><i class="zeichen lift"></i>Mit Lift</dt><dd>2</dd></div>
-          <div><dt><i class="zeichen lift moeglich"></i>Lift möglich</dt><dd>5</dd></div>
-          <div><dt><i class="zeichen heim"></i>Studentenheime</dt><dd>1</dd></div>
-        </dl>
-        <p class="leise-text klein-text">Die Zahlen und Zeichen gehören zum Beispiel rechts. In der Web-App ist diese Karte noch in Arbeit.</p>
-      </div>
-      <figure class="gebiet-bild">
-        <img src="/bilder/gebietsinfos.webp" width="1000" height="1250" loading="lazy" alt="Luftbild des Sonnwendviertels in Wien: innerhalb der blauen Gebietsgrenze farbig, außerhalb grau. Im Gebiet gelbe Punkte für Neubauten, blau umrandete Gemeindebauten, ein Zeichen für ein Studentenheim und violette Bezirksgrenzen." />
-        <figcaption>Beispiel: Sonnwendviertel, Favoriten. Die blaue Grenze ist für diese Seite gezeichnet, kein echtes Einsatzgebiet.</figcaption>
-      </figure>
-    </section>
-
-    <section class="wrap daten" aria-labelledby="daten-titel">
+    <section class="wrap daten" id="daten" aria-labelledby="daten-titel">
       <div class="daten-kopf">
-        <h2 id="daten-titel">Welche Daten speichert Dorvomap?</h2>
-        <p>Häuser, nicht Personen. Auf den Screenshots stehen Namen und Nachrichten von Kolleginnen und Kollegen, die Dorvomap nie selbst benutzen. Deshalb merkt sich die App nur, welches Haus an welchem Tag besucht wurde.</p>
+        <h2 id="daten-titel">Dorvomap speichert Häuser, keine Personen.</h2>
+        <p>Niemand im Team wird überwacht. Auf den Screenshots stehen Namen und Nachrichten von Kolleginnen und Kollegen. Davon bleibt nichts: Die App merkt sich nur, welches Haus an welchem Tag besucht wurde.</p>
       </div>
-      <figure class="beispiel">
-        <div class="beispiel-reihe">
-          <div class="beispiel-teil">
-            <p class="stand-zeile">Steht im Screenshot</p>
-            <div class="blase"><span class="blase-kopf"><b>Person A</b><span>17:42</span></span>Albertgasse 26 und 24 erledigt</div>
-          </div>
-          <div class="beispiel-teil">
-            <p class="stand-zeile">Wird gespeichert</p>
-            <ul class="eintraege">
-              <li><b>Albertgasse 26</b><span>19.11.2026</span></li>
-              <li><b>Albertgasse 24</b><span>19.11.2026</span></li>
-            </ul>
-            <p class="klein-text leise-text">Dazu die Lage der beiden Häuser auf der Karte.</p>
-          </div>
-          <div class="beispiel-teil">
-            <p class="stand-zeile">Wird verworfen</p>
-            <ul class="verworfen">
-              <li><s>Person A</s> <span>der Name</span></li>
-              <li><s>17:42</s> <span>die Uhrzeit</span></li>
-              <li><s>„… erledigt“</s> <span>der Text</span></li>
-            </ul>
+      <div class="zerlegen">
+        <div class="meldung" aria-hidden="true">
+          <div class="blase"><div class="blase-inhalt"><span class="blase-kopf"><b class="wer">Person A</b><span class="zeit">17:42</span></span><span class="text"><b class="adr">Albertgasse 26</b> und <b class="adr">24</b> <span class="rest">erledigt</span></span></div><i class="scan"></i></div>
+          <span class="flug l f1">Albertgasse 26</span><span class="flug l f2">Albertgasse 24</span>
+          <span class="flug r f3">Person A</span><span class="flug r f4">17:42</span><span class="flug r f5">„… erledigt“</span>
+        </div>
+        <div class="bilanz">
+          <div class="bleibt"><p class="stand-zeile">Bleibt</p><p class="worte"><span>Adresse.</span> <span>Lage auf der Karte.</span> <span>Tag.</span></p></div>
+          <div class="geht"><p class="stand-zeile">Bleibt nicht</p><p class="worte"><span>Namen.</span> <span>Uhrzeiten.</span> <span>Nachrichten.</span></p></div>
+        </div>
+        <button class="nochmal" type="button" hidden>Nochmal ansehen</button>
+      </div>
+      <div class="grenzen">
+        <div class="ja">
+          <h3>Was Dorvomap macht</h3>
+          <ul>
+            <li>Liest die Adressen aus deinen Screenshots.</li>
+            <li>Zeichnet die besuchten Häuser auf die Karte.</li>
+            <li>Löscht die Screenshots nach dem Auswerten, spätestens nach 24 Stunden.</li>
+            <li>Löscht die Besuche nach 90 Tagen von selbst.</li>
+          </ul>
+        </div>
+        <div class="nein">
+          <h3>Was Dorvomap nicht macht</h3>
+          <ul>
+            <li><b>Mitlesen.</b> Kein Zugang zu eurer WhatsApp-Gruppe.</li>
+            <li><b>Mitzählen.</b> Keine Zahlen pro Person.</li>
+            <li><b>Konten fürs Team.</b> Nur Teamleitungen melden sich an.</li>
+            <li><b>Andere Städte.</b> Derzeit nur Wien.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="daten-mehr">DSGVO-konform, Server {{SERVER_ORT}}. Alle Einzelheiten stehen in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+    </section>
+
+    <section class="wrap rechnung" id="rechnung" aria-labelledby="rechnung-titel">
+      <div class="rechnung-kopf">
+        <p class="stand-zeile">Rechenbeispiel</p>
+        <h2 id="rechnung-titel">Was kostet euch die Karte von Hand?</h2>
+        <div class="regler">
+          <div><label for="r-tl">Teamleitungen <output id="o-tl" for="r-tl">5</output></label><input id="r-tl" type="range" min="1" max="20" value="5" /></div>
+          <div><label for="r-tage">Einsatztage pro Woche <output id="o-tage" for="r-tage">5</output></label><input id="r-tage" type="range" min="1" max="6" value="5" /></div>
+          <fieldset class="branchen">
+            <legend>Branche</legend>
+            <label><input type="radio" name="r-branche" value="28" checked /><span>Fundraising</span></label>
+            <label><input type="radio" name="r-branche" value="38" /><span>Telekommunikation</span></label>
+            <label><input type="radio" name="r-branche" value="27" /><span>Stromvertrieb</span></label>
+          </fieldset>
+        </div>
+      </div>
+      <div class="rechnung-ergebnis">
+        <div class="ausgabe" aria-live="polite">
+          <p class="stand-zeile">Ohne Dorvomap, jeden Monat</p>
+          <p class="ausgabe-gross" id="o-stunden">25 bis 33 Stunden</p>
+          <p>sitzen deine Teamleitungen über Karten statt im Feld</p>
+          <div class="ausgabe-zwei">
+            <div><b id="o-euro">700 bis 930 €</b><span>Arbeitszeit, bei <span id="o-satz">28 €</span> je Stunde</span></div>
+            <div><b id="o-arbeitstage">3 bis 4</b><span>Arbeitstage zu acht Stunden</span></div>
           </div>
         </div>
-        <figcaption>Ein erfundenes Beispiel. Name, Uhrzeit und Text braucht die App nur während des Auswertens, etwa um eine Antwort wie „17 auch“ der richtigen Gasse zuzuordnen.</figcaption>
-      </figure>
-      <dl class="zeilen">
-        <div><dt>Gespeichert</dt><dd>Adresse, Lage auf der Karte und der Tag.</dd></div>
-        <div><dt>Nicht gespeichert</dt><dd>Namen, Telefonnummern, Uhrzeiten und Nachrichtentexte. Es gibt keine Auswertung pro Person.</dd></div>
-        <div><dt>Screenshots</dt><dd>Werden nach dem Auswerten gelöscht, spätestens nach 24 Stunden.</dd></div>
-        <div><dt>Besuche</dt><dd>Werden nach 90 Tagen von selbst gelöscht.</dd></div>
-        <div><dt>Server</dt><dd>Steht {{SERVER_ORT}}.</dd></div>
-        <div><dt>Lesen der Screenshots</dt><dd>Übernimmt ein Sprachmodell von Anthropic. Die Verarbeitung kann auch in den USA stattfinden. Nach dem Vertrag werden die Inhalte nicht zum Trainieren verwendet.</dd></div>
-      </dl>
-      <p class="daten-mehr">Alle Einzelheiten stehen in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
-    </section>
-
-    <section class="wrap grenzen" aria-labelledby="grenzen-titel">
-      <h2 id="grenzen-titel">Was Dorvomap nicht macht</h2>
-      <ul class="punkte zweispaltig">
-        <li>Es liest eure WhatsApp-Gruppe nicht mit. Es sieht nur die Screenshots, die du hochlädst.</li>
-        <li>Es zählt nicht, wer wie viele Häuser gemacht hat.</li>
-        <li>Es funktioniert derzeit nur in Wien, weil die Adressen von der Stadt Wien kommen.</li>
-        <li>Es gibt keine Konten für Teammitglieder. Zugang haben nur eingeladene Teamleitungen.</li>
-      </ul>
-    </section>
-
-    <section class="wrap fragen" aria-labelledby="fragen-titel">
-      <h2 id="fragen-titel">Häufige Fragen</h2>
-      <div class="frage">
-        <h3>Was ist Dorvomap?</h3>
-        <p>Dorvomap ist eine Web-App für Teamleitungen im Door-to-Door-Fundraising in Wien. Sie liest die Screenshots aus der WhatsApp-Gruppe des Teams, erkennt die gemeldeten Adressen und zeichnet die besuchten Häuser auf die Einsatzkarte. Am Ende steht ein Bild der Tageskarte, das zurück in die Gruppe geht. Dorvomap läuft im Browser am Handy, am Tablet und am PC.</p>
-      </div>
-      <div class="frage">
-        <h3>Wie funktioniert Dorvomap?</h3>
-        <p>Nach der Schicht wählst du in Dorvomap die Screenshots aus eurer WhatsApp-Gruppe aus. Die App liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo dein Karten-Screenshot in Wien liegt. Unsichere Adressen zeigt sie dir zum Prüfen. Danach teilst du die fertige Tageskarte als Bild in der Gruppe.</p>
-      </div>
-      <div class="frage">
-        <h3>Muss mein Team etwas installieren?</h3>
-        <p>Nein. Dein Team schreibt weiter in die WhatsApp-Gruppe, welche Häuser es besucht hat. Dorvomap benutzt nur die Teamleitung, im Browser am Handy, am Tablet oder am PC. Eine App aus einem Store gibt es nicht, und für Teammitglieder gibt es keine Konten.</p>
-      </div>
-      <div class="frage">
-        <h3>Liest Dorvomap unsere WhatsApp-Gruppe mit?</h3>
-        <p>Nein. Dorvomap hat keinen Zugang zu WhatsApp. Es sieht nur die Screenshots, die du selbst auswählst und hochlädst, und liest daraus die gemeldeten Adressen. Die Screenshots werden nach dem Auswerten gelöscht, spätestens nach 24 Stunden.</p>
-      </div>
-      <div class="frage">
-        <h3>Was passiert mit Namen und Nachrichten auf den Screenshots?</h3>
-        <p>Sie werden nur während des Auswertens verwendet, etwa um eine Antwort wie „17 auch“ der richtigen Gasse zuzuordnen. Gespeichert werden danach nur Adresse, Lage auf der Karte und Tag. Namen, Telefonnummern, Uhrzeiten und Nachrichtentexte speichert Dorvomap nicht. Zum Lesen gehen die Screenshots an ein Sprachmodell von Anthropic.</p>
-      </div>
-      <div class="frage">
-        <h3>Kann ich sehen, wer wie viele Häuser gemacht hat?</h3>
-        <p>Nein, und das ist Absicht. Dorvomap speichert zu einem Besuch weder einen Namen noch eine Uhrzeit. Es gibt keine Ansicht, keine Zählung und keine Rangliste pro Person. Die Karte zeigt, welche Häuser besucht wurden, damit niemand doppelt geht.</p>
-      </div>
-      <div class="frage">
-        <h3>Was, wenn eine Adresse falsch gelesen wird?</h3>
-        <p>Jede Adresse wird im Adressregister der Stadt Wien nachgeschlagen. Wo Dorvomap unsicher ist, zeigt es das Haus unter „Bitte kurz prüfen“ an. Was nicht stimmt, entfernst du mit einem Tipp, und die Tageskarte wird neu gezeichnet. Eine Adresse zu ändern statt zu entfernen ist in Arbeit.</p>
-      </div>
-      <div class="frage">
-        <h3>Funktioniert Dorvomap außerhalb von Wien?</h3>
-        <p>Derzeit nicht. Die Adressen kommen aus dem Adressdienst der Stadt Wien, und das Einpassen der Gebietskarte ist auf Wien abgestimmt. Ob andere Städte folgen, ist offen.</p>
-      </div>
-      <div class="frage">
-        <h3>Was kostet Dorvomap?</h3>
-        <p>Die Erprobung ist 14 Tage lang kostenlos. Einen Preis für die Zeit danach gibt es noch nicht, eine Bezahlversion ist geplant. Wenn du Dorvomap mit deinem Team ausprobieren möchtest, schreib uns eine E-Mail. Du bekommst innerhalb von zwei Tagen eine Antwort.</p>
+        <p class="rechnung-knopf"><a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">14 Tage kostenlos testen</a></p>
+        <details class="rechenweg">
+          <summary>So wird gerechnet</summary>
+          <p>15 bis 20 Minuten je Teamleitung und Einsatztag × Einsatztage pro Woche × Teamleitungen × 4 Wochen. Beispiel: Fünf Teamleitungen mit fünf Einsatztagen sparen 25 bis 33 Stunden im Monat. Bei rund 28 € je Stunde im Fundraising sind das 700 bis 930 €, bei rund 38 € in der Telekommunikation 950 bis 1.270 €, bei rund 27 € im Stromvertrieb 680 bis 900 €.</p>
+          <p>Annahmen, keine Messung: Die Minuten sind eine Einschätzung aus der Erprobung mit einem Team in Wien. Die Stundenkosten sind aus ausgeschriebenen Fixgehältern ohne Provision geschätzt, zuzüglich rund 30 Prozent Dienstgeberabgaben, verteilt auf etwa 1.720 Arbeitsstunden im Jahr. Erprobt ist Dorvomap bisher im Fundraising.</p>
+        </details>
       </div>
     </section>
 
     <section class="wrap dahinter" aria-labelledby="dahinter-titel">
-      <div class="dahinter-notiz">
-        <h2 id="dahinter-titel">Wer steht hinter Dorvomap?</h2>
-        <p class="notiz">Ich arbeite als Door-to-Door-Fundraiser in Wien und habe Dorvomap für mein eigenes Team gebaut, damit nach der Schicht niemand mehr Screenshots von Hand bemalen muss. 2023 habe ich UX- und UI-Gestaltung gelernt. Deshalb läuft die ganze Auswertung am Handy, in drei Schritten.</p>
-        <p class="unterschrift">{{GRUENDER}}<!--LINKEDIN--> <a class="linkedin" href="{{LINKEDIN}}" rel="me noopener" aria-label="{{GRUENDER}} auf LinkedIn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect class="li-grund" width="24" height="24" rx="6" /><path class="li-zeichen" d="M7.1 9.6H4.5v8.3h2.6zM5.8 5.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 13.2c0-2.5-1.3-3.8-3.2-3.8-1.2 0-2 .6-2.4 1.3V9.6h-2.5v8.3H14v-4.3c0-1.1.5-1.9 1.5-1.9s1.4.7 1.4 1.9v4.3h2.6z" /></svg></a><!--/LINKEDIN--></p>
+      <div class="dahinter-raster">
+        <!--PORTRAET--><div class="portraet"><img class="grau" src="/bilder/portraet.jpg" alt="Foto von {{GRUENDER}}" loading="lazy" /><img class="farbe" src="/bilder/portraet.jpg" alt="" aria-hidden="true" loading="lazy" /></div><!--/PORTRAET-->
+        <div class="dahinter-text">
+          <h2 class="stand-zeile" id="dahinter-titel">Wer steht hinter Dorvomap?</h2>
+          <p class="dahinter-satz">„Ein Teamleiter gehört ins Feld. Nicht vor einen Stapel Screenshots.“</p>
+          <p class="dahinter-bio">Ich bin selbst Door-to-Door-Fundraiser in Wien. Dabei habe ich gesehen, wie viel Zeit ein Teamleiter nach jeder Schicht mit dem Bemalen seiner Karte verliert. Diese Zeit braucht er für eigene Gespräche an der Tür, für sein Team und für neue Leute, die eingeschult werden wollen. Dorvomap nimmt ihm genau diese Arbeit ab.</p>
+          <div class="unterschrift"><p><b>{{GRUENDER}}</b><span>Door-to-Door-Fundraiser in Wien · UX- und UI-Gestaltung gelernt 2023</span></p><!--LINKEDIN--> <a class="linkedin" href="{{LINKEDIN}}" rel="me noopener" aria-label="{{GRUENDER}} auf LinkedIn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect class="li-grund" width="24" height="24" rx="6" /><path class="li-zeichen" d="M7.1 9.6H4.5v8.3h2.6zM5.8 5.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 13.2c0-2.5-1.3-3.8-3.2-3.8-1.2 0-2 .6-2.4 1.3V9.6h-2.5v8.3H14v-4.3c0-1.1.5-1.9 1.5-1.9s1.4.7 1.4 1.9v4.3h2.6z" /></svg></a><!--/LINKEDIN--></div>
+        </div>
       </div>
-      <div class="anfrage">
-        <h3>Zugang anfragen</h3>
-        <p>Dorvomap wird derzeit bei einem Team in Wien erprobt. Weitere Teams können es 14 Tage lang kostenlos ausprobieren. Schreib an <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">{{EMAIL}}</a>, du bekommst innerhalb von zwei Tagen eine Antwort.</p>
-        <p class="zeiten-titel">Erreichbar</p>
-        <dl class="zeiten">
-          <div><dt>Montag, Dienstag, Freitag</dt><dd>8 bis 11 Uhr</dd></div>
-          <div><dt>Mittwoch, Donnerstag</dt><dd>8 bis 17 Uhr</dd></div>
-        </dl>
-        <p><a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a></p>
-        <p class="leise-text klein-text">Stand dieser Seite: {{STAND}}</p>
+      <div class="anfrage" id="anfrage">
+        <div><b>14 Tage kostenlos</b><span>Schreib an <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">{{EMAIL}}</a>. Die Antwort kommt innerhalb von zwei Tagen.</span></div>
+        <div><b>Erreichbar</b><span>Montag, Dienstag, Freitag 8 bis 11 Uhr<br />Mittwoch, Donnerstag 8 bis 17 Uhr</span></div>
+        <a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">14 Tage kostenlos testen</a>
+      </div>
+      <p class="leise-text klein-text stand">Dorvomap wird derzeit bei einem Team in Wien erprobt. Stand dieser Seite: {{STAND}}</p>
+    </section>
+
+    <section class="wrap fragen" id="fragen" aria-labelledby="fragen-titel">
+      <h2 id="fragen-titel">Häufige Fragen</h2>
+      <div class="fragen-liste">
+        <details class="frage">
+          <summary><h3>Was ist Dorvomap?</h3></summary>
+          <p>Dorvomap ist eine Web-App für Teamleitungen im Door-to-Door-Fundraising in Wien. Sie liest die Screenshots aus der WhatsApp-Gruppe des Teams, erkennt die gemeldeten Adressen und zeichnet die besuchten Häuser auf die Einsatzkarte. Am Ende steht ein Bild der Tageskarte, das zurück in die Gruppe geht. Dorvomap läuft im Browser am Handy, am Tablet und am PC.</p>
+        </details>
+        <details class="frage">
+          <summary><h3>Wie funktioniert Dorvomap?</h3></summary>
+          <p>Nach der Schicht wählst du in Dorvomap die Screenshots aus eurer WhatsApp-Gruppe aus. Die App liest die Adressen, schlägt jede im Adressregister der Stadt Wien nach und findet, wo dein Karten-Screenshot in Wien liegt. Unsichere Adressen zeigt sie dir zum Prüfen. Danach teilst du die fertige Tageskarte als Bild in der Gruppe.</p>
+        </details>
+        <details class="frage">
+          <summary><h3>Muss mein Team etwas installieren?</h3></summary>
+          <p>Nein. Dein Team schreibt weiter in die WhatsApp-Gruppe, welche Häuser es besucht hat. Dorvomap benutzt nur die Teamleitung, im Browser am Handy, am Tablet oder am PC. Eine App aus einem Store gibt es nicht, und für Teammitglieder gibt es keine Konten.</p>
+        </details>
+        <details class="frage">
+          <summary><h3>Liest Dorvomap unsere WhatsApp-Gruppe mit?</h3></summary>
+          <p>Nein. Dorvomap hat keinen Zugang zu WhatsApp. Es sieht nur die Screenshots, die du selbst auswählst und hochlädst, und liest daraus die gemeldeten Adressen. Die Screenshots werden nach dem Auswerten gelöscht, spätestens nach 24 Stunden.</p>
+        </details>
+        <details class="frage">
+          <summary><h3>Was passiert mit Namen und Nachrichten auf den Screenshots?</h3></summary>
+          <p>Sie werden nur während des Auswertens verwendet, etwa um eine Antwort wie „17 auch“ der richtigen Gasse zuzuordnen. Gespeichert werden danach nur Adresse, Lage auf der Karte und Tag. Namen, Telefonnummern, Uhrzeiten und Nachrichtentexte speichert Dorvomap nicht. Zum Lesen gehen die Screenshots an ein Sprachmodell von Anthropic.</p>
+        </details>
+        <details class="frage">
+          <summary><h3>Kann ich sehen, wer wie viele Häuser gemacht hat?</h3></summary>
+          <p>Nein, und das ist Absicht. Dorvomap speichert zu einem Besuch weder einen Namen noch eine Uhrzeit. Es gibt keine Ansicht, keine Zählung und keine Rangliste pro Person. Die Karte zeigt, welche Häuser besucht wurden, damit niemand doppelt geht.</p>
+        </details>
+        <details class="frage">
+          <summary><h3>Was, wenn eine Adresse falsch gelesen wird?</h3></summary>
+          <p>Jede Adresse wird im Adressregister der Stadt Wien nachgeschlagen. Wo Dorvomap unsicher ist, zeigt es das Haus unter „Bitte kurz prüfen“ an. Was nicht stimmt, entfernst du mit einem Tipp, und die Tageskarte wird neu gezeichnet. Eine Adresse zu ändern statt zu entfernen ist in Arbeit.</p>
+        </details>
+        <details class="frage">
+          <summary><h3>Funktioniert Dorvomap außerhalb von Wien?</h3></summary>
+          <p>Derzeit nicht. Die Adressen kommen aus dem Adressdienst der Stadt Wien, und das Einpassen der Gebietskarte ist auf Wien abgestimmt. Ob andere Städte folgen, ist offen.</p>
+        </details>
+        <details class="frage">
+          <summary><h3>Was kostet Dorvomap?</h3></summary>
+          <p>Die Erprobung ist 14 Tage lang kostenlos. Einen Preis für die Zeit danach gibt es noch nicht, eine Bezahlversion ist geplant. Wenn du Dorvomap mit deinem Team ausprobieren möchtest, schreib uns eine E-Mail. Du bekommst innerhalb von zwei Tagen eine Antwort.</p>
+        </details>
       </div>
     </section>
   </main>
 
   <footer class="fuss">
-    <div class="wrap fuss-zeile">
-      <nav aria-label="Rechtliches und Anmeldung">
+    <div class="wrap fuss-raster">
+      <div class="fuss-marke">
+        <a class="marke" href="/" aria-label="Dorvomap, Startseite"><img src="/logo.svg" alt="" width="34" height="34" /><span>Dorvomap</span></a>
+        <p>Die Einsatzkarte für Door-to-Door-Teams in Wien. In Erprobung.</p>
+      </div>
+      <nav aria-label="Seite">
+        <a href="/#auswertung">So funktioniert es</a>
+        <a href="/#daten">Daten</a>
+        <a href="/#fragen">Fragen</a>
+      </nav>
+      <nav aria-label="Zugang und Rechtliches">
+        <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Kostenlos testen</a>
+        <a href="https://app.{{DOMAIN}}/">Anmelden</a>
         <a href="/impressum">Impressum</a>
         <a href="/datenschutz">Datenschutz</a>
-        <a href="https://app.{{DOMAIN}}/">Anmelden</a>
       </nav>
-      <p>Kartendaten: basemap.at · Stadt Wien – data.wien.gv.at · STATISTIK AUSTRIA (bearbeitet)</p>
+      <p class="fuss-quellen">Kartendaten: basemap.at · Stadt Wien – data.wien.gv.at · STATISTIK AUSTRIA (bearbeitet)</p>
     </div>
   </footer>
 </body>

@@ -22,6 +22,7 @@ import { createRuns } from '../../server/runs.mjs';
 import { createTeams } from '../../server/teams.mjs';
 import { tile } from '../../server/window.mjs';
 import { mergeMessages, resolveVisits } from '../../../src/core/addresses.mjs';
+import { chatPage, DAY as CHAT_DAY } from './chat-attrappe.mjs';
 import { toMerc, tileXY } from '../../../src/core/geo.mjs';
 
 const require = createRequire(import.meta.url);
@@ -233,6 +234,43 @@ await check('Falsche Datei wird verständlich abgelehnt', async () => {
   await page.getByLabel('Tag auswerten').setInputFiles(pdf);
   await page.getByText(/kein Bild, das die App lesen kann/).waitFor();
   await page.screenshot({ path: path.join(out, '7-falsche-datei.png') });
+});
+
+await check('Namen werden am Gerät überdeckt, bevor das Bild hochgeladen wird', async () => {
+  // a chat screenshot with (made-up) names on it
+  const shotCtx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 3 });
+  const shotPage = await shotCtx.newPage();
+  await shotPage.setContent(chatPage('light', true, CHAT_DAY));
+  const original = await shotPage.screenshot({ fullPage: true });
+  const nameBox = await shotPage.$eval('[data-kind="name"]', (e) => { const r = e.getBoundingClientRect(); return { x: Math.round((r.left + 4) * 3), y: Math.round((r.top + r.height / 2) * 3), w: Math.round((r.width - 8) * 3) }; });
+  await shotCtx.close();
+  const file = path.join(work, 'chat-mit-namen.png');
+  fs.writeFileSync(file, original);
+
+  await page.goto(`${base}/?tag=${DAY}`);
+  let sent = 0;
+  page.on('request', (r) => { if (r.method() === 'POST' && /\/bilder\?art=chat/.test(r.url())) sent++; });
+  await page.getByLabel('Tag auswerten').setInputFiles(file);
+  await page.getByRole('heading', { name: 'Namen sind überdeckt' }).waitFor();
+  assert.equal(sent, 0, 'nothing is sent before the person has seen the covered pictures');
+  assert.equal(await page.locator('.preview img').count(), 1);
+  assert.ok(await noSideScroll(page));
+  await page.screenshot({ path: path.join(out, '9-namen-ueberdeckt.png') });
+  await page.locator('.preview img').first().click();
+  await page.screenshot({ path: path.join(out, '9-namen-ueberdeckt-gross.png') });
+  await page.getByRole('button', { name: 'Auswerten' }).click();
+  await page.waitForURL(/\/lauf\/[a-f0-9]{32}$/);
+  assert.equal(sent, 1);
+  // what arrived at the server (the recorded reader does not know this picture, so it stays for another try)
+  await page.getByRole('button', { name: 'Zur Startseite' }).waitFor({ timeout: 120000 });
+  const arrived = fs.readFileSync(path.join(work, 'runs', page.url().split('/').pop(), '1.png'));
+  const up = PNG.sync.read(arrived), orig = PNG.sync.read(original);
+  assert.deepEqual([up.width, up.height], [orig.width, orig.height], 'same size, not shrunk');
+  // along the middle of the first name: the letters are no longer what they were
+  let differs = 0;
+  for (let x = nameBox.x; x < nameBox.x + nameBox.w; x++) { const i = (nameBox.y * orig.width + x) * 4; if (Math.abs(up.data[i] - orig.data[i]) + Math.abs(up.data[i + 1] - orig.data[i + 1]) + Math.abs(up.data[i + 2] - orig.data[i + 2]) > 30) differs++; }
+  assert.ok(differs > nameBox.w * 0.05, 'the name line was changed');
+  return `${Math.round(arrived.length / 1024)} kB als PNG angekommen, gleiche Größe wie das Original`;
 });
 
 // ---- the other sizes: the finished run and the start page, no sideways scrolling
