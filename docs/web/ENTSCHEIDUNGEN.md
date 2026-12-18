@@ -347,6 +347,19 @@ das Scrollen frei. Alle Abschnitte haben mindestens eine Bildschirmhöhe und den
 (72 px am Handy, 104 px ab 940 px Breite). Der größere Umbau nach der Recherche (Reihenfolge, Farben,
 Entrümpeln) ist noch nicht freigegeben.
 
+**Nachtrag Umbau nach Wünschen des Eigentümers (18.12.2026):** Neue Reihenfolge: Einstieg, Vorher/Nachher,
+Ablauf („Wie kommst du nach der Schicht zur fertigen Karte?"), Daten (jetzt mit „macht / macht nicht",
+Überschrift „Dorvomap speichert Häuser, keine Personen."), Rechner („Was kostet euch die Karte von Hand?",
+Kosten des heutigen Zustands statt Ersparnis, Rechenweg zum Aufklappen, Knopf unter dem Ergebnis), Gründer,
+Fragen. Einstieg entfrachtet: zwei Sätze, nur noch das Tablet, kein Umschalter; „14 Tage kostenlos" als
+Hinweis über der Überschrift und im Knopf („Jetzt kostenlos testen"; Kopf- und Fußzeile „Kostenlos testen").
+Vorher/Nachher zeigt links einen nachgestellten Karten-Screenshot einer Teamleitung (Luftbild von basemap.at
+mit von Hand gezogener Grenze, aus Testdaten; bewusst kein Google-Maps-Bild, siehe unten), rechts die
+Tageskarte desselben Gebiets. Beide Bilder lassen sich vergrößern (`web/site/zoom.js`, ohne Skript öffnet
+der Link das Bild). Die Gebietskarte ist nur noch ein Satz („als Nächstes"). [OFFEN] Ein echter
+Google-Maps-Screenshot bräuchte die Namensnennung „Kartendaten © Google" und eine Prüfung der
+Nutzungsbedingungen von Google.
+
 ## E-18 Namen am Gerät überdecken (Versuch, 17.12.2026)
 **Auftrag des Eigentümers:** Namen von Kolleginnen und Kollegen sollen auf keinem
 Screenshot sichtbar sein, auch nicht in der App. Entschieden: Stufe 2 als Versuch –

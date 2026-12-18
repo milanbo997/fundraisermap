@@ -55,9 +55,6 @@ a:active { opacity: .75; }
 .knopf.leise { background: transparent; color: var(--text); border-color: var(--line-strong); }
 .knopf.leise:hover { background: var(--hover); border-color: var(--line-strong); color: var(--text); }
 .knopf.klein { min-height: 44px; padding: 8px 18px; border-radius: 12px; font-size: 1rem; }
-.weiter { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
-.weiter::after { content: "↓"; margin-left: 8px; transition: transform .2s var(--kurve); }
-.weiter:hover::after { transform: translateY(3px); }
 .punkte { list-style: none; display: grid; gap: 14px; }
 .punkte li { position: relative; padding-left: 26px; max-width: 36em; }
 .punkte li::before { content: ""; position: absolute; left: 0; top: .78em; width: 14px; height: 2px; background: var(--text); }
@@ -82,11 +79,14 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .vorspann { font-size: clamp(1.125rem, 1rem + .5vw, 1.3rem); color: var(--muted); margin: 24px 0 0; max-width: 33em; }
 .einstieg-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; margin: 30px 0 0; max-width: none; }
 .einstieg-notiz { margin: 14px 0 0; font-size: 1rem; color: var(--muted); }
+.probe { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 20px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); font-size: .9375rem; font-weight: 600; }
+.probe::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.knopf.gross { min-height: 58px; padding: 14px 30px; font-size: 1.125rem; }
 .stand-zeile { margin: 0 0 18px; font-size: .875rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 /* Geräte: Rahmen in CSS, in den Proportionen heutiger Handys und Tablets (Vorlage für Maße und Kanten:
    devices.css von picturepan2, MIT-Lizenz; hier neu geschrieben und mit der Breite skalierend). Jedes Gerät
    misst sich selbst (.geraet ist der Maßstab, .gehaeuse der sichtbare Rahmen), alle Maße sind Anteile der Breite (cqw). */
-.geraete { position: relative; padding: 0 0 9% 6%; }
+.geraete { position: relative; }
 .geraet { container-type: inline-size; }
 .gehaeuse { position: relative; }
 .schirm { position: relative; display: flex; flex-direction: column; overflow: hidden; background: #f4f3f0; color: #1e1d1b; }
@@ -104,21 +104,10 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .insel { position: absolute; left: 50%; top: 2.4cqw; width: 28cqw; height: 8.2cqw; margin-left: -14cqw; border-radius: 4.1cqw; background: #050505; }
 .insel::after { content: ""; position: absolute; right: 2.4cqw; top: 50%; width: 2.4cqw; height: 2.4cqw; margin-top: -1.2cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a78, #0c0f1a 60%); }
 .griff { display: block; height: 5cqw; background: linear-gradient(#1e1d1b, #1e1d1b) no-repeat center 1.9cqw / 32% 1.1cqw; opacity: .9; }
-.geraete .geraet.handy { position: absolute; left: 0; bottom: 0; width: 27%; }
 /* Einstieg zum Anfassen: zwei Schalter wechseln beide Bildschirme (ohne Skript, über zwei Auswahlknöpfe),
    und das Gerät unter dem Zeiger hebt sich leicht */
-.wahl { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-#ansicht-start:checked ~ .geraete .bild-ergebnis, #ansicht-ergebnis:checked ~ .geraete .bild-start { display: none; }
-.umschalter { display: inline-flex; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 14px; background: var(--hover); }
-.umschalter label { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 10px; font-size: 1rem; font-weight: 600; color: var(--muted); cursor: pointer; transition: background-color .15s var(--kurve), color .15s var(--kurve), transform .15s var(--kurve); }
-.umschalter label:hover { color: var(--text); }
-.umschalter label:active { transform: scale(.97); }
-#ansicht-start:checked ~ .umschalter label[for="ansicht-start"], #ansicht-ergebnis:checked ~ .umschalter label[for="ansicht-ergebnis"] { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
-#ansicht-start:focus-visible ~ .umschalter label[for="ansicht-start"], #ansicht-ergebnis:focus-visible ~ .umschalter label[for="ansicht-ergebnis"] { outline: 3px solid var(--teal); outline-offset: 2px; }
 .geraete .geraet { transition: transform .3s var(--kurve); }
 .geraete .geraet.tablet:hover { transform: translateY(-6px); }
-.geraete .geraet.handy:hover { transform: translateY(-8px) scale(1.02); }
-.geraete:has(.tablet:hover) .handy { transform: translate(-10%, 5%); }
 
 /* Tablet (quer): schmaler gleichmäßiger Rand, Kamera in der oberen Kante */
 .tablet .gehaeuse { padding: 3.2cqw; border-radius: 4.8cqw; background: #0b0b0c; box-shadow: inset 0 0 0 1px #6a6d70, inset 0 0 .15cqw .45cqw #84888c, 0 1cqw 2cqw rgba(15, 12, 10, .18), 0 6cqw 9cqw -4cqw rgba(15, 12, 10, .4); }
@@ -153,7 +142,12 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .ausgabe-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px 24px; border-top: 1px solid var(--band-line); padding-top: 18px; }
 .ausgabe-zwei b { display: block; white-space: nowrap; font: 400 clamp(1.5rem, 1.2rem + 1.2vw, 2rem)/1.15 var(--serif); font-variant-numeric: tabular-nums; }
 .ausgabe-zwei div > span { color: var(--band-muted); font-size: .9375rem; }
-.rechnung-ergebnis > p { margin: 16px 0 0; max-width: none; }
+.rechnung-knopf { margin: 22px 0 0; }
+.rechenweg { margin-top: 18px; color: var(--muted); font-size: .9375rem; }
+.rechenweg summary::after { content: "+"; margin-left: 10px; font-weight: 400; }
+.rechenweg[open] summary::after { content: "–"; }
+.rechenweg summary { list-style: none; cursor: pointer; font-weight: 600; color: var(--text); min-height: 44px; display: flex; align-items: center; }
+.rechenweg p { margin: 6px 0 0; }
 
 /* ---------- So wertest du den Tag aus: dunkles Band */
 .band { background: var(--band); color: var(--band-text); padding: 72px 0 80px; }
@@ -169,20 +163,30 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .schritte p { color: var(--band-muted); margin: 0; font-size: 1.0625rem; }
 
 /* ---------- Die zwei Karten nebeneinander: Tageskarte und Gebietskarte */
-.karten { padding-top: 80px; padding-bottom: 96px; }
-.karten-kopf { display: grid; gap: 16px; margin-bottom: 40px; }
-.karten-kopf p { color: var(--muted); margin: 0; font-size: 1.125rem; }
-.karten-paar { display: grid; gap: 56px; }
-.karten-teil figure { margin: 0 0 26px; }
-.ausfuellen, .karten-rahmen { position: relative; aspect-ratio: 1000 / 926; border-radius: 14px; overflow: clip; border: 1px solid var(--line); } /* clip statt hidden: sonst misst die Scroll-Bewegung an diesem Kasten statt am Fenster */
-.ausfuellen img, .karten-rahmen img { width: 100%; height: 100%; object-fit: cover; }
-.karten-rahmen img { object-position: 50% 100%; } /* höheres Bild: unten anlegen, damit die Legende im Bild bleibt */
+/* Vorher und nachher: links Text, in der Mitte der Karten-Screenshot im Handy, rechts die Tageskarte */
+.karten { display: grid; gap: 28px; }
+.karten-text .stand-zeile { margin-bottom: 12px; color: var(--teal); }
+.karten-text h2 { margin-bottom: 16px; }
+.karten-text > p:not(.stand-zeile) { color: var(--muted); margin: 0 0 22px; }
+.gewinn { list-style: none; display: grid; gap: 12px; margin: 0; padding: 0; }
+.gewinn li { position: relative; padding-left: 30px; color: var(--muted); }
+.gewinn li::before { content: "✓"; position: absolute; left: 0; top: 0; font-weight: 700; color: var(--teal); }
+.gewinn b { color: var(--text); }
+.vorher, .nachher { margin: 0; display: grid; gap: 10px; align-content: end; }
+.vorher .geraet { width: min(100%, 300px); justify-self: center; }
+.schild { justify-self: start; margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--hover); font-size: .875rem; font-weight: 600; }
+.vorher .schild { justify-self: center; }
+.schild.gruen { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal); }
+.karten-fuss { grid-column: 1 / -1; margin: 0; }
+/* Bilder zum Vergrößern: ohne Skript öffnet der Link das Bild, mit zoom.js erscheint es groß über der Seite */
+a.zoom { display: block; cursor: zoom-in; border-radius: 14px; }
+a.zoom:hover .ausfuellen, a.zoom:hover .gehaeuse { box-shadow: 0 10px 30px -12px rgba(20, 16, 12, .35); }
+.lupe { max-width: 96vw; max-height: 94vh; padding: 0; border: 0; border-radius: 14px; background: transparent; overflow: auto; cursor: zoom-out; }
+.lupe::backdrop { background: rgba(15, 13, 11, .82); }
+.lupe img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; }
+.ausfuellen { position: relative; aspect-ratio: 1000 / 926; border-radius: 14px; overflow: clip; border: 1px solid var(--line); } /* clip statt hidden: sonst misst die Scroll-Bewegung an diesem Kasten statt am Fenster */
+.ausfuellen img { width: 100%; height: 100%; object-fit: cover; }
 .ausfuellen .leer { display: none; }
-.karten-teil .stand-zeile { margin-bottom: 8px; color: var(--teal); }
-.karten-teil h3 { font: 400 clamp(1.6rem, 1.3rem + 1vw, 2rem)/1.15 var(--serif); letter-spacing: -.01em; margin-bottom: 20px; }
-.legende { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; padding: 0; }
-.legende li { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: .9375rem; font-weight: 600; }
-.legende b { margin-left: .5em; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
 .zeichen { display: inline-block; width: .8em; height: .8em; margin-right: .55em; vertical-align: -.05em; }
 .zeichen.neubau { background: #e5a51d; border: 2px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgba(30, 29, 27, .35); }
 .zeichen.lift { width: 1.15em; background: #3b86b8; border: 2px solid #1f6a9c; border-radius: 2px; }
@@ -200,7 +204,7 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .geht { background: var(--card); border: 1px solid var(--line); }
 .bilanz .stand-zeile { margin: 0; }
 .bleibt .stand-zeile { color: var(--band-muted); }
-.worte { font: 400 clamp(2rem, 1.4rem + 2.4vw, 3.1rem)/1.08 var(--serif); letter-spacing: -.015em; margin: 10px 0 0; }
+.worte { font: 400 clamp(1.8rem, 1.3rem + 1.8vw, 2.5rem)/1.1 var(--serif); letter-spacing: -.015em; margin: 10px 0 0; }
 .worte span { display: block; width: fit-content; }
 .geht .worte { color: var(--muted); }
 .geht .worte span { text-decoration: line-through; text-decoration-thickness: 2px; }
@@ -258,18 +262,15 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
 .nochmal { display: block; margin: 16px 0 0 auto; padding: 0; border: 0; background: none; font: inherit; font-size: .9375rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .nochmal:hover { color: var(--teal); }
 .nochmal[hidden] { display: none; }
-.fristen { display: grid; gap: 0 32px; margin-top: 26px; }
-.fristen > div { padding: 16px 0; border-top: 1px solid var(--line-strong); }
-.fristen b { display: block; font: 400 clamp(1.9rem, 1.5rem + 1.4vw, 2.5rem)/1.05 var(--serif); margin-bottom: 6px; }
-.fristen span { color: var(--muted); font-size: 1.0625rem; }
 .daten-mehr { margin: 22px 0 0; }
 
 /* ---------- Was Dorvomap nicht macht */
-.grenzen { display: grid; gap: 40px; padding-top: 8px; padding-bottom: 88px; }
-.grenzen h2 { font-size: clamp(1.7rem, 1.4rem + 1.2vw, 2.2rem); margin-bottom: 16px; }
+.grenzen { display: grid; gap: 28px; margin-top: 40px; }
+.grenzen h3 { font: 400 1.6rem/1.15 var(--serif); margin-bottom: 10px; }
 .grenzen ul { list-style: none; }
-.grenzen li { position: relative; padding: 13px 0 13px 34px; border-top: 1px solid var(--line); }
-.grenzen li::before { position: absolute; left: 0; top: 12px; font-weight: 700; }
+.grenzen ul { margin: 0; padding: 0; }
+.grenzen li { position: relative; padding: 10px 0 10px 30px; border-top: 1px solid var(--line); font-size: 1.0625rem; }
+.grenzen li::before { position: absolute; left: 0; top: 9px; font-weight: 700; }
 .ja li::before { content: "✓"; color: var(--teal); }
 .nein li::before { content: "✕"; color: var(--muted); }
 .nein li { color: var(--muted); }
@@ -350,11 +351,9 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .fuss-quellen { grid-column: 1 / -1; }
   .kopf-anfrage { display: inline-flex; }
   .schritte { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
-  .karten-paar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
   .dahinter-raster:has(.portraet) { grid-template-columns: 320px minmax(0, 1fr); gap: 64px; align-items: center; }
   .anfrage { grid-template-columns: 1fr 1fr auto; gap: 40px; }
   .bilanz { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fristen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .schritte li { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .schritte .geraet { max-width: 250px; }
 }
@@ -362,19 +361,18 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .einstieg { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: center; padding-top: 48px; padding-bottom: 96px; }
   .kopf-links { display: flex; }
   .einstieg h1 { font-size: clamp(2.6rem, 4.4vw, 4rem); }
-  .einstieg-bild { width: 124%; }
+  .einstieg-bild { width: 112%; }
   .einstieg-bild figcaption { max-width: 80%; }
   .band { padding: 96px 0 104px; }
   .band-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
   .schritte { gap: 56px; margin-top: 44px; }
   .schritte .geraet { max-width: 270px; }
   .schritte h3 { font: 400 1.75rem/1.15 var(--serif); letter-spacing: -.01em; margin-bottom: 10px; }
-  .karten { padding-top: 112px; padding-bottom: 120px; }
-  .karten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; margin-bottom: 56px; }
+  .karten { grid-template-columns: minmax(0, 4fr) minmax(0, 2.6fr) minmax(0, 4.4fr); gap: 40px; align-items: center; }
   .daten-kopf { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; }
   .rechnung { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; padding-bottom: 112px; }
   .fragen { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
-  .grenzen { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; align-items: start; padding-bottom: 104px; }
+  .grenzen { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; align-items: start; }
   .grenzen .ja { padding-right: 40px; }
   .grenzen .nein { padding-left: 40px; border-left: 1px solid var(--line-strong); }
   .daten { padding-bottom: 104px; }
@@ -387,7 +385,6 @@ figcaption { margin-top: 10px; font-size: .9375rem; color: var(--muted); }
   .einstieg-text > :nth-child(2) { animation-delay: .06s; }
   .einstieg-text > :nth-child(3) { animation-delay: .12s; }
   .einstieg-text > :nth-child(n+4) { animation-delay: .18s; }
-  .geraete .geraet.handy { animation-delay: .16s; }
   @supports (animation-timeline: view()) {
     .fortschritt::after { animation: fuellen linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; }
     .kopf { animation: kopflinie linear both; animation-timeline: scroll(root); animation-range: 0 120px; }

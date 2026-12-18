@@ -28,6 +28,7 @@
   <script type="module" src="/daten.js"></script>
   <script type="module" src="/portraet.js"></script>
   <script type="module" src="/stapel.js"></script>
+  <script type="module" src="/zoom.js"></script>
   <link rel="describedby" type="text/plain" href="/llms.txt" title="Kurzfassung für KI-Assistenten" />
   <script type="application/ld+json">
   {
@@ -94,7 +95,7 @@
       </nav>
       <div class="kopf-knoepfe">
         <a class="knopf leise klein" href="https://app.{{DOMAIN}}/">Anmelden</a>
-        <a class="knopf klein kopf-anfrage" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
+        <a class="knopf klein kopf-anfrage" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Kostenlos testen</a>
       </div>
     </div>
   </header>
@@ -102,64 +103,49 @@
   <main id="inhalt">
     <section class="wrap einstieg" aria-labelledby="titel">
       <div class="einstieg-text">
-        <p class="stand-zeile">In Erprobung · Wien</p>
+        <p class="probe">14 Tage kostenlos · unverbindlich</p>
         <h1 id="titel">Die Einsatzkarte, die sich selbst ausfüllt.</h1>
-        <p class="vorspann">Dein Team meldet in der WhatsApp-Gruppe, welche Häuser es besucht hat. Nach der Schicht macht Dorvomap aus den Screenshots dieser Meldungen die Karte des Tages. Das spart dir als Teamleitung etwa 15 bis 20 Minuten am Tag, je nachdem, wie groß dein Team ist. Gemacht für Door-to-Door-Fundraising in Wien.</p>
-        <p class="einstieg-wahl">
-          <a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
-          <a class="weiter" href="#auswertung">So wertest du den Tag aus</a>
-        </p>
-        <p class="einstieg-notiz">14 Tage kostenlos ausprobieren. Der Knopf öffnet eine E-Mail an uns, die Antwort kommt innerhalb von zwei Tagen.</p>
+        <p class="vorspann">Aus den WhatsApp-Meldungen deines Teams wird nach der Schicht die fertige Tageskarte. Du sparst 15 bis 20 Minuten am Tag.</p>
+        <p class="einstieg-wahl"><a class="knopf gross" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Jetzt kostenlos testen</a></p>
+        <p class="einstieg-notiz">Antwort innerhalb von zwei Tagen. Für Door-to-Door-Teams in Wien.</p>
       </div>
       <figure class="einstieg-bild">
-        <input class="wahl" type="radio" name="ansicht" id="ansicht-start" />
-        <input class="wahl" type="radio" name="ansicht" id="ansicht-ergebnis" checked />
         <div class="geraete">
-          <div class="geraet tablet"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="akku"></i></span><img class="bild-start" src="/bilder/einstieg-tablet-start.webp" srcset="/bilder/einstieg-tablet-start-720.webp 720w, /bilder/einstieg-tablet-start.webp 1440w" sizes="(min-width: 940px) 60vw, 92vw" width="1440" height="900" loading="lazy" alt="Dorvomap am Tablet vor der Auswertung: das Gebiet des Tages und der Knopf „Tag auswerten“." /><img class="bild-ergebnis" src="/bilder/einstieg-tablet.webp" srcset="/bilder/einstieg-tablet-720.webp 720w, /bilder/einstieg-tablet.webp 1440w" sizes="(min-width: 940px) 60vw, 92vw" width="1440" height="900" fetchpriority="high" alt="Dorvomap am Tablet: links die Liste „Bitte kurz prüfen“ mit vier Adressen, rechts die Tageskarte der Josefstadt mit rot eingezeichneten besuchten Häusern." /></div></div></div>
-          <div class="geraet handy"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="insel"></i><i class="akku"></i></span><img class="bild-start" src="/bilder/schritt-1-auswaehlen.webp" width="541" height="1101" loading="lazy" alt="Dorvomap am Handy vor der Auswertung: Startseite mit dem Knopf „Tag auswerten“." /><img class="bild-ergebnis" src="/bilder/schritt-3-pruefen.webp" width="541" height="1101" alt="Dorvomap am Handy: 41 Häuser heute, darunter der Knopf „In WhatsApp teilen“." /><i class="griff" aria-hidden="true"></i></div></div></div>
+          <div class="geraet tablet"><div class="gehaeuse"><div class="schirm"><span class="leiste" aria-hidden="true"><span class="uhr">18:42</span><i class="akku"></i></span><img src="/bilder/einstieg-tablet.webp" srcset="/bilder/einstieg-tablet-720.webp 720w, /bilder/einstieg-tablet.webp 1440w" sizes="(min-width: 940px) 60vw, 92vw" width="1440" height="900" fetchpriority="high" alt="Dorvomap am Tablet: links die Liste „Bitte kurz prüfen“ mit vier Adressen, rechts die Tageskarte der Josefstadt mit rot eingezeichneten besuchten Häusern." /></div></div></div>
         </div>
-        <div class="umschalter">
-          <label for="ansicht-start">Vor der Auswertung</label>
-          <label for="ansicht-ergebnis">Ergebnis</label>
-        </div>
-        <figcaption>Die App am Tablet und am Handy, aufgenommen in einem Testlauf mit Testdaten. Mit den beiden Schaltern wechselst du die Ansicht.</figcaption>
+        <figcaption>Die App am Tablet, aufgenommen in einem Testlauf mit Testdaten.</figcaption>
       </figure>
     </section>
 
-    <section class="wrap rechnung" id="rechnung" aria-labelledby="rechnung-titel">
-      <div class="rechnung-kopf">
-        <p class="stand-zeile">Rechenbeispiel</p>
-        <h2 id="rechnung-titel">Was spart deine Organisation?</h2>
-        <div class="regler">
-          <div><label for="r-tl">Teamleitungen <output id="o-tl" for="r-tl">5</output></label><input id="r-tl" type="range" min="1" max="20" value="5" /></div>
-          <div><label for="r-tage">Einsatztage pro Woche <output id="o-tage" for="r-tage">5</output></label><input id="r-tage" type="range" min="1" max="6" value="5" /></div>
-          <fieldset class="branchen">
-            <legend>Branche</legend>
-            <label><input type="radio" name="r-branche" value="28" checked /><span>Fundraising</span></label>
-            <label><input type="radio" name="r-branche" value="38" /><span>Telekommunikation</span></label>
-            <label><input type="radio" name="r-branche" value="27" /><span>Stromvertrieb</span></label>
-          </fieldset>
-        </div>
+    <section class="wrap karten" id="karten" aria-labelledby="karten-titel">
+      <div class="karten-text">
+        <p class="stand-zeile">Vorher und nachher</p>
+        <h2 id="karten-titel">Was macht Dorvomap aus deinem Karten-Screenshot?</h2>
+        <p>Heute: ein Screenshot mit Grenze, die besuchten Häuser stehen nur im Chat. Mit Dorvomap: eine Karte, auf der alles steht.</p>
+        <ul class="gewinn">
+          <li><b>Kein Haus doppelt.</b> Jedes besuchte Haus mit Hausnummer.</li>
+          <li><b>Nur noch eine Karte.</b> Gassennamen im Bild, kein Google Maps daneben.</li>
+          <li><b>Fertig zum Weitergeben.</b> Datum und Zahl der Häuser für Gruppe und Kampagnenleitung.</li>
+        </ul>
       </div>
-      <div class="rechnung-ergebnis">
-        <div class="ausgabe" aria-live="polite">
-          <p class="stand-zeile">Ersparnis im Monat</p>
-          <p class="ausgabe-gross" id="o-stunden">25 bis 33 Stunden</p>
-          <p>in denen niemand mehr Karten von Hand bemalt</p>
-          <div class="ausgabe-zwei">
-            <div><b id="o-euro">700 bis 930 €</b><span>bei <span id="o-satz">28 €</span> je Teamleiter-Stunde</span></div>
-            <div><b id="o-arbeitstage">3 bis 4</b><span>Arbeitstage zu acht Stunden</span></div>
-          </div>
-        </div>
-        <p class="leise-text klein-text">So wird gerechnet: 15 bis 20 Minuten je Teamleitung und Einsatztag × Einsatztage pro Woche × Teamleitungen × 4 Wochen. Beispiel: Fünf Teamleitungen mit fünf Einsatztagen sparen 25 bis 33 Stunden im Monat. Bei rund 28 € je Stunde im Fundraising sind das 700 bis 930 €, bei rund 38 € in der Telekommunikation 950 bis 1.270 €, bei rund 27 € im Stromvertrieb 680 bis 900 €.</p>
-        <p class="leise-text klein-text">Annahmen, keine Messung: Die Minuten sind eine Einschätzung aus der Erprobung mit einem Team in Wien. Die Stundenkosten sind aus ausgeschriebenen Fixgehältern ohne Provision geschätzt, zuzüglich rund 30 Prozent Dienstgeberabgaben, verteilt auf etwa 1.720 Arbeitsstunden im Jahr. Erprobt ist Dorvomap bisher im Fundraising.</p>
-      </div>
+      <figure class="vorher">
+        <p class="schild">Vorher</p>
+        <a class="zoom" href="/bilder/vorher-screenshot.webp" aria-label="Vorher-Bild vergrößern"><div class="geraet handy"><div class="gehaeuse"><div class="schirm"><img src="/bilder/vorher-screenshot-540.webp" width="540" height="756" loading="lazy" alt="Karten-Screenshot einer Teamleitung: Luftbild der Josefstadt ohne Gassennamen, nur eine von Hand gezogene blaue Grenze." /></div></div></div></a>
+      </figure>
+      <figure class="nachher">
+        <p class="schild gruen">Nachher mit Dorvomap</p>
+        <a class="zoom" href="/bilder/tageskarte-gross.webp" aria-label="Nachher-Bild vergrößern"><div class="ausfuellen">
+          <img class="leer" src="/bilder/tageskarte-leer.webp" srcset="/bilder/tageskarte-leer-720.webp 720w, /bilder/tageskarte-leer.webp 1000w" sizes="(min-width: 940px) 36vw, 92vw" width="1000" height="926" loading="lazy" alt="" aria-hidden="true" />
+          <img class="voll" src="/bilder/tageskarte.webp" srcset="/bilder/tageskarte-720.webp 720w, /bilder/tageskarte.webp 1000w" sizes="(min-width: 940px) 36vw, 92vw" width="1000" height="926" loading="lazy" alt="Tageskarte von Dorvomap für dasselbe Gebiet: Luftbild mit Gassennamen, blaue Grenze, rote Linien mit Hausnummern für 41 besuchte Häuser, Datum und Zahl der Häuser im Bild." />
+        </div></a>
+      </figure>
+      <p class="karten-fuss leise-text klein-text">Nachgestellt mit Testdaten, kein echtes Einsatzgebiet. Zum Vergrößern auf ein Bild tippen. Als Nächstes zeigt Dorvomap auch Neubauten, Gemeindebauten und Studentenheime im Gebiet.</p>
     </section>
 
     <section class="band" id="auswertung" aria-labelledby="auswertung-titel">
       <div class="wrap">
         <div class="band-kopf">
-          <h2 id="auswertung-titel">So wertest du den Tag aus</h2>
+          <h2 id="auswertung-titel">Wie kommst du nach der Schicht zur fertigen Karte?</h2>
           <p>Dein Team ändert nichts. Es schreibt weiter in die Gruppe, welche Häuser es betreten hat. Wenn die Schicht vorbei ist, brauchst du nur dein Handy und ein paar Screenshots.</p>
         </div>
         <div class="fortschritt" aria-hidden="true"></div>
@@ -199,56 +185,10 @@
       </div>
     </section>
 
-    <section class="wrap karten" id="karten" aria-labelledby="karten-titel">
-      <div class="karten-kopf">
-        <h2 id="karten-titel">Was zeigt die Karte von Dorvomap?</h2>
-        <p>Alles in einem Bild: deine Gebietsgrenze, die Gassennamen und jedes besuchte Haus mit Hausnummer. Niemand im Team muss mehr zwischen dem Gebiets-Screenshot und Google Maps hin- und herschauen.</p>
-      </div>
-      <div class="karten-paar">
-        <article class="karten-teil">
-          <figure>
-            <div class="ausfuellen">
-              <img class="leer" src="/bilder/tageskarte-leer.webp" srcset="/bilder/tageskarte-leer-720.webp 720w, /bilder/tageskarte-leer.webp 1000w" sizes="(min-width: 720px) 46vw, 92vw" width="1000" height="926" loading="lazy" alt="" aria-hidden="true" />
-              <img class="voll" src="/bilder/tageskarte.webp" srcset="/bilder/tageskarte-720.webp 720w, /bilder/tageskarte.webp 1000w" sizes="(min-width: 720px) 46vw, 92vw" width="1000" height="926" loading="lazy" alt="Tageskarte vom 19.11.2026: Luftbild der Josefstadt mit Gassennamen und blauer Gebietsgrenze. Rote Linien mit Hausnummern zeigen 41 besuchte Häuser, unten links stehen Datum und Zahl der Häuser." />
-            </div>
-            <figcaption>Tageskarte aus Testdaten: Josefstadt. Die blaue Grenze ist für diese Seite gezeichnet, kein echtes Einsatzgebiet.</figcaption>
-          </figure>
-          <p class="stand-zeile">Nach der Schicht</p>
-          <h3>Die Tageskarte: wo ihr heute wart</h3>
-          <ul class="punkte">
-            <li><strong>Kein Haus doppelt.</strong> Jedes gemeldete Haus steht als Linie entlang der Gasse auf der Karte, mit der Hausnummer daneben. So geht niemand aus Versehen ein zweites Mal hinein.</li>
-            <li><strong>Fertig zum Weitergeben.</strong> Datum und Zahl der Häuser stehen im Bild. Die Karte geht so in die Gruppe und an die Kampagnenleitung, ohne Begleittext.</li>
-            <li><strong>Amtliche Karten, deine Grenze.</strong> Luftbild und Gassennamen kommen von basemap.at, nichts von Google Maps. Die App findet selbst, wo dein Karten-Screenshot in Wien liegt, und übernimmt deine blaue Linie.</li>
-          </ul>
-        </article>
-        <article class="karten-teil">
-          <figure>
-            <div class="karten-rahmen">
-              <img src="/bilder/gebietsinfos.webp" srcset="/bilder/gebietsinfos-720.webp 720w, /bilder/gebietsinfos.webp 1000w" sizes="(min-width: 720px) 46vw, 92vw" width="1000" height="1250" loading="lazy" alt="Luftbild des Sonnwendviertels in Wien: innerhalb der blauen Gebietsgrenze farbig, außerhalb grau. Im Gebiet gelbe Punkte für Neubauten, blau umrandete Gemeindebauten, ein Zeichen für ein Studentenheim und violette Bezirksgrenzen." />
-            </div>
-            <figcaption>Beispiel: Sonnwendviertel, Favoriten. Die blaue Grenze ist für diese Seite gezeichnet, kein echtes Einsatzgebiet.</figcaption>
-          </figure>
-          <p class="stand-zeile">Vor der Schicht · kommt als Nächstes</p>
-          <h3>Die Gebietskarte: was auf euch wartet</h3>
-          <ul class="legende">
-            <li><i class="zeichen neubau"></i>Neubauten seit 2011 <b>108</b></li>
-            <li><i class="zeichen lift"></i>Gemeindebau mit Lift <b>2</b></li>
-            <li><i class="zeichen lift moeglich"></i>Lift möglich <b>5</b></li>
-            <li><i class="zeichen heim"></i>Studentenheime <b>1</b></li>
-          </ul>
-          <ul class="punkte">
-            <li><strong>Gezielt ansteuern.</strong> Sobald dein Karten-Screenshot da ist, zeichnet Dorvomap innerhalb deiner Grenze ein, wo seit 2011 neu gebaut wurde, wo Gemeindebauten und wo Studentenheime stehen. Ihr plant den Tag danach, statt zufällig daran vorbeizugehen.</li>
-            <li><strong>Gut für Neue im Team.</strong> Wer viele Gespräche üben will, sieht auf der Karte, wo viele Wohnungen auf engem Raum liegen.</li>
-            <li><strong>Offene Daten.</strong> Die Angaben kommen von der Statistik Austria und der Stadt Wien. Die Zahlen oben gehören zum Beispielbild; in der Web-App ist diese Karte noch in Arbeit.</li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
     <section class="wrap daten" id="daten" aria-labelledby="daten-titel">
       <div class="daten-kopf">
-        <h2 id="daten-titel">Welche Daten speichert Dorvomap?</h2>
-        <p>Häuser, nicht Personen. Auf den Screenshots stehen Namen und Nachrichten von Kolleginnen und Kollegen, die Dorvomap nie selbst benutzen. Davon bleibt nichts: Die App merkt sich nur, welches Haus an welchem Tag besucht wurde.</p>
+        <h2 id="daten-titel">Dorvomap speichert Häuser, keine Personen.</h2>
+        <p>Niemand im Team wird überwacht. Auf den Screenshots stehen Namen und Nachrichten von Kolleginnen und Kollegen. Davon bleibt nichts: Die App merkt sich nur, welches Haus an welchem Tag besucht wurde.</p>
       </div>
       <div class="zerlegen">
         <div class="meldung" aria-hidden="true">
@@ -262,33 +202,79 @@
         </div>
         <button class="nochmal" type="button" hidden>Nochmal ansehen</button>
       </div>
-      <div class="fristen">
-        <div><b>24 Stunden</b><span>Spätestens dann sind die Screenshots gelöscht, meist gleich nach dem Auswerten.</span></div>
-        <div><b>90 Tage</b><span>Dann werden die Besuche von selbst gelöscht.</span></div>
-        <div><b>DSGVO-konform</b><span>Gespeichert wird nur, was die Karte braucht, gelöscht nach festen Fristen. Der Server steht {{SERVER_ORT}}.</span></div>
+      <div class="grenzen">
+        <div class="ja">
+          <h3>Was Dorvomap macht</h3>
+          <ul>
+            <li>Liest die Adressen aus deinen Screenshots.</li>
+            <li>Zeichnet die besuchten Häuser auf die Karte.</li>
+            <li>Löscht die Screenshots nach dem Auswerten, spätestens nach 24 Stunden.</li>
+            <li>Löscht die Besuche nach 90 Tagen von selbst.</li>
+          </ul>
+        </div>
+        <div class="nein">
+          <h3>Was Dorvomap nicht macht</h3>
+          <ul>
+            <li><b>Mitlesen.</b> Kein Zugang zu eurer WhatsApp-Gruppe.</li>
+            <li><b>Mitzählen.</b> Keine Zahlen pro Person.</li>
+            <li><b>Konten fürs Team.</b> Nur Teamleitungen melden sich an.</li>
+            <li><b>Andere Städte.</b> Derzeit nur Wien.</li>
+          </ul>
+        </div>
       </div>
-      <p class="daten-mehr">Alle Einzelheiten stehen in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+      <p class="daten-mehr">DSGVO-konform, Server {{SERVER_ORT}}. Alle Einzelheiten stehen in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
     </section>
 
-    <section class="wrap grenzen" aria-labelledby="grenzen-titel">
-      <div class="ja">
-        <h2 id="grenzen-titel">Was Dorvomap macht</h2>
-        <ul>
-          <li>Liest die Adressen aus den Screenshots, die du hochlädst.</li>
-          <li>Zeichnet die besuchten Häuser auf die Karte deines Gebiets.</li>
-          <li>Fragt nach, wo es unsicher ist.</li>
-          <li>Gibt ein Bild aus, das zurück in die Gruppe geht.</li>
-        </ul>
+    <section class="wrap rechnung" id="rechnung" aria-labelledby="rechnung-titel">
+      <div class="rechnung-kopf">
+        <p class="stand-zeile">Rechenbeispiel</p>
+        <h2 id="rechnung-titel">Was kostet euch die Karte von Hand?</h2>
+        <div class="regler">
+          <div><label for="r-tl">Teamleitungen <output id="o-tl" for="r-tl">5</output></label><input id="r-tl" type="range" min="1" max="20" value="5" /></div>
+          <div><label for="r-tage">Einsatztage pro Woche <output id="o-tage" for="r-tage">5</output></label><input id="r-tage" type="range" min="1" max="6" value="5" /></div>
+          <fieldset class="branchen">
+            <legend>Branche</legend>
+            <label><input type="radio" name="r-branche" value="28" checked /><span>Fundraising</span></label>
+            <label><input type="radio" name="r-branche" value="38" /><span>Telekommunikation</span></label>
+            <label><input type="radio" name="r-branche" value="27" /><span>Stromvertrieb</span></label>
+          </fieldset>
+        </div>
       </div>
-      <div class="nein">
-        <h2>Was Dorvomap nicht macht</h2>
-        <ul>
-          <li><b>Mitlesen.</b> Es hat keinen Zugang zu eurer WhatsApp-Gruppe. Es sieht nur die Screenshots, die du hochlädst.</li>
-          <li><b>Mitzählen.</b> Es zählt nicht, wer wie viele Häuser gemacht hat.</li>
-          <li><b>Andere Städte.</b> Derzeit funktioniert es nur in Wien, weil die Adressen von der Stadt Wien kommen.</li>
-          <li><b>Konten fürs Team.</b> Zugang haben nur eingeladene Teamleitungen.</li>
-        </ul>
+      <div class="rechnung-ergebnis">
+        <div class="ausgabe" aria-live="polite">
+          <p class="stand-zeile">Ohne Dorvomap, jeden Monat</p>
+          <p class="ausgabe-gross" id="o-stunden">25 bis 33 Stunden</p>
+          <p>sitzen deine Teamleitungen über Karten statt im Feld</p>
+          <div class="ausgabe-zwei">
+            <div><b id="o-euro">700 bis 930 €</b><span>Arbeitszeit, bei <span id="o-satz">28 €</span> je Stunde</span></div>
+            <div><b id="o-arbeitstage">3 bis 4</b><span>Arbeitstage zu acht Stunden</span></div>
+          </div>
+        </div>
+        <p class="rechnung-knopf"><a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">14 Tage kostenlos testen</a></p>
+        <details class="rechenweg">
+          <summary>So wird gerechnet</summary>
+          <p>15 bis 20 Minuten je Teamleitung und Einsatztag × Einsatztage pro Woche × Teamleitungen × 4 Wochen. Beispiel: Fünf Teamleitungen mit fünf Einsatztagen sparen 25 bis 33 Stunden im Monat. Bei rund 28 € je Stunde im Fundraising sind das 700 bis 930 €, bei rund 38 € in der Telekommunikation 950 bis 1.270 €, bei rund 27 € im Stromvertrieb 680 bis 900 €.</p>
+          <p>Annahmen, keine Messung: Die Minuten sind eine Einschätzung aus der Erprobung mit einem Team in Wien. Die Stundenkosten sind aus ausgeschriebenen Fixgehältern ohne Provision geschätzt, zuzüglich rund 30 Prozent Dienstgeberabgaben, verteilt auf etwa 1.720 Arbeitsstunden im Jahr. Erprobt ist Dorvomap bisher im Fundraising.</p>
+        </details>
       </div>
+    </section>
+
+    <section class="wrap dahinter" aria-labelledby="dahinter-titel">
+      <div class="dahinter-raster">
+        <!--PORTRAET--><div class="portraet"><img class="grau" src="/bilder/portraet.jpg" alt="Foto von {{GRUENDER}}" loading="lazy" /><img class="farbe" src="/bilder/portraet.jpg" alt="" aria-hidden="true" loading="lazy" /></div><!--/PORTRAET-->
+        <div class="dahinter-text">
+          <h2 class="stand-zeile" id="dahinter-titel">Wer steht hinter Dorvomap?</h2>
+          <p class="dahinter-satz">„Ein Teamleiter gehört ins Feld. Nicht vor einen Stapel Screenshots.“</p>
+          <p class="dahinter-bio">Ich bin selbst Door-to-Door-Fundraiser in Wien. Dabei habe ich gesehen, wie viel Zeit ein Teamleiter nach jeder Schicht mit dem Bemalen seiner Karte verliert. Diese Zeit braucht er für eigene Gespräche an der Tür, für sein Team und für neue Leute, die eingeschult werden wollen. Dorvomap nimmt ihm genau diese Arbeit ab.</p>
+          <div class="unterschrift"><p><b>{{GRUENDER}}</b><span>Door-to-Door-Fundraiser in Wien · UX- und UI-Gestaltung gelernt 2023</span></p><!--LINKEDIN--> <a class="linkedin" href="{{LINKEDIN}}" rel="me noopener" aria-label="{{GRUENDER}} auf LinkedIn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect class="li-grund" width="24" height="24" rx="6" /><path class="li-zeichen" d="M7.1 9.6H4.5v8.3h2.6zM5.8 5.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 13.2c0-2.5-1.3-3.8-3.2-3.8-1.2 0-2 .6-2.4 1.3V9.6h-2.5v8.3H14v-4.3c0-1.1.5-1.9 1.5-1.9s1.4.7 1.4 1.9v4.3h2.6z" /></svg></a><!--/LINKEDIN--></div>
+        </div>
+      </div>
+      <div class="anfrage" id="anfrage">
+        <div><b>14 Tage kostenlos</b><span>Schreib an <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">{{EMAIL}}</a>. Die Antwort kommt innerhalb von zwei Tagen.</span></div>
+        <div><b>Erreichbar</b><span>Montag, Dienstag, Freitag 8 bis 11 Uhr<br />Mittwoch, Donnerstag 8 bis 17 Uhr</span></div>
+        <a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">14 Tage kostenlos testen</a>
+      </div>
+      <p class="leise-text klein-text stand">Dorvomap wird derzeit bei einem Team in Wien erprobt. Stand dieser Seite: {{STAND}}</p>
     </section>
 
     <section class="wrap fragen" id="fragen" aria-labelledby="fragen-titel">
@@ -332,24 +318,6 @@
         </details>
       </div>
     </section>
-
-    <section class="wrap dahinter" aria-labelledby="dahinter-titel">
-      <div class="dahinter-raster">
-        <!--PORTRAET--><div class="portraet"><img class="grau" src="/bilder/portraet.jpg" alt="Foto von {{GRUENDER}}" loading="lazy" /><img class="farbe" src="/bilder/portraet.jpg" alt="" aria-hidden="true" loading="lazy" /></div><!--/PORTRAET-->
-        <div class="dahinter-text">
-          <h2 class="stand-zeile" id="dahinter-titel">Wer steht hinter Dorvomap?</h2>
-          <p class="dahinter-satz">„Ein Teamleiter gehört ins Feld. Nicht vor einen Stapel Screenshots.“</p>
-          <p class="dahinter-bio">Ich bin selbst Door-to-Door-Fundraiser in Wien. Dabei habe ich gesehen, wie viel Zeit ein Teamleiter nach jeder Schicht mit dem Bemalen seiner Karte verliert. Diese Zeit braucht er für eigene Gespräche an der Tür, für sein Team und für neue Leute, die eingeschult werden wollen. Dorvomap nimmt ihm genau diese Arbeit ab.</p>
-          <div class="unterschrift"><p><b>{{GRUENDER}}</b><span>Door-to-Door-Fundraiser in Wien · UX- und UI-Gestaltung gelernt 2023</span></p><!--LINKEDIN--> <a class="linkedin" href="{{LINKEDIN}}" rel="me noopener" aria-label="{{GRUENDER}} auf LinkedIn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect class="li-grund" width="24" height="24" rx="6" /><path class="li-zeichen" d="M7.1 9.6H4.5v8.3h2.6zM5.8 5.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 13.2c0-2.5-1.3-3.8-3.2-3.8-1.2 0-2 .6-2.4 1.3V9.6h-2.5v8.3H14v-4.3c0-1.1.5-1.9 1.5-1.9s1.4.7 1.4 1.9v4.3h2.6z" /></svg></a><!--/LINKEDIN--></div>
-        </div>
-      </div>
-      <div class="anfrage" id="anfrage">
-        <div><b>14 Tage kostenlos</b><span>Schreib an <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">{{EMAIL}}</a>. Die Antwort kommt innerhalb von zwei Tagen.</span></div>
-        <div><b>Erreichbar</b><span>Montag, Dienstag, Freitag 8 bis 11 Uhr<br />Mittwoch, Donnerstag 8 bis 17 Uhr</span></div>
-        <a class="knopf" href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
-      </div>
-      <p class="leise-text klein-text stand">Dorvomap wird derzeit bei einem Team in Wien erprobt. Stand dieser Seite: {{STAND}}</p>
-    </section>
   </main>
 
   <footer class="fuss">
@@ -364,7 +332,7 @@
         <a href="/#fragen">Fragen</a>
       </nav>
       <nav aria-label="Zugang und Rechtliches">
-        <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Zugang anfragen</a>
+        <a href="mailto:{{EMAIL}}?subject=Zugang%20zu%20Dorvomap">Kostenlos testen</a>
         <a href="https://app.{{DOMAIN}}/">Anmelden</a>
         <a href="/impressum">Impressum</a>
         <a href="/datenschutz">Datenschutz</a>

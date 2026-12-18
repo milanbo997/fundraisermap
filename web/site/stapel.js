@@ -33,15 +33,15 @@ if (abschnitte.length > 1 && !ruhig.matches) {
       y += a.offsetHeight;
     }
     const max = document.documentElement.scrollHeight - innerHeight;
-    // winzige Schritte weglassen: Punkte, die weniger als gut ein Drittel Fenster vom vorigen entfernt sind
+    // winzige Schritte weglassen: Punkte, die weniger als ein Siebtel Fenster vom vorigen entfernt sind
     const sortiert = [...new Set(punkte.map((p) => Math.round(Math.min(Math.max(p, 0), max))))].sort((a, b) => a - b);
-    return sortiert.filter((p, i) => i === 0 || p - sortiert[i - 1] >= sicht * 0.35);
+    return sortiert.filter((p, i) => i === 0 || p - sortiert[i - 1] >= sicht * 0.15);
   };
 
   const maus = matchMedia('(pointer: fine) and (min-width: 940px)');
   let gesperrt = false, letzter = 0;
   addEventListener('wheel', (e) => {
-    if (!maus.matches || e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    if (!maus.matches || document.querySelector('dialog[open]') || e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
     const jetzt = performance.now();
     if (gesperrt) { letzter = jetzt; e.preventDefault(); return; } // Nachlauf vom Trackpad schlucken, bis Ruhe ist
     const punkte = haltepunkte(), y = scrollY;
