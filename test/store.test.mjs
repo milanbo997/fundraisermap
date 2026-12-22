@@ -83,3 +83,26 @@ test('a damaged data file: the newest daily backup is loaded', async () => {
   assert.equal(s.data.visits.length, 2);
   assert.ok(fs.existsSync(s.recovered));
 });
+
+test('a damaged data file: the loaded backup is still there at the next start, without any change in between', async () => {
+  const fs = await import('node:fs');
+  const dir = mkdtempSync(path.join(tmpdir(), 'fm-g-'));
+  fs.mkdirSync(path.join(dir, 'backups'));
+  fs.writeFileSync(path.join(dir, 'backups', 'data-2026-12-10.json'), JSON.stringify({ maps: [], visits: [{ id: '1', date: '2026-12-01', label: 'A 1' }] }));
+  fs.writeFileSync(path.join(dir, 'backups', 'data-2026-12-11.json'), 'null'); // no data: passed over
+  fs.writeFileSync(path.join(dir, 'data.json'), '{"visits": [ kaputt');
+  assert.equal(new Store(dir, fakeSafe).restoredFrom, '2026-12-10');
+  const next = new Store(dir, fakeSafe);
+  assert.equal(next.data.visits.length, 1);
+  assert.equal(next.recovered, undefined);
+});
+
+test('a visit moved to a day on which the house is already entered does not count twice', () => {
+  const s = new Store(mkdtempSync(path.join(tmpdir(), 'fm-h-')), fakeSafe);
+  s.addVisits([{ date: '2026-12-01', label: 'A 1' }, { date: '2026-12-02', label: 'a 1' }, { date: '2026-12-02', label: 'B 2' }]);
+  const [first, , b] = s.data.visits;
+  s.updateVisit(first.id, { date: '2026-12-02' });
+  assert.equal(s.data.visits.filter((v) => v.date === '2026-12-02').length, 2);
+  s.updateVisit(b.id, { date: '2026-12-03' });
+  assert.equal(b.date, '2026-12-03');
+});

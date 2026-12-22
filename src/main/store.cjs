@@ -25,6 +25,15 @@ function migrate(data, target = DATA_VERSION, steps = MIGRATIONS) {
   return data;
 }
 
+/** A data file (or a backup of one) as the app needs it: all parts there, today's layout. Throws if it is none. */
+function fromFile(raw, needed = ['visits']) {
+  if (!raw || needed.some((k) => !Array.isArray(raw[k]))) throw new Error('not a data file');
+  const data = { ...EMPTY(), ...migrate(raw) };
+  for (const k of ['maps', 'visits', 'drawings']) if (!Array.isArray(data[k])) data[k] = [];
+  data.settings = { ...EMPTY().settings, ...data.settings };
+  return data;
+}
+
 const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 const EMPTY = () => ({ version: DATA_VERSION, settings: { myName: 'Ich', displayMode: 'lines' }, maps: [], visits: [], drawings: [] });
@@ -137,10 +146,9 @@ class Store {
     try {
       if (text === null) throw new Error('unreadable');
       const raw = JSON.parse(text);
-      if (!Array.isArray(raw?.maps) || !Array.isArray(raw.visits)) throw new Error('not a data file');
       let data;
       try {
-        data = { ...EMPTY(), ...migrate(raw) };
+        data = fromFile(raw, ['maps', 'visits']);
       } catch (err) {
         if (!err.newer) throw err;
         // Written by a newer app version (e.g. after going back to an old installer): the file is whole,
@@ -148,8 +156,6 @@ class Store {
         this.newer = err.newer;
         return EMPTY();
       }
-      if (!Array.isArray(data.drawings)) data.drawings = [];
-      data.settings = { ...EMPTY().settings, ...data.settings };
       // until 0.6 the area cache also held the council housing polygons; they ship with the app now
       for (const entry of Object.values(data.layercache || {})) delete entry?.data?.councilHousing;
       return data;
@@ -162,9 +168,11 @@ class Store {
       try {
         for (const f of fs.readdirSync(this.backupDir).filter((x) => /^data-\d{4}-\d{2}-\d{2}\.json$/.test(x)).sort().reverse()) {
           try {
-            const data = { ...EMPTY(), ...JSON.parse(fs.readFileSync(path.join(this.backupDir, f), 'utf8')) };
-            data.settings = { ...EMPTY().settings, ...data.settings };
+            const data = fromFile(JSON.parse(fs.readFileSync(path.join(this.backupDir, f), 'utf8')));
             this.restoredFrom = f.slice(5, 15);
+            // Written down at once: the damaged file has been moved away, so without this the next start
+            // would find no data at all if nothing was changed until then.
+            try { writeAtomic(this.file, JSON.stringify(data, null, 1)); } catch { /* disk full: the next change tries again */ }
             return data;
           } catch { /* try an older one */ }
         }
@@ -277,7 +285,17 @@ class Store {
   updateVisit(id, patch) {
     const v = this.data.visits.find((x) => x.id === id);
     if (!v) throw new Error('Besuch nicht gefunden');
-    if (/^\d{4}-\d{2}-\d{2}$/.test(patch.date || '')) v.date = patch.date;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(patch.date || '') && patch.date !== v.date) {
+      // the same house is already entered for that day: one entry stays, as when entering it twice
+      const same = (x) => x !== v && x.date === patch.date && String(x.label).toLowerCase() === String(v.label).toLowerCase();
+      const twin = this.data.visits.find(same);
+      if (twin) {
+        this.data.visits = this.data.visits.filter((x) => x !== v);
+        this.save();
+        return twin;
+      }
+      v.date = patch.date;
+    }
     this.save();
     return v;
   }

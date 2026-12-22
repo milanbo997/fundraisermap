@@ -23,6 +23,8 @@ export class TileCache {
   get(z, x, y) {
     const key = `${this.layer}/${z}/${x}/${y}`;
     let entry = this.cache.get(key);
+    // given up after three tries: asked again after a minute (e.g. the PC was offline for a while)
+    if (entry?.failed && Date.now() - entry.failedAt > 60000) { this.cache.delete(key); entry = null; }
     if (!entry) {
       const img = new Image();
       img.crossOrigin = 'anonymous';
@@ -31,6 +33,7 @@ export class TileCache {
         img.onload = () => { entry.ready = true; this.tries.delete(key); this.onLoad(); resolve(); };
         img.onerror = () => {
           entry.failed = true;
+          entry.failedAt = Date.now();
           resolve();
           // a short gap in the connection must not leave a hole until the app is restarted:
           // forget the tile after a moment, the next drawing asks for it again (three times at most)
@@ -135,8 +138,11 @@ export function drawScene(ctx, v, layers) {
     // ... but the area the team leader marked keeps its colours; only what lies outside is grey
     const areas = layers.grey ? (layers.colourAreas || []).filter((a) => a?.mask && a.affine) : [];
     if (areas.length) {
-      const [col, cut] = scratchPair(v.w, v.h);
+      // as many pixels as the screen has (Windows at 150 %, Retina), else this part would be blurred
+      const k = ctx.getTransform().a || 1;
+      const [col, cut] = scratchPair(Math.ceil(v.w * k), Math.ceil(v.h * k));
       const cc = col.getContext('2d'), mc = cut.getContext('2d');
+      for (const c of [cc, mc]) c.setTransform(k, 0, 0, k, 0, 0);
       cc.globalCompositeOperation = 'source-over';
       cc.clearRect(0, 0, v.w, v.h);
       ground(cc, false);
@@ -151,15 +157,15 @@ export function drawScene(ctx, v, layers) {
         mc.restore();
       }
       cc.globalCompositeOperation = 'destination-in';
-      cc.drawImage(cut, 0, 0);
+      cc.drawImage(cut, 0, 0, cut.width / k, cut.height / k);
       cc.globalCompositeOperation = 'source-over';
-      ctx.drawImage(col, 0, 0);
+      ctx.drawImage(col, 0, 0, col.width / k, col.height / k);
     }
   }
 
   // 2) the team leader's screenshots, warped into place
   for (const m of layers.project ? [] : layers.maps || []) {
-    if (!m.img || !m.affine) continue;
+    if (!m.img?.naturalWidth || !m.affine) continue; // not loaded yet: it is drawn as soon as it is
     const [a, b, c, d, e, f] = m.affine;
     // screen = S(merc(px)):  sx = (X - cx)/res + w/2 ; sy = (cy - Y)/res + h/2
     const r = v.res;
@@ -608,7 +614,7 @@ export async function renderDetailMap({ ortho, overlay, map, visits = [], drawin
 function drawLegend(ctx, { rows, title, mode, s, x, bottom, extraRows = [] }) {
   const pad = 14 * s, lh = 28 * s;
   const font = (px, bold) => `${bold ? '600 ' : ''}${Math.round(px * s)}px "Inter Tight", "Segoe UI", system-ui, sans-serif`;
-  const label = (r) => `${fmtDate(r.date)} · ${r.n} Häuser${r.drawn ? ` + ${r.drawn} von Hand` : ''}`;
+  const label = (r) => `${fmtDate(r.date)} · ${r.n} ${r.n === 1 ? 'Haus' : 'Häuser'}${r.drawn ? ` + ${r.drawn} von Hand` : ''}`;
   ctx.save();
   ctx.font = font(20, true);
   const titleW = ctx.measureText(title || '').width;

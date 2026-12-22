@@ -20,8 +20,10 @@ function setStep(step, state, msg = '') {
 
 export const enrichDialogOpen = () => !$('#enrichModal').hidden;
 
+let dateSetOn = null; // the day on which the user last chose the date himself
 export function openEnrichDialog() {
-  if (!$('#enrichDate').value) $('#enrichDate').value = today();
+  // left open over night: the date is today again
+  if (!$('#enrichDate').value || (dateSetOn !== today() && !st.busy && !st.result)) $('#enrichDate').value = today();
   if (!st.busy) show(st.result ? 'result' : 'input');
   showDialog($('#enrichModal'));
 }
@@ -60,8 +62,13 @@ export async function enrichFromDataUrl(dataUrl) {
 export function setupEnrichDialog(fm, enrich) {
   st.enrich = enrich;
   $('#btnEnrich').addEventListener('click', openEnrichDialog);
+  $('#enrichDate').addEventListener('change', () => { dateSetOn = today(); });
   $('#btnEnrichClose').addEventListener('click', () => hideDialog($('#enrichModal')));
-  $('#btnEnrichAgain').addEventListener('click', () => { st.result = null; show('input'); });
+  $('#btnEnrichAgain').addEventListener('click', () => {
+    st.result = null;
+    if (dateSetOn !== today()) $('#enrichDate').value = today();
+    show('input');
+  });
   onClick($('#btnEnrichPaste'), async () => {
     const dataUrl = await fm.readClipboardImage();
     if (!dataUrl) throw new Error('In der Zwischenablage ist kein Bild. In WhatsApp das Bild öffnen, Rechtsklick → Kopieren.');

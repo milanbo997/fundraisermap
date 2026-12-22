@@ -48,3 +48,27 @@ test('a missing cell that cannot be loaded gives an error, the rest is kept', as
   assert.equal(r.errors.length, 1);
   assert.ok(Array.isArray(r.councilHousing) && Array.isArray(r.dorms));
 });
+
+test('buildings that could not be asked for: the cell is asked for again, and a complete older answer stays', async () => {
+  const { PNG } = createRequire(import.meta.url)('pngjs');
+  const png = new PNG({ width: 40, height: 40 });
+  for (const at of [210, 830]) png.data.set([255, 0, 0, 255], at * 4); // two dots
+  const map = PNG.sync.write(png);
+  const net = async (url) => {
+    if (url.includes('GetMap')) return { ok: true, arrayBuffer: async () => map };
+    throw new Error('offline');
+  };
+  const tiny = [16.4001, 48.2501, 16.4002, 48.2502]; // one cell
+  assert.equal(cellsOf(tiny).length, 1);
+  const cache = {};
+  const r = await areaLayers(net, tiny, cache);
+  assert.equal(r.errors.length, 1); // said so
+  assert.equal(Object.values(cache)[0].at, 0); // not kept as complete for a month
+  const [key] = Object.keys(cache);
+  const complete = { at: Date.now(), data: { newBuildings: [{ lon: 16.40015, lat: 48.25015 }] } };
+  const kept = { [key]: complete };
+  const again = await areaLayers(net, tiny, kept, { force: true });
+  assert.equal(again.errors.length, 1);
+  assert.equal(kept[key], complete);
+  assert.equal(again.newBuildings.length, 1);
+});

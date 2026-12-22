@@ -17,7 +17,14 @@ async function query(fetchFn, address, attempt = 1) {
   }
 }
 
+const house = (s) => String(s).replace(/\/.*$/, '').replace(/\s+/g, ''); // without staircase: "24A/1" -> "24A"
 const firstNumber = (s) => (String(s).match(/\d+/) || [''])[0];
+/** "31a" is another house than "31": the service answers with 31 if it does not know 31a. */
+const letterMissing = (asked, got) => {
+  const letter = (/^\s*\d+\s*([a-z])\s*$/i.exec(String(asked)) || [])[1];
+  // "18a" -> "18-24": the whole block, 18a is part of it
+  return !!letter && /^\d+[a-z]?$/i.test(house(got)) && !house(got).toLowerCase().endsWith(letter.toLowerCase());
+};
 
 function pick(features, acceptable = () => true) {
   const withNumber = features.filter((f) => f.properties?.StreetNumber && f.geometry?.coordinates);
@@ -119,7 +126,8 @@ function describe(hit, street, number, far) {
   const p = hit.properties;
   const [lon, lat] = hit.geometry.coordinates;
   // Ranking >= 1 means the service only found a neighbouring house number.
-  const exact = !far && firstNumber(p.StreetNumber) === firstNumber(number) && Number(p.Ranking ?? 0) < 1;
+  // (`far` says something else: the house exists, but not in the working area.)
+  const exact = firstNumber(p.StreetNumber) === firstNumber(number) && Number(p.Ranking ?? 0) < 1 && !letterMissing(number, p.StreetNumber);
   return {
     ok: true,
     label: `${p.StreetName} ${String(p.StreetNumber).replace(/\/.*$/, '')}`,

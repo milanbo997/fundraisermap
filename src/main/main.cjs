@@ -206,6 +206,7 @@ const update = { state: 'idle', version: null, percent: 0, error: null };
 const MANUAL_UPDATES = process.platform === 'darwin';
 const RELEASES_URL = 'https://github.com/milanbo997/fundraisermap/releases/latest';
 let autoUpdater = null;
+let downloaded = null; // version that is loaded and waits for the restart
 
 function sendUpdate() {
   if (win && !win.isDestroyed()) win.webContents.send('update:status', { ...update, current: app.getVersion() });
@@ -222,22 +223,28 @@ function setupUpdates() {
   ({ autoUpdater } = require('electron-updater'));
   autoUpdater.autoDownload = !MANUAL_UPDATES; // download in the background ...
   autoUpdater.autoInstallOnAppQuit = !MANUAL_UPDATES; // ... and install when the app is closed, if not restarted earlier
-  autoUpdater.on('checking-for-update', () => { update.state = 'checking'; sendUpdate(); });
-  autoUpdater.on('update-not-available', () => { update.state = 'current'; update.error = null; sendUpdate(); });
+  // The app looks again every few hours. A loaded update stays offered meanwhile, also if that check
+  // fails (PC offline).
+  const stillReady = () => { if (!downloaded) return false; update.state = 'ready'; update.version = downloaded; update.error = null; sendUpdate(); return true; };
+  autoUpdater.on('checking-for-update', () => { if (stillReady()) return; update.state = 'checking'; sendUpdate(); });
+  autoUpdater.on('update-not-available', () => { if (stillReady()) return; update.state = 'current'; update.error = null; sendUpdate(); });
   autoUpdater.on('update-available', (info) => {
+    if (info.version === downloaded && stillReady()) return;
+    downloaded = null; // a newer one replaces it
     update.state = MANUAL_UPDATES ? 'available' : 'downloading';
     update.version = info.version;
     update.percent = 0;
     sendUpdate();
   });
-  autoUpdater.on('download-progress', (p) => { update.percent = Math.round(p.percent); sendUpdate(); });
+  autoUpdater.on('download-progress', (p) => { if (downloaded) return; update.percent = Math.round(p.percent); sendUpdate(); });
   autoUpdater.on('update-downloaded', (info) => {
     // a copy of the data as it was before the new version touches it
     store.backupBefore(`${app.getVersion()}-auf-${info.version}`);
     log.write('update', `${info.version} geladen`);
-    update.state = 'ready'; update.version = info.version; sendUpdate();
+    downloaded = info.version;
+    stillReady();
   });
-  autoUpdater.on('error', (err) => { log.write('update-fehler', log.describe(err)); update.state = 'error'; update.error = String(err?.message || err).split('\n')[0].slice(0, 200); sendUpdate(); });
+  autoUpdater.on('error', (err) => { log.write('update-fehler', log.describe(err)); if (stillReady()) return; update.state = 'error'; update.error = String(err?.message || err).split('\n')[0].slice(0, 200); sendUpdate(); });
   setTimeout(checkForUpdates, 5000);
   setInterval(checkForUpdates, 4 * 60 * 60 * 1000);
   // Running in the tray, the app is hardly ever closed: install a ready update when nobody uses the PC
@@ -408,8 +415,10 @@ function registerIpc() {
     let ctx = {};
     if (Array.isArray(center)) {
       const key = center.map((c) => c.toFixed(2)).join(',');
+      // around the middle of that square, not around whoever asked first: the list is used for all of it
+      const middle = center.map((c) => Number(c.toFixed(2)));
       // asked once per area, also when several requests come in at the same time
-      if (!areaNames.has(key)) areaNames.set(key, streetNamesAround(fetchNet, center).catch(() => { areaNames.delete(key); return []; }));
+      if (!areaNames.has(key)) areaNames.set(key, streetNamesAround(fetchNet, middle).catch(() => { areaNames.delete(key); return []; }));
       ctx = { center, names: await areaNames.get(key) };
     }
     const results = await geocodeAll(fetchNet, items, store.data.geocache, ctx);

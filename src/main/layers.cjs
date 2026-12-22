@@ -78,6 +78,7 @@ async function newBuildings(fetchFn, [minLon, minLat, maxLon, maxLat]) {
     }
   }
   const found = new Map();
+  let unanswered = 0;
   // one small feature query per dot (the service allows up to 10 results per query), four at a time
   let next = 0;
   const worker = async () => {
@@ -87,7 +88,7 @@ async function newBuildings(fetchFn, [minLon, minLat, maxLon, maxLat]) {
       service: 'WMS', version: '1.3.0', request: 'GetFeatureInfo', layers: 'GWR_NEUERRICHTUNGEN', query_layers: 'GWR_NEUERRICHTUNGEN',
       crs: 'EPSG:3857', bbox, width: String(w), height: String(h), i: String(Math.round(d.x)), j: String(Math.round(d.y)),
       info_format: 'application/json', feature_count: '10', buffer: '8',
-    })}`).catch(() => null);
+    })}`).catch(() => { unanswered++; return null; });
     for (const f of info?.features || []) {
       const p = f.properties || {};
       if (found.has(f.id) || !f.geometry?.coordinates) continue;
@@ -105,7 +106,7 @@ async function newBuildings(fetchFn, [minLon, minLat, maxLon, maxLat]) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(4, dots.length) }, worker));
-  return [...found.values()];
+  return { found: [...found.values()], unanswered };
 }
 
 /** Only finished residential buildings are of interest for door-to-door work. */
@@ -162,9 +163,14 @@ function loadCell(fetchFn, cell, cache) {
   const key = cellKey(cell);
   if (!loading.has(key)) {
     const box = cellBox(cell);
-    const run = newBuildings(fetchFn, box).then((found) => {
+    const run = newBuildings(fetchFn, box).then(({ found, unanswered }) => {
+      // Some buildings could not be asked for: what was found is shown, but the cell counts as old, so
+      // it is asked for again (kept as complete, they would be missing for a month). A complete older
+      // answer is better than half a new one.
+      if (unanswered && cache[key]?.data?.newBuildings) throw new Error(`${unanswered} Gebäude konnten nicht abgefragt werden`);
       const inside = found.filter((b) => b.lon >= box[0] && b.lon < box[2] && b.lat >= box[1] && b.lat < box[3]);
-      cache[key] = { at: Date.now(), data: { newBuildings: inside.filter(isRelevantNewBuilding).map(({ id: _id, ...b }) => b) } };
+      cache[key] = { at: unanswered ? 0 : Date.now(), data: { newBuildings: inside.filter(isRelevantNewBuilding).map(({ id: _id, ...b }) => b) } };
+      if (unanswered) throw new Error(`${unanswered} Gebäude konnten nicht abgefragt werden`);
       return cache[key];
     }).finally(() => loading.delete(key));
     loading.set(key, run);
@@ -198,7 +204,7 @@ async function areaLayers(fetchFn, bbox, cache = {}, { force = false, onRefreshe
   const errors = [];
   let failed = 0;
   await inParallel(missing, 2, (c) => loadCell(fetchFn, c, cache).catch((e) => { failed++; if (!errors.length) errors.push(`Neubauten: ${e.message}`); }));
-  if (failed && failed < missing.length) errors[0] = `Neubauten: ${failed} von ${cells.length} Teilgebieten konnten nicht geladen werden`;
+  if (failed && failed < missing.length) errors[0] = `Neubauten: ${failed} von ${cells.length} Teilgebieten konnten nicht vollständig geladen werden`;
   if (stale.length) {
     // last month's buildings now, this month's from the next time on
     inParallel(stale, 1, (c) => loadCell(fetchFn, c, cache).catch(() => {})).then(() => onRefreshed?.());

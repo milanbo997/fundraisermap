@@ -50,3 +50,20 @@ test('street lines: an empty answer is not kept for good', async () => {
   assert.deepEqual(await streetLines(fetchFn, ['Testgasse'], cache), { testgasse: [] });
   assert.deepEqual(cache, {});
 });
+
+test('far away does not mean that the house number is unknown', async () => {
+  const s = service({ 'Lange Gasse 5': [feature('Lange Gasse', '5', 16.50, 48.30)] });
+  const [r] = await geocodeAll(s.fetchFn, [{ street: 'Lange Gasse', number: '5' }], {}, { center: [16.35, 48.21], names: ['Lange Gasse'] });
+  assert.equal(r.far, true);
+  assert.equal(r.exact, true);
+});
+
+test('31a is not taken for 31, but found in a block and with its staircase', async () => {
+  const s = service({
+    'Lange Gasse 31a': [{ ...feature('Lange Gasse', '31', 16.35, 48.21), properties: { StreetName: 'Lange Gasse', StreetNumber: '31', Adresse: 'Lange Gasse 31', Ranking: 1e-8 } }],
+    'Lange Gasse 18a': [feature('Lange Gasse', '18-24', 16.35, 48.21)],
+    'Lange Gasse 5a': [feature('Lange Gasse', '5A/1', 16.35, 48.21)],
+  });
+  const got = await geocodeAll(s.fetchFn, ['31a', '18a', '5a'].map((number) => ({ street: 'Lange Gasse', number })));
+  assert.deepEqual(got.map((r) => r.exact), [false, true, true]);
+});

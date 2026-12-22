@@ -15,7 +15,7 @@ const screenToShot = (v, [sx, sy]) => [v.cx + (sx - v.w / 2) * v.res, v.cy + (sy
 function panZoom(cv, { get, set, onClick, yDown }) {
   const ySign = yDown ? -1 : 1;
   let d = null;
-  cv.addEventListener('pointerdown', (e) => { d = { x: e.clientX, y: e.clientY, moved: false, v: get() }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; d = { x: e.clientX, y: e.clientY, moved: false, v: get() }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', (e) => {
     if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;

@@ -14,6 +14,7 @@ import { setupEnrichDialog, enrichDialogOpen, enrichFromDataUrl } from './enrich
 import { setupAutomationSettings } from './automation-settings.mjs';
 import { setupUpdates } from './updates.mjs';
 import { DISTRICTS, districtAt, districtFromText } from '../core/districts.mjs';
+import { dayFromName, dayOfFile, timeOfFile } from '../core/filedates.mjs';
 
 const fm = window.fm;
 
@@ -50,6 +51,7 @@ const ui = {
   showEx: { new: true, dorm: true, council: true, maybe: true },
 };
 
+const houses = (n) => `${n} ${n === 1 ? 'Haus' : 'Häuser'}`;
 const byDateAsc = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 
 // ---------------------------------------------------------------- colour scheme
@@ -111,7 +113,10 @@ function loadHiddenDays() {
 async function saveHiddenDays() {
   const m = selectedMap();
   const hiddenDays = [...ui.hiddenDays].sort();
-  if (m) m.hiddenDays = (await fm.updateMap(m.id, { hiddenDays })).hiddenDays;
+  if (!m) return;
+  await fm.updateMap(m.id, { hiddenDays });
+  const now = mapById(m.id); // `state` may have been loaded anew meanwhile
+  if (now) now.hiddenDays = hiddenDays;
 }
 
 function inDayFilter(date) {
@@ -542,8 +547,10 @@ async function deleteSelected() {
 
 // ---------------------------------------------------------------- drawing a street by hand
 async function streetsForDrawing() {
-  const [lon, lat] = toLonLat([view.cx, view.cy]);
-  const key = `${lon.toFixed(2)},${lat.toFixed(2)}`;
+  // Asked for around the middle of a small square, so that the list fits wherever in it the view is
+  // (rounded any coarser, streets at the edge of the view were missing).
+  const [lon, lat] = toLonLat([view.cx, view.cy]).map((c) => Math.round(c * 200) / 200);
+  const key = `${lon.toFixed(3)},${lat.toFixed(3)}`;
   if (!areaStreets.has(key)) {
     const raw = await fm.streetsAround([lon, lat]).catch(() => []);
     if (!raw.length) return []; // offline: draw freely, and ask again next time
@@ -814,15 +821,16 @@ async function selectMap(id, { followDate = true } = {}) {
 
 /** Saves a change of a map (by id, so a change of selection meanwhile does no harm). */
 async function patchMap(id, patch) {
-  const m = mapById(id);
+  if (!mapById(id)) return;
+  const saved = await fm.updateMap(id, patch);
+  const m = mapById(id); // looked up again: `state` may have been loaded anew meanwhile
   if (!m) return;
-  Object.assign(m, await fm.updateMap(id, patch));
+  Object.assign(m, saved);
   if ('crop' in patch || 'affine' in patch) {
     areas.delete(id); // the working area depends on crop and placement
     areaMasks.delete(id);
     if (id === ui.selectedMapId) {
-      if ('affine' in patch) loadExtras(true); else computeExShown();
-      renderInfoCard();
+      loadExtras({ again: true }); // the section may reach further now
     }
   }
   renderMapList();
@@ -856,24 +864,7 @@ async function addAndPlaceMap(dataUrl, date = today()) {
   await runAutoGeoref(m);
 }
 
-/** The day a picture file is from: from its name ("WhatsApp Image 2026-11-19 at 08.15.32.jpeg",
- *  "IMG-20261119-WA0003.jpg", "Screenshot 2026-11-19 …"), else from when the file was saved. */
-function dateOfFile(f) {
-  const n = f.name || '';
-  const m = n.match(/(20\d\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  return f.lastModified ? new Date(f.lastModified).toLocaleDateString('sv-SE') : today();
-}
-
-/** The time a picture file was taken: from its name ("WhatsApp Image 2026-11-19 at 08.15.32",
- *  "IMG_20261119_191508.jpg", "PXL_20261119_181508123.jpg"), else from when the file was saved.
- *  Used for photos of house number plates, which show no chat time. */
-function timeOfFile(f) {
-  const n = f.name || '';
-  const m = n.match(/20\d\d[-_.]?\d\d[-_.]?\d\d(?:\s*at\s*|[ _T-])([01]\d|2[0-3])[.:_-]?([0-5]\d)/i);
-  if (m) return `${m[1]}:${m[2]}`;
-  return f.lastModified ? new Date(f.lastModified).toTimeString().slice(0, 5) : '';
-}
+const dateOfFile = (f) => dayOfFile(f) || today();
 const nowTime = () => new Date().toTimeString().slice(0, 5);
 
 /** Several screenshots at once (dragged in or chosen): all go into the list right away, each with the
@@ -1125,10 +1116,12 @@ function renderInfoCard() {
   $('#btnInfoCopy').disabled = !sh;
 }
 
-async function loadExtras(force = false) {
+/** Loads the area info of the selected map. `again`: also if it is there already (the map was placed
+ *  anew); `force`: fetch everything anew from Statistik Austria instead of using what is stored. */
+async function loadExtras({ again = false, force = false } = {}) {
   const m = selectedMap();
   if (!m?.affine) { ui.extras = { mapId: null, data: null, loading: false, error: null }; ui.exShown = null; renderInfoCard(); redraw(); return; }
-  if (!force && ui.extras.mapId === m.id && (ui.extras.data || ui.extras.loading)) return;
+  if (!again && !force && ui.extras.mapId === m.id && (ui.extras.data || ui.extras.loading)) return;
   const [x0, y0, x1, y1] = m.crop;
   const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => toLonLat(applyAffine(m.affine, p)));
   const lons = corners.map((c) => c[0]), lats = corners.map((c) => c[1]);
@@ -1155,7 +1148,7 @@ async function loadExtras(force = false) {
 for (const [id, key] of [['#exNew', 'new'], ['#exDorm', 'dorm'], ['#exCouncil', 'council'], ['#exMaybe', 'maybe']]) {
   $(id).addEventListener('change', (e) => { ui.showEx[key] = e.target.checked; computeExShown(); renderInfoCard(); redraw(); });
 }
-$('#btnInfoReload').addEventListener('click', () => loadExtras(true));
+$('#btnInfoReload').addEventListener('click', () => loadExtras({ force: true }));
 
 function extraLegendRows(sh) {
   if (!sh) return [];
@@ -1228,7 +1221,7 @@ function renderLegend() {
     mark.style.background = shown ? colors.get(date) : 'var(--line-strong)';
     const box = el('input', { type: 'checkbox', checked: shown });
     box.addEventListener('change', () => setDayShown(date, box.checked));
-    return el('label', { class: `check day${shown ? '' : ' off'}` }, box, mark, el('span', {}, fmtDate(date)), el('span', { class: 'count' }, `${n} Häuser${k ? ` + ${k} von Hand` : ''}`));
+    return el('label', { class: `check day${shown ? '' : ' off'}` }, box, mark, el('span', {}, fmtDate(date)), el('span', { class: 'count' }, `${houses(n)}${k ? ` + ${k} von Hand` : ''}`));
   });
   const m = selectedMap();
   const elsewhere = placedVisits().length - areaVisits().length;
@@ -1240,7 +1233,7 @@ function renderLegend() {
   setChildren($('#legend'),
     rows.length ? rows : el('div', { class: 'none' }, m?.affine && ui.areaOnly ? 'Noch keine Besuche in diesem Gebiet.' : 'Noch keine Besuche.'),
     rows.length && hidden === days.length ? el('div', { class: 'none' }, 'Kein Tag angehakt – auf der Karte ist nichts eingezeichnet.') : null,
-    elsewhere > 0 && ui.areaOnly && m?.affine ? el('div', { class: 'none' }, `${elsewhere} Häuser aus anderen Gebieten sind ausgeblendet.`) : null);
+    elsewhere > 0 && ui.areaOnly && m?.affine ? el('div', { class: 'none' }, `${houses(elsewhere)} aus anderen Gebieten ${elsewhere === 1 ? 'ist' : 'sind'} ausgeblendet.`) : null);
 }
 
 async function setDayShown(date, shown) {
@@ -1453,6 +1446,8 @@ function renderPhone({ jump = false } = {}) {
     ]);
   }
 }
+/** Who wrote a message, as the check list names the person. */
+const senderOf = (m) => (m.is_me ? state.settings.myName || 'Ich' : String(m.sender ?? '').replace(/^~\s*/, '').trim());
 /** One read screenshot as a chat: date lines and speech bubbles (name, quoted message, text, time). */
 function chatOf(shot, i) {
   const seen = new Set(); // the pieces of a long screenshot overlap
@@ -1460,8 +1455,9 @@ function chatOf(shot, i) {
   let lastDate = null;
   for (const m of shot.batches.flat()) {
     const k = `${normTime(m.time)}|${normalizeText(m.text || '')}`;
-    if (seen.has(k)) continue;
-    seen.add(k);
+    const once = `${k}|${senderOf(m)}|${normalizeText(m.quote?.text || '')}`; // two people may write the same in one minute
+    if (seen.has(once)) continue;
+    seen.add(once);
     if (m.date_label && m.date_label !== lastDate) { lastDate = m.date_label; items.push(el('div', { class: 'bub-date' }, m.date_label)); }
     const bub = el('div', { class: `bub${m.is_me ? ' me' : ''}` },
       !m.is_me && m.sender ? el('b', {}, m.sender) : null,
@@ -1470,6 +1466,7 @@ function chatOf(shot, i) {
       el('span', {}, m.text || ''),
       m.time ? el('time', {}, m.time) : null);
     bub.dataset.k = k;
+    bub.dataset.p = senderOf(m);
     bub.dataset.t = normalizeText(m.text || '');
     items.push(bub);
   }
@@ -1481,7 +1478,7 @@ function markBubble() {
   const text = row ? normalizeText(row.text || '') : null;
   const k = row ? `${normTime(row.time)}|${text}` : null;
   const all = [...$('#phoneList').querySelectorAll('.bub')];
-  const hit = row ? all.find((b) => b.dataset.k === k) || all.find((b) => b.dataset.t === text) || null : null;
+  const hit = row ? all.find((b) => b.dataset.k === k && b.dataset.p === row.person) || all.find((b) => b.dataset.k === k) || all.find((b) => b.dataset.t === text) || null : null;
   for (const b of all) b.classList.toggle('hi', b === hit);
   return hit;
 }
@@ -1519,8 +1516,10 @@ $('#phoneScreen').addEventListener('scroll', () => {
 function shotOfRow(row) {
   const text = normalizeText(row.text || '');
   const time = normTime(row.time);
-  const has = (s, withTime) => (s.batches || []).some((b) => b.some((m) => normalizeText(m.text || '') === text && (!withTime || normTime(m.time) === time)));
-  return ui.shots.find((s) => has(s, true)) || ui.shots.find((s) => has(s, false)) || null;
+  const has = (s, same) => (s.batches || []).some((b) => b.some((m) => normalizeText(m.text || '') === text && same(m)));
+  const atTime = (m) => normTime(m.time) === time;
+  return ui.shots.find((s) => has(s, (m) => atTime(m) && senderOf(m) === row.person))
+    || ui.shots.find((s) => has(s, atTime)) || ui.shots.find((s) => has(s, () => true)) || null;
 }
 function selectRow(row, tr) {
   ui.selRow = row;
@@ -1548,7 +1547,7 @@ async function addShotFiles(files) {
     if (ui.shots.some((s) => s.dataUrl === dataUrl)) { twice++; continue; } // the same file again
     // a file from the desktop tells its day (name or date saved); a picture pasted just now is from today
     const fromDisk = f.name && !/^image\.(png|jpe?g)$/i.test(f.name);
-    ui.shots.push({ dataUrl, day: fromDisk ? dateOfFile(f) : today(), time: fromDisk ? timeOfFile(f) : nowTime(), error: null, busy: false, batches: null, cost: 0 });
+    ui.shots.push({ dataUrl, day: fromDisk ? dateOfFile(f) : today(), dayInName: fromDisk ? dayFromName(f.name) : null, time: fromDisk ? timeOfFile(f) : nowTime(), error: null, busy: false, batches: null, cost: 0 });
   }
   renderShots();
   if (twice) toast(`${twice} Screenshot(s) waren schon in der Liste.`);
@@ -1618,8 +1617,9 @@ function alreadySaved(row) {
 function judgeRow(row, { keepUse = false } = {}) {
   row.before = earlierVisits(row);
   row.saved = alreadySaved(row);
-  // not ticked by itself: not found, far outside the area (probably another street of that name), already entered
-  if (!keepUse) row.use = !!row.geo?.ok && !row.geo.far && !row.saved;
+  // not ticked by itself: not found, far outside the area (probably another street of that name), already
+  // entered, or the street was not readable on a photo and is only assumed
+  if (!keepUse) row.use = !!row.geo?.ok && !row.geo.far && !row.saved && !row.guessed;
   else if (!row.geo?.ok) row.use = false;
 }
 
@@ -1635,49 +1635,92 @@ const ADDRESS_INPUT = /^(.*?)\s*(\d+\s*[a-zA-Z]?(?:\s*-\s*\d+\s*[a-zA-Z]?)?)$/;
 async function correctRow(row, text) {
   const m = text.trim().match(ADDRESS_INPUT);
   if (!m || !m[1]) { toast('Bitte „Gasse Nummer“ eingeben.', true); return; }
-  row.street = m[1];
-  row.number = m[2].replace(/\s+/g, '');
+  const street = m[1], number = m[2].replace(/\s+/g, '');
+  Object.assign(row, { street, number, guessed: false, corrected: true });
+  let geo;
   try {
-    [row.geo] = await fm.geocode([{ street: row.street, number: row.number }], areaCenter());
+    [geo] = await fm.geocode([{ street, number }], areaCenter());
   } catch (err) {
     // e.g. offline: the row must not keep the place of the address it had before
-    row.geo = { ok: false, reason: `Adresse konnte nicht nachgeschlagen werden (${String(err.message).split(':').pop().trim()})` };
+    geo = { ok: false, reason: `Adresse konnte nicht nachgeschlagen werden (${String(err.message).split(':').pop().trim()})` };
   }
+  if (row.street !== street || row.number !== number) return; // corrected once more meanwhile: that answer counts
+  row.geo = geo;
   row.status = 'ok';
   row.note = 'von Hand korrigiert';
   judgeRow(row);
-  renderResults();
+  repaintRow(row);
+}
+/** Corrections still being looked up: entering the addresses waits for them. */
+const correcting = new Set();
+function correct(row, text) {
+  const job = correctRow(row, text).finally(() => correcting.delete(job));
+  correcting.add(job);
+  return job;
+}
+
+/** One line of the check list. `paint()` brings it up to date without building it anew: whoever is
+ *  typing in this or another line must not lose what he has typed. */
+const rowViews = new Map(); // row -> { tr, paint }
+function rowView(row) {
+  const check = el('input', { type: 'checkbox' });
+  check.addEventListener('change', () => { row.use = check.checked; row.ticked = true; repaintRow(row); });
+  const input = el('input', { type: 'text' });
+  input.addEventListener('change', () => correct(row, input.value));
+  const dateInput = el('input', { type: 'date' });
+  dateInput.addEventListener('change', () => {
+    // late reports ("Nachträge") can be moved to the day they belong to
+    if (!dateInput.value) return;
+    row.date = dateInput.value;
+    row.dateFromChat = true;
+    row.moved = true;
+    judgeRow(row, { keepUse: true });
+    repaintRow(row);
+  });
+  dateInput.addEventListener('blur', () => { dateInput.value = row.date; });
+  const verdict = el('td', {});
+  const tr = el('tr', {},
+    el('td', {}, check),
+    el('td', {}, dateInput),
+    el('td', { class: 'num' }, row.time || ''),
+    el('td', {}, row.person || ''),
+    el('td', {}, row.quote ? el('span', { class: 'quote' }, row.quote) : null, row.text || ''),
+    el('td', {}, input),
+    verdict);
+  tr.addEventListener('click', () => selectRow(row, tr));
+  tr.addEventListener('focusin', () => { if (ui.selRow !== row) selectRow(row, tr); });
+  const setValue = (field, value) => { if (field !== document.activeElement && field.value !== value) field.value = value; };
+  const paint = () => {
+    const st = statusOf(row);
+    tr.className = `${row.use ? '' : 'off'} ${st.cls === 'ok' ? '' : st.cls} ${row === ui.selRow ? 'sel' : ''}`.trim();
+    check.checked = row.use;
+    check.disabled = !row.geo?.ok;
+    setValue(dateInput, row.date);
+    dateInput.title = row.dateFromChat ? 'Datum aus dem Chat' : 'Einsatztag';
+    setValue(input, row.geo?.ok ? row.geo.label : `${row.street || ''} ${row.number}`.trim());
+    setChildren(verdict, el('span', { class: `badge ${st.cls}` }, st.text), el('span', { class: 'note' }, rowNote(row)));
+  };
+  paint();
+  return { tr, paint };
+}
+function repaintRow(row) {
+  rowViews.get(row)?.paint();
+  renderSummary();
 }
 
 function renderResults() {
   $('#resultBlock').hidden = !ui.rows;
   if (!ui.rows?.includes(ui.selRow)) ui.selRow = null;
+  rowViews.clear();
   if (!ui.rows) { renderPhone(); return; }
-  setChildren($('#resultTable tbody'), ui.rows.map((row) => {
-    const st = statusOf(row);
-    const input = el('input', { type: 'text', value: row.geo?.ok ? row.geo.label : `${row.street || ''} ${row.number}`.trim() });
-    input.addEventListener('change', () => correctRow(row, input.value));
-    const dateInput = el('input', { type: 'date', value: row.date, title: row.dateFromChat ? 'Datum aus dem Chat' : 'Einsatztag' });
-    dateInput.addEventListener('change', () => {
-      // late reports ("Nachträge") can be moved to the day they belong to
-      row.date = dateInput.value || row.date;
-      row.dateFromChat = true;
-      judgeRow(row, { keepUse: true });
-      renderResults();
-    });
-    const tr = el('tr', { class: `${row.use ? '' : 'off'} ${st.cls === 'ok' ? '' : st.cls} ${row === ui.selRow ? 'sel' : ''}`.trim() },
-      el('td', {}, el('input', { type: 'checkbox', checked: row.use, disabled: !row.geo?.ok, onchange: (e) => { row.use = e.target.checked; renderResults(); } })),
-      el('td', {}, dateInput),
-      el('td', { class: 'num' }, row.time || ''),
-      el('td', {}, row.person || ''),
-      el('td', {}, row.quote ? el('span', { class: 'quote' }, row.quote) : null, row.text || ''),
-      el('td', {}, input),
-      el('td', {}, el('span', { class: `badge ${st.cls}` }, st.text), el('span', { class: 'note' }, rowNote(row))));
-    tr.addEventListener('click', () => selectRow(row, tr));
-    tr.addEventListener('focusin', () => { if (ui.selRow !== row) selectRow(row, tr); });
-    return tr;
-  }));
+  for (const row of ui.rows) rowViews.set(row, rowView(row));
+  setChildren($('#resultTable tbody'), [...rowViews.values()].map((v) => v.tr));
   renderPhone();
+  renderSummary();
+}
+
+function renderSummary() {
+  if (!ui.rows) return;
   const n = ui.rows.filter((r) => r.use).length;
   const warn = ui.rows.filter((r) => r.use && statusOf(r).cls === 'warn').length;
   const bad = ui.rows.filter((r) => statusOf(r).cls === 'bad').length;
@@ -1690,13 +1733,16 @@ function renderResults() {
 async function buildRows(batches, fallbackDay = $('#msgDate').value || today()) {
   const merged = mergeMessages(batches);
   const visits = resolveVisits(merged, { myName: state.settings.myName });
-  const qk = (day, time, text) => `${day || ''}|${normTime(time)}|${text}`;
-  const quoteOf = new Map(merged.map((m) => [qk(m.day, m.time, normalizeText(m.text)), m.quote ? `${m.quote.is_me ? 'Du' : m.quote.sender}: ${m.quote.text}` : null]));
-  const photoOf = new Map(merged.filter((m) => m.from_photo).map((m) => [qk(m.day, m.time, normalizeText(m.text)), m]));
+  // with the person: two people may write the same number in the same minute
+  const qk = (day, time, person, text) => `${day || ''}|${normTime(time)}|${person}|${text}`;
+  const keyOf = (m) => qk(m.day, m.time, senderOf(m), normalizeText(m.text));
+  const quoteOf = new Map(merged.map((m) => [keyOf(m), m.quote ? `${m.quote.is_me ? 'Du' : m.quote.sender}: ${m.quote.text}` : null]));
+  const photoOf = new Map(merged.filter((m) => m.from_photo).map((m) => [keyOf(m), m]));
   const rows = visits.map((v) => ({
     ...v,
-    ...fromPhoto(v, photoOf.get(qk(v.day, v.time, v.text))),
-    quote: quoteOf.get(qk(v.day, v.time, v.text)) || null,
+    ...fromPhoto(v, photoOf.get(qk(v.day, v.time, v.person, v.text))),
+    quote: quoteOf.get(qk(v.day, v.time, v.person, v.text)) || null,
+    read: v.number, // the number as read, also after a correction (see keepEdits)
     date: v.day || fallbackDay,
     dateFromChat: !!v.day,
   }));
@@ -1710,6 +1756,23 @@ async function buildRows(batches, fallbackDay = $('#msgDate').value || today()) 
   return rows;
 }
 
+/** Reading once more (a screenshot was added): what the user corrected, moved to another day or
+ *  (un)ticked stays as he left it. Lines are matched by what was read from the chat. */
+function keepEdits(fresh, before) {
+  const keyOf = (r) => [r.time, r.person, r.text, r.read].join('|');
+  const edited = new Map();
+  for (const r of before) if (!r.byHand && (r.corrected || r.moved || r.ticked)) edited.set(keyOf(r), [...(edited.get(keyOf(r)) || []), r]);
+  return fresh.map((r) => {
+    const old = edited.get(keyOf(r))?.shift();
+    if (!old) return r;
+    if (old.corrected) return old;
+    if (old.moved) { Object.assign(r, { date: old.date, dateFromChat: true, moved: true }); judgeRow(r); }
+    // the tick counts for the address it was set at; the new screenshot may have told another street
+    if (old.ticked && old.street === r.street && r.geo?.ok) Object.assign(r, { use: old.use, ticked: true });
+    return r;
+  });
+}
+
 /** A visit read off a photo of a house number plate: said so in the list. If only the number was
  *  readable, the street is a guess from the chat - never ticked as sure. */
 function fromPhoto(v, msg) {
@@ -1717,6 +1780,7 @@ function fromPhoto(v, msg) {
   if (!msg.street_unreadable) return { photo: true, note: ['Vom Foto des Hausnummernschilds abgelesen', v.note].filter(Boolean).join(' · ') };
   return {
     photo: true,
+    guessed: !!v.street,
     status: v.street ? 'unsicher' : v.status,
     note: v.street ? `Auf dem Foto war nur die Nummer lesbar – Gasse „${v.street}“ aus dem Chat angenommen, bitte prüfen` : 'Auf dem Foto war nur die Nummer lesbar – bitte Gasse eintragen',
   };
@@ -1736,8 +1800,11 @@ async function readShot(shot) {
     const got = res.batches.filter(Boolean);
     // a long screenshot counts as read if at least one piece was; a single one must have worked
     if (!got.length) throw new Error(res.errors.find(Boolean) || 'Nichts erkannt.');
-    // a photo of a house number plate has no chat time: the time it was taken (file) stands in
-    shot.batches = got.map((b) => b.map((m) => (m.from_photo && !m.time && shot.time ? { ...m, time: shot.time } : m)));
+    // a photo of a house number plate has no chat time: the time it was taken (file) stands in, and the
+    // day too if the file name tells it
+    const day = shot.dayInName && fmtDate(shot.dayInName);
+    shot.batches = got.map((b) => b.map((m) => (m.from_photo && !m.time
+      ? { ...m, time: shot.time || '', date_label: m.date_label || day || null } : m)));
     shot.cost = res.cost || 0;
     shot.error = res.errors.some(Boolean) ? 'ein Teil des langen Screenshots wurde nicht gelesen' : null;
   } catch (err) {
@@ -1769,8 +1836,10 @@ async function readShots() {
     if (!read.length) throw new Error(ui.shots.find((s) => s.error)?.error || 'Nichts erkannt.');
     st.textContent = 'Adressen werden geprüft …';
     const batches = read.flatMap((s) => withDays(s.batches, s.day || today()));
+    const fresh = await buildRows(batches);
+    while (correcting.size) await Promise.all(correcting);
     const byHand = (ui.rows || []).filter((r) => r.byHand); // what was added by hand stays in the list
-    ui.rows = [...await buildRows(batches), ...byHand];
+    ui.rows = [...keepEdits(fresh, ui.rows || []), ...byHand];
     const cost = todo.reduce((sum, s) => sum + (s.cost || 0), 0);
     st.className = failed ? 'status warn' : 'status ok';
     st.textContent = facts(`${ui.rows.length} Adressen aus ${read.length} Screenshot(s)`,
@@ -1838,14 +1907,22 @@ async function commitRows(rows, { auto = false } = {}) {
   const elsewhere = !best && visits.length && selectedMap()?.affine && ui.areaOnly
     ? ' Sie liegen nicht auf der gewählten Karte – „Nur dieses Gebiet“ ausschalten, um sie zu sehen.'
     : off > 0 && ui.areaOnly ? ` ${off} davon liegen außerhalb dieser Karte.` : '';
-  toast(`${res.added} Häuser eingetragen${res.skipped ? ` (${res.skipped} waren schon drin)` : ''}.${elsewhere}`, !!elsewhere && !best);
+  toast(`${houses(res.added)} eingetragen${res.skipped ? ` (${res.skipped} waren schon drin)` : ''}.${elsewhere}`, !!elsewhere && !best);
   return res;
 }
 
 onClick($('#btnRead'), readShots);
 onClick($('#btnManualAdd'), addAddressByHand);
 $('#manualAddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#btnManualAdd').click(); });
-onClick($('#btnCommit'), () => commitRows(ui.rows));
+onClick($('#btnCommit'), async () => {
+  // a correction typed just before the click is still being looked up
+  const waited = correcting.size > 0;
+  while (correcting.size) await Promise.all(correcting);
+  if (!ui.rows) return;
+  // not found: the list stays open instead of leaving that address out unnoticed
+  if (waited && ui.rows.some((r) => r.corrected && !r.geo?.ok)) throw new Error('Die korrigierte Adresse wurde nicht gefunden – bitte noch einmal prüfen.');
+  await commitRows(ui.rows);
+});
 $('#msgDate').addEventListener('change', () => {
   // rows without a date from the chat follow the shift day
   msgDateSetOn = today();
@@ -1871,7 +1948,7 @@ function renderSaved() {
     const { visits, drawings } = byDate.get(d);
     const removeDay = async (e) => {
       e.preventDefault(); // do not open or close the day
-      const yes = await confirmDialog({ title: `Alle Einträge vom ${fmtDate(d)} löschen?`, text: `${visits.length} Häuser${drawings.length ? ` und ${drawings.length} Linien von Hand` : ''} werden entfernt.`, ok: 'Löschen', danger: true });
+      const yes = await confirmDialog({ title: `Alle Einträge vom ${fmtDate(d)} löschen?`, text: `${houses(visits.length)}${drawings.length ? ` und ${drawings.length} Linien von Hand` : ''} werden entfernt.`, ok: 'Löschen', danger: true });
       if (yes) await remove(visits.map((v) => v.id), drawings.map((x) => x.id));
     };
     const list = el('ul', {});
@@ -1890,7 +1967,7 @@ function renderSaved() {
     const box = el('details', { class: 'day' },
       el('summary', {},
         el('b', {}, fmtDate(d)),
-        el('span', { class: 'status' }, facts(`${visits.length} Häuser`, drawings.length && `${drawings.length} Linien von Hand`)),
+        el('span', { class: 'status' }, facts(houses(visits.length), drawings.length && `${drawings.length} Linien von Hand`)),
         el('span', { class: 'grow' }),
         el('button', { class: 'btn ghost small', onclick: removeDay }, 'Tag löschen')),
       list);
@@ -2116,7 +2193,7 @@ window.addEventListener('unhandledrejection', (e) => {
 /** Mac: ⌘ instead of Strg, the Mac's screenshot keys; the WhatsApp automation only works on Windows. */
 function adaptTextsForMac() {
   for (const k of $$('kbd')) if (k.textContent === 'Strg') k.textContent = '⌘';
-  $('#shotHowto').innerHTML = '<kbd>⌘</kbd>+<kbd>ctrl</kbd>+<kbd>⇧</kbd>+<kbd>4</kbd> → Ausschnitt aus WhatsApp → hier <kbd>⌘</kbd>+<kbd>V</kbd><br />oder Bilder hineinziehen<br /><span class="faint">auch Fotos von Hausnummernschildern</span>';
+  $('#shotHowto').innerHTML = '<kbd>⌘</kbd>+<kbd>ctrl</kbd>+<kbd>⇧</kbd>+<kbd>4</kbd> → Ausschnitt aus WhatsApp → hier <kbd>⌘</kbd>+<kbd>V</kbd><br /> oder Bilder hineinziehen<br /><span class="faint">auch Fotos von Hausnummernschildern</span>';
   $('#themeSystem').textContent = 'Wie macOS';
   if (state.platform === 'darwin') $('#autoCard').hidden = true;
 }
